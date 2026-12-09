@@ -149,16 +149,17 @@
             -webkit-overflow-scrolling: touch;
         }
         @media (max-width: 1023px) {
+            /* Categories scroll sideways; the sort control stays on the same row. */
             #category-pills {
                 min-width: 0;
-                flex: 1 1 100%;
+                flex: 1 1 0%;
                 flex-wrap: nowrap;
                 overflow-x: auto;
                 overflow-y: hidden;
             }
             header .bg-slate-50\/80 > .max-w-7xl {
-                flex-wrap: wrap;
-                row-gap: 8px;
+                flex-wrap: nowrap;
+                gap: 8px;
             }
         }
         @media (max-width: 639px) {
@@ -773,16 +774,16 @@
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                             <label for="booking-start-date" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Pick-up Date &amp; Time</label>
-                            <div class="flex gap-2">
-                                <input type="date" id="booking-start-date" required onchange="recalculateBookingCost()" class="min-w-0 flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 outline-none">
-                                <input type="time" id="booking-start-time" required aria-label="Pick-up time" class="w-28 shrink-0 px-2.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 outline-none">
+                            <div class="grid grid-cols-1 gap-2 min-[360px]:grid-cols-[minmax(0,1fr)_8.5rem]">
+                                <input type="date" id="booking-start-date" required onchange="recalculateBookingCost()" class="w-full min-w-0 px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 outline-none">
+                                <input type="time" id="booking-start-time" required aria-label="Pick-up time" class="w-full min-w-0 px-2.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 outline-none">
                             </div>
                         </div>
                         <div>
                             <label for="booking-end-date" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Return Date &amp; Time</label>
-                            <div class="flex gap-2">
-                                <input type="date" id="booking-end-date" required onchange="recalculateBookingCost()" class="min-w-0 flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 outline-none">
-                                <input type="time" id="booking-end-time" required aria-label="Return time" class="w-28 shrink-0 px-2.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 outline-none">
+                            <div class="grid grid-cols-1 gap-2 min-[360px]:grid-cols-[minmax(0,1fr)_8.5rem]">
+                                <input type="date" id="booking-end-date" required onchange="recalculateBookingCost()" class="w-full min-w-0 px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 outline-none">
+                                <input type="time" id="booking-end-time" required aria-label="Return time" class="w-full min-w-0 px-2.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 outline-none">
                             </div>
                         </div>
                     </div>
@@ -995,7 +996,7 @@
                 </button>
             </div>
 
-            <div id="bookings-list-container" class="p-6 overflow-y-auto flex-1 space-y-4">
+            <div id="bookings-list-container" class="p-4 sm:p-6 overflow-y-auto flex-1 space-y-4">
                 <!-- Populated via JS -->
             </div>
 
@@ -1018,7 +1019,7 @@
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
             </header>
-            <div id="owner-requests-container" class="p-5 overflow-y-auto flex-1 space-y-3">
+            <div id="owner-requests-container" class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-3">
                 <p class="text-sm text-slate-500">Loading requests…</p>
             </div>
         </section>
@@ -2713,13 +2714,13 @@
                                 >
                                 <!-- Top Badges -->
                                 <div class="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
-                                    <div class="flex items-center gap-1.5">
-                                        <span class="px-2.5 py-1 rounded-lg bg-slate-900/75 backdrop-blur-md text-white text-[11px] font-semibold">
+                                    <div class="flex min-w-0 items-center gap-1.5">
+                                        <span class="block min-w-0 truncate px-2.5 py-1 rounded-lg bg-slate-900/75 backdrop-blur-md text-white text-[11px] font-semibold" title="${escapeHTML(item.category)}">
                                             ${escapeHTML(item.category)}
                                         </span>
                                         ${item.isSample ? '<span class="px-2 py-1 rounded-lg bg-white/90 text-slate-700 text-[10px] font-bold">Example</span>' : ''}
                                     </div>
-                                    <span class="px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 shadow-sm ${
+                                    <span class="shrink-0 whitespace-nowrap px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 shadow-sm ${
                                         availableNow
                                         ? 'bg-emerald-500 text-white'
                                         : 'bg-amber-500 text-white'
@@ -3121,6 +3122,35 @@
             return new Date(2000, 0, 1, hours, minutes).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
         }
 
+        // "Dec 9, 2026 · 9:00 AM" for booking cards.
+        function formatBookingMoment(date, time) {
+            const [year, month, day] = String(date).split('-').map(Number);
+            const dateText = new Date(year, month - 1, day).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+            const timeText = formatTimeOfDay(time);
+            return timeText ? `${dateText} · ${timeText}` : dateText;
+        }
+
+        function bookingScheduleHTML(startDate, pickupTime, endDate, returnTime, days, total) {
+            return `
+                <div class="flex items-start justify-between gap-3 rounded-xl border border-slate-200/80 bg-white p-3 text-xs">
+                    <dl class="min-w-0 space-y-1.5">
+                        <div>
+                            <dt class="text-slate-400">Pick-up</dt>
+                            <dd class="font-semibold text-slate-800">${escapeHTML(formatBookingMoment(startDate, pickupTime))}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-slate-400">Return</dt>
+                            <dd class="font-semibold text-slate-800">${escapeHTML(formatBookingMoment(endDate, returnTime))}</dd>
+                        </div>
+                    </dl>
+                    <div class="shrink-0 text-right">
+                        <span class="block text-slate-400">${days} day${Number(days) === 1 ? '' : 's'} · total</span>
+                        <span class="text-sm font-extrabold text-slate-900">${formatPrice(Number(total))}</span>
+                    </div>
+                </div>
+            `;
+        }
+
         function formatDateWithTime(date, time) {
             const formatted = formatTimeOfDay(time);
             return formatted ? `${date} ${formatted}` : date;
@@ -3377,16 +3407,7 @@
                             </div>
                             <span class="rounded-full px-3 py-1 text-xs font-bold ${awaitingReturn ? 'text-brand-700 bg-brand-100' : statusClass}">${statusText}</span>
                         </div>
-                        <div class="mt-3 grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3 text-sm">
-                            <div>
-                                <p class="text-xs text-slate-500">Rental dates (${request.days} days)</p>
-                                <p class="mt-1 font-semibold text-slate-800">${escapeHTML(formatDateWithTime(request.start_date, request.pickup_time))} – ${escapeHTML(formatDateWithTime(request.end_date, request.return_time))}</p>
-                            </div>
-                            <div class="text-right">
-                                <p class="text-xs text-slate-500">Estimated total</p>
-                                <p class="mt-1 font-bold text-slate-900">${formatPrice(Number(request.total_php))}</p>
-                            </div>
-                        </div>
+                        <div class="mt-3">${bookingScheduleHTML(request.start_date, request.pickup_time, request.end_date, request.return_time, request.days, request.total_php)}</div>
                         <p class="mt-3 text-xs text-slate-600">Handover: ${escapeHTML(request.handover)}</p>
                         ${change?.status === 'pending' ? `
                             <div class="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm">
@@ -3748,16 +3769,7 @@
                     </div>
                     <h4 class="font-bold text-slate-900 text-sm leading-snug">${escapeHTML(b.itemName)}</h4>
                     <p class="text-xs text-slate-500">Provider: <span class="font-semibold text-slate-700">${escapeHTML(b.owner)}</span></p>
-                    <div class="grid grid-cols-2 gap-2 pt-1 text-xs bg-white p-2.5 rounded-xl border border-slate-200/80">
-                        <div>
-                            <span class="text-slate-400 block">Duration (${b.days}d)</span>
-                            <span class="font-semibold text-slate-800">${escapeHTML(formatDateWithTime(b.startDate, b.pickupTime))} &rarr; ${escapeHTML(formatDateWithTime(b.endDate, b.returnTime))}</span>
-                        </div>
-                        <div class="text-right">
-                            <span class="text-slate-400 block">Estimated total</span>
-                            <span class="font-extrabold text-slate-900">${formatPrice(b.totalPHP)}</span>
-                        </div>
-                    </div>
+                    ${bookingScheduleHTML(b.startDate, b.pickupTime, b.endDate, b.returnTime, b.days, b.totalPHP)}
                     <div class="flex items-center justify-between pt-1">
                         <span class="text-[11px] text-slate-500">${escapeHTML(b.handover)}</span>
                         ${b.status === 'pending' ? `
@@ -3798,11 +3810,11 @@
                                 <p class="mt-0.5 text-[11px] text-slate-500">The rental period is over. Rate your rental, then the owner confirms the item was returned and your security deposit is refunded.</p>
                             </div>
                             <input type="hidden" id="completion-rating-${escapeHTML(b.bookingId)}" value="0">
-                            <div class="flex items-center gap-1" role="radiogroup" aria-label="Rating">
+                            <div class="flex flex-wrap items-center gap-0.5" role="radiogroup" aria-label="Rating">
                                 ${[1, 2, 3, 4, 5].map(star => `
-                                    <button type="button" role="radio" aria-checked="false" aria-label="${star} star${star === 1 ? '' : 's'}" data-star="${star}" onclick="setCompletionRating('${escapeHTML(b.bookingId)}', ${star})" class="completion-star-${escapeHTML(b.bookingId)} flex h-9 w-9 min-h-9 items-center justify-center rounded-lg text-2xl leading-none text-slate-300 hover:bg-amber-50">★</button>
+                                    <button type="button" role="radio" aria-checked="false" aria-label="${star} star${star === 1 ? '' : 's'}" data-star="${star}" onclick="setCompletionRating('${escapeHTML(b.bookingId)}', ${star})" class="completion-star-${escapeHTML(b.bookingId)} flex h-10 w-10 !min-h-10 !min-w-0 items-center justify-center rounded-lg text-2xl leading-none text-slate-300 hover:bg-amber-50">★</button>
                                 `).join('')}
-                                <span id="completion-rating-label-${escapeHTML(b.bookingId)}" class="ml-1 text-xs text-slate-500">Choose 1–5 stars</span>
+                                <span id="completion-rating-label-${escapeHTML(b.bookingId)}" class="w-full text-xs text-slate-500">Choose 1–5 stars</span>
                             </div>
                             <label class="sr-only" for="completion-comment-${escapeHTML(b.bookingId)}">Review</label>
                             <textarea id="completion-comment-${escapeHTML(b.bookingId)}" required maxlength="1000" rows="3" placeholder="How was the item and the owner? (required)" oninput="updateCompletionButton('${escapeHTML(b.bookingId)}')" class="w-full resize-y rounded-lg border border-slate-200 px-3 py-2 text-sm"></textarea>
