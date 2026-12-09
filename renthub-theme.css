@@ -1,0 +1,150 @@
+/* RentHub dark theme. renthub-theme.js adds the "dark" class to <html>; these rules give each light
+   Tailwind colour used on the site its dark counterpart, so pages need no dark: classes of their own. */
+html.dark { color-scheme: dark; }
+html.dark body { background-color: #020617; }
+html.dark body.bg-slate-100, html.dark body.bg-slate-50 { background-color: #060b16; }
+
+/* Backgrounds */
+html.dark .bg-white { background-color: #0f172a; }
+html.dark .bg-white\/90 { background-color: rgba(15, 23, 42, 0.9); }
+html.dark .bg-white\/95 { background-color: rgba(15, 23, 42, 0.95); }
+html.dark .bg-slate-50 { background-color: #162033; }
+html.dark .bg-slate-50\/50 { background-color: rgba(22, 32, 51, 0.5); }
+html.dark .bg-slate-50\/80 { background-color: rgba(22, 32, 51, 0.8); }
+html.dark .bg-slate-100 { background-color: #1e293b; }
+html.dark .bg-slate-200 { background-color: #2b384d; }
+html.dark .bg-slate-200\/70 { background-color: rgba(43, 56, 77, 0.7); }
+html.dark .bg-brand-50 { background-color: rgba(59, 130, 246, 0.14); }
+html.dark .bg-brand-50\/70 { background-color: rgba(59, 130, 246, 0.1); }
+html.dark .bg-brand-100 { background-color: rgba(59, 130, 246, 0.24); }
+html.dark .bg-emerald-50 { background-color: rgba(16, 185, 129, 0.12); }
+html.dark .bg-emerald-100 { background-color: rgba(16, 185, 129, 0.2); }
+html.dark .bg-amber-50 { background-color: rgba(245, 158, 11, 0.12); }
+html.dark .bg-amber-100 { background-color: rgba(245, 158, 11, 0.2); }
+html.dark .bg-rose-50 { background-color: rgba(244, 63, 94, 0.12); }
+html.dark .bg-rose-50\/60 { background-color: rgba(244, 63, 94, 0.08); }
+html.dark .bg-rose-100 { background-color: rgba(244, 63, 94, 0.2); }
+html.dark .bg-sky-50 { background-color: rgba(14, 165, 233, 0.12); }
+html.dark .hover\:bg-white:hover { background-color: #1e293b; }
+html.dark .hover\:bg-white\/60:hover { background-color: rgba(255, 255, 255, 0.06); }
+html.dark .hover\:bg-slate-50:hover { background-color: #1e293b; }
+html.dark .hover\:bg-slate-100:hover { background-color: #273449; }
+html.dark .hover\:bg-slate-200:hover { background-color: #334155; }
+html.dark .hover\:bg-slate-200\/70:hover { background-color: rgba(51, 65, 85, 0.7); }
+html.dark .hover\:bg-brand-50:hover { background-color: rgba(59, 130, 246, 0.2); }
+html.dark .hover\:bg-brand-100:hover { background-color: rgba(59, 130, 246, 0.32); }
+html.dark .hover\:bg-rose-50:hover { background-color: rgba(244, 63, 94, 0.16); }
+html.dark .hover\:bg-rose-100:hover { background-color: rgba(244, 63, 94, 0.26); }
+html.dark .hover\:bg-amber-50:hover { background-color: rgba(245, 158, 11, 0.16); }
+html.dark .focus\:bg-white:focus { background-color: #0f172a; }
+html.dark .disabled\:bg-slate-100:disabled { background-color: #1e293b; }
+html.dark .disabled\:bg-slate-200:disabled { background-color: #1e293b; }
+
+/* Text */
+html.dark .text-slate-900 { color: #f1f5f9; }
+html.dark .text-slate-800 { color: #e2e8f0; }
+html.dark .text-slate-700 { color: #cbd5e1; }
+html.dark .text-slate-600 { color: #a3b1c6; }
+html.dark .text-slate-500 { color: #8b9ab1; }
+html.dark .text-slate-400 { color: #6f7f97; }
+html.dark .text-brand-600 { color: #60a5fa; }
+html.dark .text-brand-700 { color: #93c5fd; }
+html.dark .text-brand-800 { color: #bfdbfe; }
+html.dark .text-brand-900 { color: #dbeafe; }
+html.dark .text-emerald-600 { color: #34d399; }
+html.dark .text-emerald-700 { color: #6ee7b7; }
+html.dark .text-emerald-800 { color: #6ee7b7; }
+html.dark .text-emerald-900 { color: #a7f3d0; }
+html.dark .text-amber-600 { color: #fbbf24; }
+html.dark .text-amber-700 { color: #fcd34d; }
+html.dark .text-amber-800 { color: #fcd34d; }
+html.dark .text-amber-900 { color: #fde68a; }
+html.dark .text-rose-600 { color: #fb7185; }
+html.dark .text-rose-700 { color: #fda4af; }
+html.dark .text-rose-800 { color: #fda4af; }
+html.dark .text-rose-900 { color: #fecdd3; }
+html.dark .text-sky-600 { color: #38bdf8; }
+html.dark .text-sky-700 { color: #7dd3fc; }
+html.dark .hover\:text-slate-700:hover { color: #f8fafc; }
+html.dark .hover\:text-slate-800:hover { color: #f8fafc; }
+html.dark .hover\:text-brand-600:hover { color: #bfdbfe; }
+html.dark .hover\:text-brand-700:hover { color: #bfdbfe; }
+html.dark .hover\:text-rose-600:hover { color: #fecdd3; }
+html.dark .hover\:text-rose-700:hover { color: #fecdd3; }
+html.dark .group:hover .group-hover\:text-brand-600 { color: #93c5fd; }
+html.dark .disabled\:text-slate-300:disabled { color: #5b6b82; }
+html.dark .disabled\:text-slate-400:disabled { color: #5b6b82; }
+html.dark .disabled\:text-slate-500:disabled { color: #5b6b82; }
+html.dark .placeholder\:text-slate-400::placeholder { color: #64748b; }
+
+/* Borders (status strips on cards keep their colour) */
+html.dark .border-white { border-color: #0f172a; }
+html.dark .border-slate-100 { border-color: #1e293b; }
+html.dark .border-slate-200 { border-color: #2b384d; }
+html.dark .border-slate-200\/80 { border-color: rgba(43, 56, 77, 0.8); }
+html.dark .border-slate-300 { border-color: #3a4a61; }
+html.dark .border-slate-300\/80 { border-color: rgba(58, 74, 97, 0.8); }
+html.dark .border-brand-100 { border-color: rgba(59, 130, 246, 0.25); }
+html.dark .border-brand-200 { border-color: rgba(59, 130, 246, 0.4); }
+html.dark .border-emerald-200 { border-color: rgba(16, 185, 129, 0.35); }
+html.dark .border-amber-100 { border-color: rgba(245, 158, 11, 0.25); }
+html.dark .border-amber-200 { border-color: rgba(245, 158, 11, 0.35); }
+html.dark .border-rose-200 { border-color: rgba(244, 63, 94, 0.35); }
+html.dark .border-sky-200 { border-color: rgba(14, 165, 233, 0.35); }
+html.dark .hover\:border-brand-200:hover { border-color: rgba(96, 165, 250, 0.55); }
+html.dark .hover\:border-brand-300:hover { border-color: rgba(96, 165, 250, 0.55); }
+html.dark .disabled\:border-slate-200:disabled { border-color: #2b384d; }
+html.dark .border-t-emerald-500 { border-top-color: #10b981; }
+html.dark .border-t-amber-500 { border-top-color: #f59e0b; }
+html.dark .border-t-brand-600 { border-top-color: #2563eb; }
+
+/* Rings and shadows */
+html.dark .ring-slate-200 { --tw-ring-color: #334155; }
+html.dark .ring-slate-900\/\[0\.03\] { --tw-ring-color: rgba(255, 255, 255, 0.04); }
+html.dark .ring-brand-200 { --tw-ring-color: rgba(59, 130, 246, 0.4); }
+html.dark .ring-amber-200 { --tw-ring-color: rgba(245, 158, 11, 0.35); }
+html.dark .ring-emerald-200 { --tw-ring-color: rgba(16, 185, 129, 0.35); }
+html.dark .ring-rose-200 { --tw-ring-color: rgba(244, 63, 94, 0.35); }
+html.dark .shadow-slate-900\/10 { --tw-shadow-color: rgba(0, 0, 0, 0.45); }
+html.dark .shadow-slate-900\/20 { --tw-shadow-color: rgba(0, 0, 0, 0.45); }
+html.dark .shadow-slate-900\/\[0\.06\] { --tw-shadow-color: rgba(0, 0, 0, 0.45); }
+html.dark .shadow-black\/20 { --tw-shadow-color: rgba(0, 0, 0, 0.45); }
+html.dark .hover\:shadow-brand-900\/10:hover { --tw-shadow-color: rgba(0, 0, 0, 0.55); }
+
+/* File pickers */
+html.dark .file\:bg-brand-50::file-selector-button { background-color: rgba(59, 130, 246, 0.14); }
+html.dark .file\:text-brand-700::file-selector-button { color: #93c5fd; }
+html.dark .file\:border-slate-300::file-selector-button { border-color: #3a4a61; }
+html.dark .hover\:file\:bg-brand-100:hover::file-selector-button { background-color: rgba(59, 130, 246, 0.32); }
+
+/* Hand-written styles on the marketplace page */
+html.dark ::-webkit-scrollbar-track { background: #0f172a; }
+html.dark ::-webkit-scrollbar-thumb { background: #334155; }
+html.dark ::-webkit-scrollbar-thumb:hover { background: #475569; }
+html.dark #cart-drawer > section, html.dark #chat-drawer > section {
+    border-color: #2b384d;
+    background: #0f172a;
+    color: #f1f5f9;
+    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.4);
+}
+html.dark .focus-ring:focus { border-color: #3b82f6; box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.25); }
+html.dark .placeholder\:text-slate-500::placeholder { color: #7c8aa0; }
+html.dark #chat-drawer input { color: #f1f5f9; }
+html.dark #chat-drawer input::placeholder { color: #64748b; }
+html.dark #chat-messages { background: #0b1120; }
+html.dark #chat-send-button:disabled { color: #475569; }
+html.dark .sort-option { color: #cbd5e1; }
+html.dark .sort-option:hover, html.dark .sort-option:focus-visible { background: #1e293b; }
+html.dark .sort-option[aria-checked="true"] { background: #2563eb; color: #ffffff; }
+html.dark .chat-filter-tab { color: #a3b1c6; background: #1e293b; border-color: #2b384d; }
+html.dark .chat-filter-tab:hover { background: #273449; }
+html.dark .chat-filter-tab.active { background: rgba(59, 130, 246, 0.18); border-color: rgba(59, 130, 246, 0.45); color: #93c5fd; }
+@media (max-width: 639px) {
+    html.dark header.sticky { background-color: #0f172a; }
+}
+
+/* Theme switch button: shows a moon in light mode and a sun in dark mode. */
+.theme-icon-light { display: inline-flex; }
+.theme-icon-dark { display: none; }
+html.dark .theme-icon-light { display: none; }
+html.dark .theme-icon-dark { display: inline-flex; }

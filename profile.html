@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#0f172a">
     <title>My Profile | RentHub</title>
+    <link rel="stylesheet" href="renthub-theme.css">
+    <script src="renthub-theme.js"></script>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -12,6 +14,7 @@
     <script src="https://unpkg.com/lucide@latest"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase-client.js"></script>
+    <script src="renthub-photos.js"></script>
     <script src="renthub-dialog.js"></script>
     <script src="renthub-i18n.js" defer></script>
     <script>
@@ -34,6 +37,7 @@
         };
     </script>
     <style>
+        .page-wrap { width: 100%; max-width: none; }
         *, *::before, *::after { box-sizing: border-box; }
         html, body { max-width: 100%; overflow-x: hidden; }
         img, svg { max-width: 100%; }
@@ -46,9 +50,9 @@
         }
     </style>
 </head>
-<body class="min-h-screen bg-slate-50 font-sans text-slate-900">
+<body class="min-h-screen bg-slate-100 font-sans text-slate-900">
     <header class="border-b border-slate-200 bg-white">
-        <div class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
+        <div class="page-wrap mx-auto flex w-full items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-10 2xl:px-16">
             <a href="index.html" class="inline-flex min-h-11 items-center gap-2 text-lg font-extrabold tracking-tight text-slate-900">
                 <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-600 text-white">
                     <i data-lucide="boxes" class="h-5 w-5"></i>
@@ -56,11 +60,15 @@
                 RentHub
             </a>
             <div class="flex items-center gap-2">
-                <a href="index.html" aria-label="Marketplace" class="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                <button type="button" data-theme-toggle aria-label="Switch to dark mode" title="Switch to dark mode" class="flex h-11 w-11 min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-slate-50 text-slate-700 transition-colors hover:bg-slate-100">
+                    <span class="theme-icon-light" aria-hidden="true"><i data-lucide="moon" class="h-4 w-4"></i></span>
+                    <span class="theme-icon-dark" aria-hidden="true"><i data-lucide="sun" class="h-4 w-4"></i></span>
+                </button>
+                <a href="index.html" aria-label="Marketplace" class="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100">
                     <i data-lucide="store" class="h-4 w-4"></i>
                     <span class="hidden sm:inline">Marketplace</span>
                 </a>
-                <button id="sign-out-button" type="button" aria-label="Sign out" class="hidden min-h-11 items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                <button id="sign-out-button" type="button" aria-label="Sign out" class="hidden min-h-11 items-center gap-2 rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 bg-slate-50 hover:bg-slate-100">
                     <i data-lucide="log-out" class="h-4 w-4"></i>
                     <span>Sign out</span>
                 </button>
@@ -68,7 +76,7 @@
         </div>
     </header>
 
-    <main class="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
+    <main class="page-wrap mx-auto w-full px-4 py-8 sm:px-6 sm:py-10 lg:px-10 2xl:px-16">
         <div id="status-message" class="mb-6 hidden rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="status" aria-live="polite"></div>
 
         <section id="signed-out-state" class="hidden rounded-2xl border border-slate-200 bg-white px-6 py-12 text-center shadow-sm">
@@ -83,6 +91,18 @@
         </section>
 
         <div id="profile-content" class="hidden">
+            <nav class="mb-6 inline-flex gap-2 rounded-xl border border-slate-300/80 bg-slate-200/70 p-1.5" aria-label="Profile sections">
+                <a id="tab-profile" href="profile.html" class="inline-flex min-h-10 items-center gap-2 rounded-lg px-5 text-sm font-semibold">
+                    <i data-lucide="user-round" class="h-4 w-4"></i>
+                    View Profile
+                </a>
+                <a id="tab-listings" href="profile.html?view=listings" class="inline-flex min-h-10 items-center gap-2 rounded-lg px-5 text-sm font-semibold">
+                    <i data-lucide="package" class="h-4 w-4"></i>
+                    Listing
+                </a>
+            </nav>
+
+            <div id="profile-view">
             <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
                 <div class="flex flex-col gap-5 sm:flex-row sm:items-center">
                     <div id="profile-avatar" class="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-brand-100 text-2xl font-extrabold text-brand-700" aria-hidden="true"></div>
@@ -94,19 +114,35 @@
                 </div>
             </section>
 
-            <section class="mt-8">
+            <section id="profile-documents" class="mt-8 scroll-mt-6" aria-labelledby="profile-documents-heading">
+                <div class="mb-5">
+                    <h2 id="profile-documents-heading" class="text-xl font-extrabold tracking-tight sm:text-2xl">Photo &amp; signature</h2>
+                    <p class="mt-1 text-sm text-slate-600">Only you can see these files. Each new upload waits for review.</p>
+                </div>
+                <div id="profile-documents-status" class="mb-5 hidden rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800" role="status" aria-live="polite"></div>
+                <div id="profile-documents-grid" class="grid grid-cols-1 gap-5 sm:gap-6 lg:grid-cols-2 lg:gap-7"></div>
+            </section>
+            </div>
+
+            <section id="my-listings" class="hidden scroll-mt-6">
                 <div class="mb-5 flex flex-wrap items-end justify-between gap-3">
                     <div>
                         <h2 class="text-xl font-extrabold tracking-tight sm:text-2xl">My listings</h2>
-                        <p class="mt-1 text-sm text-slate-600">All the items you have posted, including unavailable listings.</p>
+                        <p class="mt-1 text-sm text-slate-600">Every item you have listed, including ones that are booked or unavailable.</p>
                     </div>
-                    <p id="listing-count" class="rounded-full bg-slate-200 px-3 py-1 text-sm font-semibold text-slate-700">Loading…</p>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <p id="listing-count" class="rounded-full bg-slate-200 px-3 py-1 text-sm font-semibold text-slate-700">Loading…</p>
+                        <a href="index.html?list=1" class="inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand-600 px-4 text-sm font-bold text-white shadow-sm shadow-brand-600/20 hover:bg-brand-700">
+                            <i data-lucide="plus" class="h-4 w-4"></i>
+                            List an item
+                        </a>
+                    </div>
                 </div>
 
                 <div id="listing-loading" class="rounded-2xl border border-slate-200 bg-white px-5 py-10 text-center text-sm text-slate-500">
                     Loading your listings…
                 </div>
-                <div id="listing-grid" class="hidden grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3"></div>
+                <div id="listing-grid" class="hidden grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3 lg:gap-7 xl:grid-cols-4 2xl:grid-cols-5"></div>
                 <div id="empty-listings" class="hidden rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
                     <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
                         <i data-lucide="package-plus" class="h-7 w-7"></i>
@@ -180,16 +216,12 @@
                     <textarea id="edit-listing-description" required maxlength="2000" rows="4" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-brand-500 focus:outline-none"></textarea>
                 </div>
                 <div>
-                    <label for="edit-listing-photo" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700">Replace photo (Optional)</label>
-                    <input id="edit-listing-photo" type="file" accept="image/jpeg,image/png,image/webp" onchange="previewEditPhoto()" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:font-semibold file:text-brand-700">
-                    <p class="mt-1 text-xs text-slate-500">JPEG, PNG, or WebP up to 5 MB. Leave empty to keep the current photo.</p>
-                    <div id="edit-photo-preview" class="mt-3 hidden">
-                        <img id="edit-photo-preview-image" alt="Replacement listing photo preview" class="h-24 w-24 rounded-xl border border-slate-200 object-cover">
-                    </div>
+                    <p class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700">Photos <span class="normal-case tracking-normal font-semibold text-slate-500">(at least 1, up to 10)</span></p>
+                    <div id="edit-listing-photos"></div>
                 </div>
                 <p id="edit-listing-status" class="hidden rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm text-rose-800" role="status" aria-live="polite"></p>
                 <div class="flex flex-col-reverse justify-end gap-2 border-t border-slate-100 pt-4 sm:flex-row">
-                    <button type="button" onclick="closeEditListing()" class="min-h-11 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
+                    <button type="button" onclick="closeEditListing()" class="min-h-11 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 bg-slate-50 hover:bg-slate-100">Cancel</button>
                     <button id="save-listing-button" type="submit" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-brand-700">
                         <i data-lucide="save" class="h-4 w-4"></i>
                         Save changes
@@ -201,11 +233,10 @@
 
     <script>
         const supabaseClient = window.rentHubSupabase;
-        const imageBucket = 'listing-images';
         let currentUserId = null;
         let myListings = [];
         let listingBeingEdited = null;
-        let editPhotoPreviewUrl = null;
+        let editListingPhotos = null;
 
         function escapeHTML(value) {
             return String(value ?? '').replace(/[&<>"']/g, character => ({
@@ -257,19 +288,6 @@
                 : `Posted ${new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(date)}`;
         }
 
-        function getOwnedImagePath(imageUrl, userId) {
-            if (!imageUrl) return null;
-            try {
-                const url = new URL(imageUrl);
-                const prefix = `/storage/v1/object/public/${imageBucket}/`;
-                if (!url.pathname.startsWith(prefix)) return null;
-                const path = decodeURIComponent(url.pathname.slice(prefix.length));
-                return path.startsWith(`${userId}/`) ? path : null;
-            } catch {
-                return null;
-            }
-        }
-
         // Deletes the listing (its bookings, reviews and chats are removed with it) and its uploaded photo.
         async function deleteListing(listingId) {
             const listing = myListings.find(item => item.id === listingId);
@@ -291,11 +309,11 @@
                     .eq('id', listingId)
                     .eq('owner_id', currentUserId);
                 if (error) throw error;
-                const imagePath = getOwnedImagePath(listing.image_url, currentUserId);
-                if (imagePath) {
-                    const { error: imageError } = await supabaseClient.storage.from(imageBucket).remove([imagePath]);
-                    if (imageError) showStatus(`Listing deleted, but its photo could not be removed: ${imageError.message}`);
-                }
+                const imagePaths = window.rentHubPhotos.listingPhotoUrls(listing)
+                    .map(url => window.rentHubPhotos.ownedPhotoPath(url, currentUserId))
+                    .filter(Boolean);
+                const imageError = await window.rentHubPhotos.removeListingPhotos(supabaseClient, imagePaths);
+                if (imageError) showStatus(`Listing deleted, but its photos could not be removed: ${imageError}`);
                 await loadMyListings();
             } catch (error) {
                 showStatus(`Unable to delete this listing: ${error.message}`);
@@ -318,10 +336,13 @@
             emptyState.classList.add('hidden');
 
             grid.innerHTML = listings.map(listing => {
-                const imageUrl = safeImageUrl(listing.image_url);
-                const image = imageUrl
+                const photoUrls = window.rentHubPhotos.listingPhotoUrls(listing);
+                const imageUrl = safeImageUrl(photoUrls[0]);
+                const image = (imageUrl
                     ? `<img src="${escapeHTML(imageUrl)}" alt="${escapeHTML(listing.name)}" loading="lazy" class="absolute inset-0 h-full w-full object-cover" onerror="this.remove()">`
-                    : '';
+                    : '') + (photoUrls.length > 1
+                    ? `<span class="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-lg bg-[#0f172a]/75 px-2 py-1 text-[11px] font-bold text-white"><i data-lucide="images" class="h-3.5 w-3.5"></i>${photoUrls.length}</span>`
+                    : '');
                 const rentedUntil = rentedUntilByListing.get(String(listing.id));
                 const availableNow = listing.available && !rentedUntil;
                 const availabilityLabel = rentedUntil
@@ -332,7 +353,7 @@
                     : 'bg-amber-100 text-amber-800';
 
                 return `
-                    <article class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                    <article class="overflow-hidden rounded-2xl border border-slate-300/80 border-t-4 ${availableNow ? 'border-t-emerald-500' : 'border-t-amber-500'} bg-white shadow-md shadow-slate-900/[0.06] transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:border-brand-300">
                         <div class="relative aspect-[4/3] overflow-hidden bg-slate-100">
                             <div class="absolute inset-0 flex items-center justify-center text-slate-400">
                                 <i data-lucide="image" class="h-10 w-10"></i>
@@ -378,11 +399,15 @@
         }
 
         async function loadMyListings() {
-            const { data, error } = await supabaseClient
+            const listingColumns = 'id, name, category, price_php, deposit_php, available, location, description, image_url, image_urls, created_at';
+            const selectListings = columns => supabaseClient
                 .from('listings')
-                .select('id, name, category, price_php, deposit_php, available, location, description, image_url, created_at')
+                .select(columns)
                 .eq('owner_id', currentUserId)
                 .order('created_at', { ascending: false });
+            let { data, error } = await selectListings(listingColumns);
+            // Before the image_urls column exists, fall back to the single cover photo.
+            if (error && /image_urls/.test(error.message)) ({ data, error } = await selectListings(listingColumns.replace(', image_urls', '')));
             if (error) throw error;
             myListings = data;
             // Listings with an accepted rental stay unavailable until the return date.
@@ -407,7 +432,7 @@
             document.getElementById('edit-listing-deposit').value = String(listingBeingEdited.deposit_php);
             document.getElementById('edit-listing-location').value = listingBeingEdited.location;
             document.getElementById('edit-listing-description').value = listingBeingEdited.description;
-            clearEditPhoto();
+            editListingPhotos.setExisting(window.rentHubPhotos.listingPhotoUrls(listingBeingEdited));
             document.getElementById('edit-listing-status').classList.add('hidden');
 
             const modal = document.getElementById('edit-listing-modal');
@@ -423,41 +448,8 @@
             modal.classList.add('hidden');
             modal.classList.remove('flex');
             listingBeingEdited = null;
-            clearEditPhoto();
+            editListingPhotos.reset();
             document.getElementById('edit-listing-status').classList.add('hidden');
-        }
-
-        function clearEditPhoto() {
-            document.getElementById('edit-listing-photo').value = '';
-            document.getElementById('edit-photo-preview').classList.add('hidden');
-            document.getElementById('edit-photo-preview-image').removeAttribute('src');
-            if (editPhotoPreviewUrl) {
-                URL.revokeObjectURL(editPhotoPreviewUrl);
-                editPhotoPreviewUrl = null;
-            }
-        }
-
-        function previewEditPhoto() {
-            const input = document.getElementById('edit-listing-photo');
-            const file = input.files[0];
-            const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
-            if (editPhotoPreviewUrl) {
-                URL.revokeObjectURL(editPhotoPreviewUrl);
-                editPhotoPreviewUrl = null;
-            }
-            if (!file) {
-                document.getElementById('edit-photo-preview').classList.add('hidden');
-                return;
-            }
-            if (!allowedTypes.includes(file.type) || file.size > 5 * 1024 * 1024) {
-                clearEditPhoto();
-                showEditStatus('Choose a JPEG, PNG, or WebP photo no larger than 5 MB.');
-                return;
-            }
-
-            editPhotoPreviewUrl = URL.createObjectURL(file);
-            document.getElementById('edit-photo-preview-image').src = editPhotoPreviewUrl;
-            document.getElementById('edit-photo-preview').classList.remove('hidden');
         }
 
         async function handleEditListing(event) {
@@ -465,47 +457,28 @@
             if (!listingBeingEdited || !currentUserId) return;
 
             const saveButton = document.getElementById('save-listing-button');
-            const imageFile = document.getElementById('edit-listing-photo').files[0];
-            const oldImagePath = getOwnedImagePath(listingBeingEdited.image_url, currentUserId);
+            const originalUrls = window.rentHubPhotos.listingPhotoUrls(listingBeingEdited);
             const name = document.getElementById('edit-listing-name').value.trim();
             const category = document.getElementById('edit-listing-category').value;
             const location = document.getElementById('edit-listing-location').value.trim();
             const description = document.getElementById('edit-listing-description').value.trim();
             const price = Number(document.getElementById('edit-listing-price').value);
             const deposit = Number(document.getElementById('edit-listing-deposit').value);
-            let uploadedImagePath = null;
-            let imageUrl = listingBeingEdited.image_url;
+            let uploadedPaths = [];
             saveButton.disabled = true;
             saveButton.textContent = 'Saving…';
 
+            let removedUrls = [];
             try {
                 if (!name || !location || !description || !Number.isFinite(price) || price < 1 || !Number.isFinite(deposit) || deposit < 0) {
                     throw new Error('Add a name, location, and description, plus a daily price of at least PHP 1 and a non-negative deposit.');
                 }
+                if (editListingPhotos.count < 1) throw new Error('Keep or add at least one photo (up to 10).');
 
-                if (imageFile) {
-                    const extensionByType = {
-                        'image/jpeg': 'jpg',
-                        'image/png': 'png',
-                        'image/webp': 'webp'
-                    };
-                    const extension = extensionByType[imageFile.type];
-                    if (!extension || imageFile.size > 5 * 1024 * 1024) {
-                        throw new Error('Choose a JPEG, PNG, or WebP photo no larger than 5 MB.');
-                    }
-
-                    uploadedImagePath = `${currentUserId}/${crypto.randomUUID()}.${extension}`;
-                    const { error: uploadError } = await supabaseClient
-                        .storage
-                        .from(imageBucket)
-                        .upload(uploadedImagePath, imageFile, {
-                            cacheControl: '3600',
-                            contentType: imageFile.type,
-                            upsert: false
-                        });
-                    if (uploadError) throw new Error(`Photo upload failed: ${uploadError.message}`);
-                    imageUrl = supabaseClient.storage.from(imageBucket).getPublicUrl(uploadedImagePath).data.publicUrl;
-                }
+                const uploaded = await editListingPhotos.upload(supabaseClient, currentUserId);
+                uploadedPaths = uploaded.uploadedPaths;
+                const photoUrls = uploaded.urls;
+                removedUrls = editListingPhotos.removedUrls(originalUrls);
 
                 const { data, error } = await supabaseClient
                     .from('listings')
@@ -518,7 +491,8 @@
                         location,
                         specs: description.slice(0, 160),
                         description,
-                        image_url: imageUrl
+                        image_url: photoUrls[0],
+                        image_urls: photoUrls
                     })
                     .eq('id', listingBeingEdited.id)
                     .eq('owner_id', currentUserId)
@@ -526,17 +500,12 @@
                     .maybeSingle();
                 if (error) throw error;
                 if (!data) throw new Error('The listing was not updated. It may have been removed or you may no longer own it.');
-                uploadedImagePath = null;
+                uploadedPaths = [];
             } catch (error) {
                 let message = error.message;
-                if (uploadedImagePath) {
-                    try {
-                        const { error: cleanupError } = await supabaseClient.storage.from(imageBucket).remove([uploadedImagePath]);
-                        if (cleanupError) message += ` The replacement photo could not be removed: ${cleanupError.message}`;
-                    } catch (cleanupError) {
-                        message += ` The replacement photo could not be removed: ${cleanupError.message}`;
-                    }
-                }
+                if (/image_urls/.test(message)) message += ' Run the latest supabase-schema.sql in Supabase to turn on multiple photos.';
+                const cleanupError = await window.rentHubPhotos.removeListingPhotos(supabaseClient, uploadedPaths);
+                if (cleanupError) message += ` The new photos could not be removed: ${cleanupError}`;
                 showEditStatus(`Unable to update listing: ${message}`);
                 saveButton.disabled = false;
                 saveButton.innerHTML = '<i data-lucide="save" class="h-4 w-4"></i>Save changes';
@@ -544,17 +513,12 @@
                 return;
             }
 
-            document.getElementById('save-listing-button').disabled = false;
+            saveButton.disabled = false;
             closeEditListing();
-            let cleanupMessage = '';
-            if (imageFile && oldImagePath) {
-                try {
-                    const { error } = await supabaseClient.storage.from(imageBucket).remove([oldImagePath]);
-                    if (error) cleanupMessage = ` The previous photo could not be removed: ${error.message}`;
-                } catch (error) {
-                    cleanupMessage = ` The previous photo could not be removed: ${error.message}`;
-                }
-            }
+            // Photos taken off the listing are deleted from storage once the listing no longer uses them.
+            const removedPaths = removedUrls.map(url => window.rentHubPhotos.ownedPhotoPath(url, currentUserId)).filter(Boolean);
+            const removeError = await window.rentHubPhotos.removeListingPhotos(supabaseClient, removedPaths);
+            const cleanupMessage = removeError ? ` Removed photos could not be deleted from storage: ${removeError}` : '';
 
             try {
                 await loadMyListings();
@@ -581,7 +545,320 @@
             }
         }
 
+        // Profile photo and signature: private PNGs in the profile-documents bucket, one of each per member.
+        const documentBucket = 'profile-documents';
+        const documentKinds = {
+            photo: {
+                title: 'Photo',
+                icon: 'user-round',
+                rules: 'PNG only, up to 2 MB. Best size: 1200 × 1200 px, a square photo. Allowed: 300 to 4000 px on each side, roughly square.',
+                maxBytes: 2 * 1024 * 1024,
+                previewClass: 'h-36 w-36',
+                check(width, height) {
+                    if (width < 300 || height < 300 || width > 4000 || height > 4000) return 'The photo must be 300 to 4000 px on each side.';
+                    const ratio = width / height;
+                    if (ratio < 0.8 || ratio > 1.25) return 'The photo should be roughly square.';
+                    return null;
+                }
+            },
+            signature: {
+                title: 'Signature',
+                icon: 'pen-line',
+                rules: 'PNG only, up to 1 MB. Best size: 1000 × 250 px, a wide strip about 4 times wider than tall. Allowed: 300 to 4000 px wide and 100 to 2000 px high.',
+                maxBytes: 1024 * 1024,
+                previewClass: 'h-24 w-full max-w-xs sm:w-72',
+                check(width, height) {
+                    if (width < 300 || width > 4000) return 'The signature must be 300 to 4000 px wide.';
+                    if (height < 100 || height > 2000) return 'The signature must be 100 to 2000 px high.';
+                    if (width < height * 2) return 'The signature should be a wide strip, at least twice as wide as it is tall.';
+                    return null;
+                }
+            }
+        };
+        const documentState = {
+            photo: { saved: null, savedUrl: null, file: null, fileInfo: null, previewUrl: null, error: '', busy: false },
+            signature: { saved: null, savedUrl: null, file: null, fileInfo: null, previewUrl: null, error: '', busy: false }
+        };
+        let documentsAvailable = true;
+
+        function formatFileSize(bytes) {
+            if (bytes < 100 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+            return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+        }
+
+        function formatUpdatedAt(value) {
+            const date = new Date(value);
+            if (Number.isNaN(date.getTime())) return '';
+            const locale = window.rentHubI18n.getLanguage() === 'fil' ? 'fil-PH' : 'en-PH';
+            return `Updated ${new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(date)}`;
+        }
+
+        function documentStatusBadge(status) {
+            const styles = {
+                pending: ['bg-amber-100 text-amber-800 ring-amber-200', 'clock', 'Waiting for review'],
+                approved: ['bg-emerald-100 text-emerald-800 ring-emerald-200', 'badge-check', 'Approved'],
+                rejected: ['bg-rose-100 text-rose-800 ring-rose-200', 'circle-x', 'Not accepted, please upload again']
+            };
+            const [classes, icon, label] = styles[status] || styles.pending;
+            return `<span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ring-1 ${classes}"><i data-lucide="${icon}" class="h-3.5 w-3.5"></i>${label}</span>`;
+        }
+
+        function renderDocumentCard(kind) {
+            const config = documentKinds[kind];
+            const state = documentState[kind];
+            const saved = state.saved;
+            const showingNewFile = Boolean(state.previewUrl);
+            const imageUrl = state.previewUrl || state.savedUrl;
+            const canSave = documentsAvailable && Boolean(state.file) && !state.error && !state.busy;
+            const preview = imageUrl
+                ? `<img src="${escapeHTML(imageUrl)}" alt="${escapeHTML(config.title)}" class="h-full w-full ${kind === 'photo' ? 'object-cover' : 'object-contain p-2'}">`
+                : `<i data-lucide="${config.icon}" class="h-8 w-8 text-slate-300"></i>`;
+
+            let details;
+            if (showingNewFile && state.fileInfo) {
+                details = `
+                    <p class="text-sm font-semibold text-slate-900">${state.fileInfo.width} × ${state.fileInfo.height} px · ${formatFileSize(state.fileInfo.size)}</p>
+                    <p class="text-sm text-slate-500">New file, not saved yet</p>
+                    <span class="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-2.5 py-1 text-xs font-bold text-brand-700 ring-1 ring-brand-200"><i data-lucide="upload" class="h-3.5 w-3.5"></i>Ready to save</span>`;
+            } else if (saved) {
+                details = `
+                    <p class="text-sm font-semibold text-slate-900">${saved.width} × ${saved.height} px · ${formatFileSize(saved.size_bytes)}</p>
+                    <p class="text-sm text-slate-500">${escapeHTML(formatUpdatedAt(saved.updated_at))}</p>
+                    ${documentStatusBadge(saved.status)}
+                    <button type="button" data-document-remove="${kind}" ${state.busy || !documentsAvailable ? 'disabled' : ''} class="inline-flex min-h-9 w-fit items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-60">
+                        <i data-lucide="trash-2" class="h-3.5 w-3.5"></i>Remove
+                    </button>`;
+            } else {
+                details = `
+                    <p class="text-sm font-semibold text-slate-900">No ${kind} yet</p>
+                    <p class="text-sm text-slate-500">Choose a PNG file below to add one.</p>`;
+            }
+
+            return `
+                <article class="rounded-2xl border border-slate-300/80 border-t-4 border-t-brand-600 bg-white p-5 shadow-md shadow-slate-900/[0.06] sm:p-6">
+                    <div class="flex items-start gap-3">
+                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700"><i data-lucide="${config.icon}" class="h-5 w-5"></i></span>
+                        <div class="min-w-0">
+                            <h3 class="text-lg font-extrabold tracking-tight text-slate-900">${config.title}</h3>
+                            <p class="mt-0.5 text-sm leading-6 text-slate-500">${config.rules}</p>
+                        </div>
+                    </div>
+
+                    <div class="mt-5 flex flex-col gap-4 sm:flex-row sm:items-start">
+                        <div class="${config.previewClass} flex shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50 bg-[linear-gradient(45deg,#f1f5f9_25%,transparent_25%,transparent_75%,#f1f5f9_75%),linear-gradient(45deg,#f1f5f9_25%,transparent_25%,transparent_75%,#f1f5f9_75%)] bg-[length:16px_16px] bg-[position:0_0,8px_8px]">
+                            ${preview}
+                        </div>
+                        <div class="flex min-w-0 flex-col items-start gap-2">${details}</div>
+                    </div>
+
+                    <div class="mt-5">
+                        <label for="${kind}-file-input" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700">${saved ? `Replace ${kind}` : `Upload ${kind}`}</label>
+                        <input id="${kind}-file-input" data-document-input="${kind}" type="file" accept="image/png" ${state.busy || !documentsAvailable ? 'disabled' : ''}
+                            class="block min-h-11 w-full cursor-pointer rounded-xl border border-slate-300 bg-white text-sm text-slate-600 file:mr-3 file:min-h-11 file:cursor-pointer file:border-0 file:border-r file:border-slate-300 file:bg-brand-50 file:px-4 file:text-sm file:font-semibold file:text-brand-700 hover:file:bg-brand-100 disabled:cursor-not-allowed disabled:opacity-60">
+                        <p class="mt-2 text-sm font-medium text-rose-700 ${state.error ? '' : 'hidden'}" role="alert">${escapeHTML(state.error)}</p>
+                    </div>
+
+                    <div class="mt-5 flex flex-wrap items-center gap-2">
+                        <button type="button" data-document-save="${kind}" ${canSave ? '' : 'disabled'} class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-600 px-5 text-sm font-bold text-white shadow-sm shadow-brand-600/20 hover:bg-brand-700 disabled:cursor-not-allowed disabled:bg-brand-600/40 disabled:shadow-none">
+                            <i data-lucide="${state.busy ? 'loader-circle' : 'save'}" class="h-4 w-4 ${state.busy ? 'animate-spin' : ''}"></i>
+                            ${state.busy ? 'Saving…' : `Save ${kind}`}
+                        </button>
+                        ${state.file ? `<button type="button" data-document-clear="${kind}" ${state.busy ? 'disabled' : ''} class="inline-flex min-h-11 items-center rounded-xl border border-slate-300 bg-slate-50 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-100">Cancel</button>` : ''}
+                    </div>
+                </article>`;
+        }
+
+        function renderDocuments() {
+            const grid = document.getElementById('profile-documents-grid');
+            grid.innerHTML = Object.keys(documentKinds).map(renderDocumentCard).join('');
+            lucide.createIcons({ root: grid });
+        }
+
+        function showDocumentsStatus(message) {
+            const status = document.getElementById('profile-documents-status');
+            status.textContent = message;
+            status.classList.toggle('hidden', !message);
+        }
+
+        function clearChosenDocument(kind) {
+            const state = documentState[kind];
+            if (state.previewUrl) URL.revokeObjectURL(state.previewUrl);
+            Object.assign(state, { file: null, fileInfo: null, previewUrl: null, error: '' });
+        }
+
+        async function isPngFile(file) {
+            const header = new Uint8Array(await file.slice(0, 8).arrayBuffer());
+            return [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every((byte, index) => header[index] === byte);
+        }
+
+        function readImageSize(url) {
+            return new Promise((resolve, reject) => {
+                const image = new Image();
+                image.onload = () => resolve({ width: image.naturalWidth, height: image.naturalHeight });
+                image.onerror = () => reject(new Error('This file could not be opened as an image.'));
+                image.src = url;
+            });
+        }
+
+        async function chooseDocument(kind, file) {
+            const config = documentKinds[kind];
+            const state = documentState[kind];
+            clearChosenDocument(kind);
+            if (!file) {
+                renderDocuments();
+                return;
+            }
+            state.file = file;
+            if (file.type !== 'image/png' || !(await isPngFile(file))) {
+                state.error = 'Please choose a PNG file.';
+            } else if (file.size > config.maxBytes) {
+                state.error = `This file is ${formatFileSize(file.size)}. The limit is ${formatFileSize(config.maxBytes)}.`;
+            } else {
+                state.previewUrl = URL.createObjectURL(file);
+                try {
+                    const { width, height } = await readImageSize(state.previewUrl);
+                    state.fileInfo = { width, height, size: file.size };
+                    const problem = config.check(width, height);
+                    if (problem) state.error = `${problem} This file is ${width} × ${height} px.`;
+                } catch (error) {
+                    state.error = error.message;
+                }
+                if (state.error) {
+                    URL.revokeObjectURL(state.previewUrl);
+                    state.previewUrl = null;
+                }
+            }
+            renderDocuments();
+        }
+
+        async function loadProfileDocuments() {
+            const { data, error } = await supabaseClient
+                .from('profile_documents')
+                .select('kind, file_path, width, height, size_bytes, status, updated_at')
+                .eq('user_id', currentUserId);
+            if (error) {
+                documentsAvailable = false;
+                showDocumentsStatus(error.code === '42P01' || error.code === 'PGRST205'
+                    ? 'Photo and signature uploads are not set up yet. Run the latest supabase-schema.sql in Supabase to turn them on.'
+                    : `Your photo and signature could not be loaded: ${error.message}`);
+                renderDocuments();
+                return;
+            }
+            documentsAvailable = true;
+            showDocumentsStatus('');
+            for (const kind of Object.keys(documentKinds)) {
+                const saved = data.find(row => row.kind === kind) || null;
+                documentState[kind].saved = saved;
+                documentState[kind].savedUrl = null;
+                if (saved) {
+                    const { data: signed } = await supabaseClient.storage.from(documentBucket).createSignedUrl(saved.file_path, 3600);
+                    documentState[kind].savedUrl = signed?.signedUrl || null;
+                }
+            }
+            renderDocuments();
+        }
+
+        async function saveDocument(kind) {
+            const state = documentState[kind];
+            if (!state.file || state.error || !state.fileInfo) return;
+            const filePath = `${currentUserId}/${kind}.png`;
+            state.busy = true;
+            renderDocuments();
+            try {
+                const { error: uploadError } = await supabaseClient.storage
+                    .from(documentBucket)
+                    .upload(filePath, state.file, { upsert: true, contentType: 'image/png', cacheControl: '0' });
+                if (uploadError) throw uploadError;
+                const { error: rowError } = await supabaseClient
+                    .from('profile_documents')
+                    .upsert({
+                        user_id: currentUserId,
+                        kind,
+                        file_path: filePath,
+                        width: state.fileInfo.width,
+                        height: state.fileInfo.height,
+                        size_bytes: state.file.size
+                    }, { onConflict: 'user_id,kind' });
+                if (rowError) throw rowError;
+                clearChosenDocument(kind);
+                await loadProfileDocuments();
+            } catch (error) {
+                state.error = `Could not save your ${kind}: ${error.message}`;
+            } finally {
+                state.busy = false;
+                renderDocuments();
+            }
+        }
+
+        async function removeDocument(kind) {
+            const state = documentState[kind];
+            if (!state.saved) return;
+            const confirmed = await showConfirmDialog({
+                title: `Remove your ${kind}?`,
+                message: `Your ${kind} will be deleted. You can upload a new one at any time.`,
+                confirmText: `Remove ${kind}`,
+                tone: 'danger'
+            });
+            if (!confirmed) return;
+            state.busy = true;
+            renderDocuments();
+            try {
+                const { error: rowError } = await supabaseClient
+                    .from('profile_documents')
+                    .delete()
+                    .eq('user_id', currentUserId)
+                    .eq('kind', kind);
+                if (rowError) throw rowError;
+                const { error: fileError } = await supabaseClient.storage.from(documentBucket).remove([state.saved.file_path]);
+                if (fileError) showDocumentsStatus(`Your ${kind} was removed, but its file could not be deleted: ${fileError.message}`);
+                await loadProfileDocuments();
+            } catch (error) {
+                state.error = `Could not remove your ${kind}: ${error.message}`;
+            } finally {
+                state.busy = false;
+                renderDocuments();
+            }
+        }
+
+        document.addEventListener('change', event => {
+            const kind = event.target.dataset?.documentInput;
+            if (kind) chooseDocument(kind, event.target.files?.[0] || null);
+        });
+        document.addEventListener('click', event => {
+            const button = event.target.closest('[data-document-save], [data-document-remove], [data-document-clear]');
+            if (!button || button.disabled) return;
+            if (button.dataset.documentSave) saveDocument(button.dataset.documentSave);
+            if (button.dataset.documentRemove) removeDocument(button.dataset.documentRemove);
+            if (button.dataset.documentClear) {
+                clearChosenDocument(button.dataset.documentClear);
+                renderDocuments();
+            }
+        });
+
+        // profile.html shows the profile; profile.html?view=listings shows only the member's listings.
+        const pageView = new URLSearchParams(location.search).get('view') === 'listings' || location.hash === '#my-listings'
+            ? 'listings'
+            : 'profile';
+
+        function applyPageView() {
+            const showListings = pageView === 'listings';
+            document.getElementById('profile-view').classList.toggle('hidden', showListings);
+            document.getElementById('my-listings').classList.toggle('hidden', !showListings);
+            document.title = showListings ? 'My Listings | RentHub' : 'My Profile | RentHub';
+            for (const [id, active] of [['tab-profile', !showListings], ['tab-listings', showListings]]) {
+                const tab = document.getElementById(id);
+                tab.classList.toggle('bg-white', active);
+                tab.classList.toggle('text-brand-700', active);
+                tab.classList.toggle('shadow-sm', active);
+                tab.classList.toggle('text-slate-600', !active);
+                tab.classList.toggle('hover:bg-white/60', !active);
+                if (active) tab.setAttribute('aria-current', 'page');
+                else tab.removeAttribute('aria-current');
+            }
+        }
+
         async function initializeProfile() {
+            applyPageView();
             try {
                 const { data, error } = await supabaseClient.auth.getSession();
                 if (error) throw error;
@@ -613,7 +890,11 @@
                 document.getElementById('profile-email').textContent = user.email || '';
                 document.getElementById('profile-avatar').textContent = Array.from(displayName.trim())[0]?.toUpperCase() || 'R';
                 currentUserId = user.id;
-                await loadMyListings();
+                if (pageView === 'listings') {
+                    await loadMyListings();
+                } else {
+                    await loadProfileDocuments().catch(error => showDocumentsStatus(`Your photo and signature could not be loaded: ${error.message}`));
+                }
             } catch (error) {
                 document.getElementById('listing-loading').classList.add('hidden');
                 document.getElementById('listing-count').textContent = 'Unavailable';
@@ -621,6 +902,9 @@
             }
         }
 
+        editListingPhotos = new window.rentHubPhotos.PhotoPicker(document.getElementById('edit-listing-photos'), {
+            onError: showEditStatus
+        });
         document.getElementById('sign-out-button').addEventListener('click', signOut);
         document.addEventListener('keydown', event => {
             if (event.key === 'Escape' && !document.getElementById('edit-listing-modal').classList.contains('hidden')) {

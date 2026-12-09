@@ -66,6 +66,27 @@ alter table public.listings
         'Medical & Mobility Aids'
     ));
 
+-- Up to 10 photos per listing, cover first. image_url keeps a copy of the cover for older pages.
+create or replace function public.all_https_urls(urls text[])
+returns boolean
+language sql
+immutable
+set search_path = ''
+as $$
+    select coalesce(bool_and(url ~* '^https://'), true) from unnest(urls) as url;
+$$;
+
+alter table public.listings
+    add column if not exists image_urls text[] not null default '{}';
+alter table public.listings drop constraint if exists listings_image_urls_check;
+alter table public.listings
+    add constraint listings_image_urls_check
+    check (cardinality(image_urls) <= 10 and public.all_https_urls(image_urls));
+
+update public.listings
+set image_urls = array[image_url]
+where image_url is not null and cardinality(image_urls) = 0;
+
 create table if not exists public.booking_requests (
     id uuid primary key default gen_random_uuid(),
     listing_id uuid not null references public.listings (id) on delete cascade,
@@ -843,7 +864,7 @@ grant update (display_name) on public.profiles to authenticated;
 revoke all on public.listings from anon, authenticated;
 grant select on public.listings to anon, authenticated;
 grant insert, delete on public.listings to authenticated;
-grant update (name, category, price_php, deposit_php, available, location, specs, description, image_url)
+grant update (name, category, price_php, deposit_php, available, location, specs, description, image_url, image_urls)
     on public.listings to authenticated;
 
 revoke all on public.booking_requests from anon, authenticated;
@@ -945,6 +966,119 @@ create policy "Listing owners can remove their own images"
 on storage.objects for delete to authenticated
 using (
     bucket_id = 'listing-images'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+);
+
+-- Profile photo and signature. Each member has at most one of each, stored privately in the
+-- profile-documents bucket as <user id>/photo.png or <user id>/signature.png. Every new upload
+-- goes back to 'pending' until it is reviewed; members cannot set the status themselves.
+create table if not exists public.profile_documents (
+    user_id uuid not null references public.profiles (id) on delete cascade,
+    kind text not null check (kind in ('photo', 'signature')),
+    file_path text not null,
+    width integer not null check (width between 1 and 4000),
+    height integer not null check (height between 1 and 4000),
+    size_bytes integer not null check (size_bytes between 1 and 2097152),
+    status text not null default 'pending' check (status in ('pending', 'approved', 'rejected')),
+    updated_at timestamptz not null default now(),
+    primary key (user_id, kind),
+    check (file_path = user_id::text || '/' || kind || '.png')
+);
+
+create or replace function public.reset_profile_document_review()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+    new.updated_at := now();
+    if tg_op = 'INSERT' or current_user in ('authenticated', 'anon') then
+        new.status := 'pending';
+    end if;
+    return new;
+end;
+$$;
+
+drop trigger if exists reset_profile_document_review_before_write on public.profile_documents;
+create trigger reset_profile_document_review_before_write
+before insert or update on public.profile_documents
+for each row execute function public.reset_profile_document_review();
+
+alter table public.profile_documents enable row level security;
+
+drop policy if exists "Members can view their own documents" on public.profile_documents;
+create policy "Members can view their own documents"
+on public.profile_documents for select to authenticated
+using (user_id = (select auth.uid()));
+
+drop policy if exists "Members can add their own documents" on public.profile_documents;
+create policy "Members can add their own documents"
+on public.profile_documents for insert to authenticated
+with check (user_id = (select auth.uid()));
+
+drop policy if exists "Members can replace their own documents" on public.profile_documents;
+create policy "Members can replace their own documents"
+on public.profile_documents for update to authenticated
+using (user_id = (select auth.uid()))
+with check (user_id = (select auth.uid()));
+
+drop policy if exists "Members can remove their own documents" on public.profile_documents;
+create policy "Members can remove their own documents"
+on public.profile_documents for delete to authenticated
+using (user_id = (select auth.uid()));
+
+revoke all on public.profile_documents from anon, authenticated;
+grant select, delete on public.profile_documents to authenticated;
+grant insert (user_id, kind, file_path, width, height, size_bytes) on public.profile_documents to authenticated;
+grant update (user_id, kind, file_path, width, height, size_bytes) on public.profile_documents to authenticated;
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+    'profile-documents',
+    'profile-documents',
+    false,
+    2097152,
+    array['image/png']
+)
+on conflict (id) do update
+set
+    public = excluded.public,
+    file_size_limit = excluded.file_size_limit,
+    allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "Members can upload their own profile documents" on storage.objects;
+create policy "Members can upload their own profile documents"
+on storage.objects for insert to authenticated
+with check (
+    bucket_id = 'profile-documents'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+);
+
+drop policy if exists "Members can view their own profile documents" on storage.objects;
+create policy "Members can view their own profile documents"
+on storage.objects for select to authenticated
+using (
+    bucket_id = 'profile-documents'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+);
+
+drop policy if exists "Members can replace their own profile documents" on storage.objects;
+create policy "Members can replace their own profile documents"
+on storage.objects for update to authenticated
+using (
+    bucket_id = 'profile-documents'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+)
+with check (
+    bucket_id = 'profile-documents'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+);
+
+drop policy if exists "Members can remove their own profile documents" on storage.objects;
+create policy "Members can remove their own profile documents"
+on storage.objects for delete to authenticated
+using (
+    bucket_id = 'profile-documents'
     and (storage.foldername(name))[1] = (select auth.uid())::text
 );
 

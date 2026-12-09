@@ -4,6 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>RentHub | Centralized Peer-to-Peer & Business Rental Marketplace</title>
+    <meta name="theme-color" content="#ffffff">
+    <link rel="stylesheet" href="renthub-theme.css">
+    <script src="renthub-theme.js"></script>
     <!-- Tailwind CSS via CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Fonts: Inter -->
@@ -14,6 +17,7 @@
     <script src="https://unpkg.com/lucide@latest"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase-client.js"></script>
+    <script src="renthub-photos.js"></script>
     <script src="renthub-dialog.js"></script>
     <script src="renthub-i18n.js" defer></script>
     <script>
@@ -38,6 +42,7 @@
         }
     </script>
     <style>
+        .page-wrap { width: 100%; max-width: none; }
         html {
             scroll-padding-top: 144px;
         }
@@ -47,7 +52,7 @@
         }
         .focus-ring:focus {
             border-color: #2563eb;
-            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+            box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.15);
         }
         /* Custom scrollbar for sleek modals and drawers */
         ::-webkit-scrollbar {
@@ -133,14 +138,46 @@
             background: transparent;
             color: #cbd5e1;
         }
+        /* Compare bar slides up when it appears. */
+        @keyframes compare-bar-in {
+            from { opacity: 0; transform: translateY(12px) scale(0.98); }
+            to { opacity: 1; transform: none; }
+        }
+        #floating-compare-bar:not(.hidden) > div {
+            animation: compare-bar-in 0.25s ease-out;
+        }
+        /* Sort menu options: the chosen one is solid brand blue with a check mark. */
+        .sort-option {
+            color: #334155;
+        }
+        .sort-option:hover, .sort-option:focus-visible {
+            background: #f1f5f9;
+            outline: none;
+        }
+        .sort-option .sort-option-check {
+            visibility: hidden;
+        }
+        .sort-option[aria-checked="true"] {
+            background: #2563eb;
+            color: #ffffff;
+        }
+        .sort-option[aria-checked="true"] .sort-option-check {
+            visibility: visible;
+        }
+        #sort-menu-button[aria-expanded="true"] .sort-chevron {
+            transform: rotate(180deg);
+        }
         .chat-filter-tab {
             color: #475569;
+            background: #f1f5f9;
+            border: 1px solid #e2e8f0;
         }
         .chat-filter-tab:hover {
-            background: #f8fafc;
+            background: #e2e8f0;
         }
         .chat-filter-tab.active {
             background: #eff6ff;
+            border-color: #bfdbfe;
             color: #1d4ed8;
         }
         #category-pills {
@@ -159,7 +196,7 @@
                 overflow-x: auto;
                 overflow-y: hidden;
             }
-            header .bg-slate-50\/80 > .max-w-7xl {
+            header .bg-slate-50\/80 > .page-wrap {
                 flex-wrap: nowrap;
                 gap: 8px;
             }
@@ -176,7 +213,7 @@
             h2 {
                 font-size: clamp(1.25rem, 5vw, 1.5rem);
             }
-            header .max-w-7xl {
+            header .page-wrap {
                 min-width: 0;
             }
             #floating-compare-bar {
@@ -192,6 +229,13 @@
             }
             #floating-compare-bar > div > div {
                 justify-content: space-between;
+            }
+            #floating-compare-bar > div > div:first-child {
+                justify-content: flex-start;
+            }
+            #floating-compare-bar > div > div:last-child > button {
+                flex: 1 1 0%;
+                justify-content: center;
             }
             #compare-modal, #booking-modal, #list-item-modal {
                 padding: 8px;
@@ -277,10 +321,15 @@
             #nav-chat-btn:hover {
                 background-color: #1d4ed8;
             }
+            #nav-chat-btn {
+                border-radius: 1rem;
+            }
             #nav-chat-btn > span:first-child {
                 width: 56px;
                 height: 56px;
+                border-radius: 1rem;
                 background-color: transparent;
+                box-shadow: none;
             }
             #nav-chat-btn > span:first-child svg {
                 width: 24px;
@@ -299,38 +348,38 @@
             }
         }
         @media (max-width: 480px) {
-            header > .max-w-7xl > div:first-child {
+            header > .page-wrap > div:first-child {
                 flex-wrap: nowrap;
                 gap: 4px;
             }
-            header > .max-w-7xl > div:first-child > button:first-child {
+            header > .page-wrap > div:first-child > button:first-child {
                 min-width: 0;
                 width: auto;
                 flex: 1 1 auto;
                 gap: 6px;
             }
-            header > .max-w-7xl > div:first-child > div:last-child {
+            header > .page-wrap > div:first-child > div:last-child {
                 flex: 0 0 auto;
                 justify-content: space-between;
                 gap: 4px;
             }
         }
         @media (max-width: 380px) {
-            header > .max-w-7xl {
+            header > .page-wrap {
                 padding-left: 12px;
                 padding-right: 12px;
             }
-            header > .max-w-7xl > div:first-child > button:first-child > div:first-child {
+            header > .page-wrap > div:first-child > button:first-child > div:first-child {
                 width: 36px;
                 height: 36px;
             }
-            header > .max-w-7xl > div:first-child > button:first-child > div:last-child > span:first-child {
+            header > .page-wrap > div:first-child > button:first-child > div:last-child > span:first-child {
                 font-size: 18px;
             }
             #currency-label {
                 display: none;
             }
-            header > .max-w-7xl > div:first-child > div:last-child > button {
+            header > .page-wrap > div:first-child > div:last-child > button {
                 justify-content: center;
                 padding-left: 8px;
                 padding-right: 8px;
@@ -348,14 +397,14 @@
         }
     </style>
 </head>
-<body class="bg-slate-50 text-slate-800 font-sans antialiased selection:bg-brand-600 selection:text-white">
+<body class="bg-slate-100 text-slate-800 font-sans antialiased selection:bg-brand-600 selection:text-white">
     <a href="#catalog-section" class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[60] focus:px-4 focus:py-2 focus:rounded-lg focus:bg-slate-900 focus:text-white">
         Skip to marketplace
     </a>
 
     <!-- Top Navigation Bar -->
     <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-sm">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="page-wrap mx-auto w-full px-4 sm:px-6 lg:px-10 2xl:px-16">
             <div class="flex items-center justify-between h-16 gap-4">
                 <!-- Brand Logo -->
                 <button type="button" class="flex items-center gap-2.5 shrink-0 cursor-pointer" onclick="resetFilters()" aria-label="RentHub - show all rentals">
@@ -369,22 +418,27 @@
                 </button>
 
                 <!-- Desktop Search Bar -->
-                <div class="hidden md:flex flex-1 max-w-lg relative">
-                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                <div class="hidden md:flex flex-1 max-w-xl relative">
+                    <i data-lucide="search" class="pointer-events-none w-5 h-5 text-brand-600 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
                     <input
                         type="text"
                         id="search-input-desktop"
                         placeholder="Search cameras, drills, projectors, calculators..."
                         aria-label="Search rental items"
-                        class="focus-ring w-full pl-10 pr-10 py-2.5 bg-slate-100 border border-transparent focus:bg-white rounded-xl text-sm transition-all outline-none"
+                        class="focus-ring w-full min-h-11 pl-11 pr-11 py-2.5 bg-white border-2 border-slate-300 hover:border-brand-300 rounded-xl text-sm font-medium text-slate-900 placeholder:text-slate-500 shadow-sm shadow-slate-900/[0.06] transition-all outline-none"
                     >
-                    <button type="button" id="clear-search-desktop" onclick="clearSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-slate-700" aria-label="Clear search">
+                    <button type="button" id="clear-search-desktop" onclick="clearSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-700" aria-label="Clear search">
                         <i data-lucide="x" class="w-3.5 h-3.5"></i>
                     </button>
                 </div>
 
                 <!-- Right Action Controls -->
                 <div class="flex items-center gap-2 sm:gap-3">
+                    <!-- Light / dark theme -->
+                    <button type="button" data-theme-toggle aria-label="Switch to dark mode" title="Switch to dark mode" class="flex h-10 w-10 min-h-10 min-w-10 shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-slate-50 text-slate-700 transition-colors hover:bg-slate-100">
+                        <span class="theme-icon-light" aria-hidden="true"><i data-lucide="moon" class="h-4 w-4"></i></span>
+                        <span class="theme-icon-dark" aria-hidden="true"><i data-lucide="sun" class="h-4 w-4"></i></span>
+                    </button>
                     <!-- Currency Toggle (PHP / USD) -->
                     <button
                         id="currency-toggle"
@@ -403,30 +457,30 @@
                             id="nav-chat-btn"
                             aria-haspopup="dialog"
                             aria-expanded="false"
-                            class="relative flex h-10 w-10 min-h-10 min-w-10 items-center justify-center rounded-full bg-white p-0 transition-colors hover:bg-slate-100"
+                            class="group relative flex h-10 w-10 min-h-10 min-w-10 items-center justify-center rounded-xl p-0 transition-transform hover:-translate-y-px"
                             aria-label="Open chats"
                             title="Chats"
                         >
-                            <span class="flex h-9 w-9 items-center justify-center rounded-full bg-brand-100" aria-hidden="true">
-                                <i data-lucide="message-square-text" class="h-4 w-4 text-brand-600"></i>
+                            <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-600 text-white shadow-md shadow-brand-600/20 transition-colors group-hover:bg-brand-700" aria-hidden="true">
+                                <i data-lucide="message-square-text" class="h-5 w-5"></i>
                             </span>
-                            <span id="chat-badge" class="absolute -bottom-0.5 -right-0.5 hidden min-h-4 min-w-4 items-center justify-center rounded-full border border-white bg-brand-600 px-1 text-[9px] font-bold leading-none text-white">0</span>
+                            <span id="chat-badge" class="absolute -right-1.5 -top-1.5 hidden min-h-4 min-w-4 items-center justify-center rounded-full border-2 border-white bg-rose-600 px-1 text-[9px] font-bold leading-none text-white">0</span>
                         </button>
                         <div id="chat-drawer" class="absolute right-0 top-full z-50 mt-2 hidden" aria-hidden="true">
                             <section id="chat-panel" class="flex flex-col overflow-hidden" role="dialog" aria-modal="false" aria-labelledby="chat-title">
                                 <header class="flex items-center justify-between px-3 pt-3 pb-2 border-b border-slate-100 mb-3 bg-slate-50">
                                     <h2 id="chat-title" class="text-lg font-bold text-slate-900">Chats</h2>
                                     <div class="flex items-center gap-1">
-                                        <button type="button" title="Start a chat from a listing" onclick="showChatList()" class="flex h-9 w-9 min-h-9 min-w-9 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-700" aria-label="More chat options">
+                                        <button type="button" title="Start a chat from a listing" onclick="showChatList()" class="flex h-9 w-9 min-h-9 min-w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-800" aria-label="More chat options">
                                             <i data-lucide="ellipsis" class="h-5 w-5"></i>
                                         </button>
-                                        <button id="chat-expand-button" type="button" title="Expand chats" onclick="toggleChatExpanded()" class="flex h-9 w-9 min-h-9 min-w-9 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-700" aria-label="Expand chats" aria-pressed="false">
+                                        <button id="chat-expand-button" type="button" title="Expand chats" onclick="toggleChatExpanded()" class="flex h-9 w-9 min-h-9 min-w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-800" aria-label="Expand chats" aria-pressed="false">
                                             <i data-lucide="maximize-2" class="h-4 w-4"></i>
                                         </button>
-                                        <button type="button" title="New chat" onclick="showChatList(true)" class="flex h-9 w-9 min-h-9 min-w-9 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-700" aria-label="New chat">
+                                        <button type="button" title="New chat" onclick="showChatList(true)" class="flex h-9 w-9 min-h-9 min-w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-800" aria-label="New chat">
                                             <i data-lucide="square-pen" class="h-4 w-4"></i>
                                         </button>
-                                        <button type="button" onclick="closeChatDrawer()" class="flex h-9 w-9 min-h-9 min-w-9 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-700" aria-label="Close chats">
+                                        <button type="button" onclick="closeChatDrawer()" class="flex h-9 w-9 min-h-9 min-w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-800" aria-label="Close chats">
                                             <i data-lucide="x" class="h-5 w-5"></i>
                                         </button>
                                     </div>
@@ -448,7 +502,7 @@
                                 </div>
                                 <section id="chat-thread-view" data-chat-view="thread" class="min-h-0 flex-1 flex-col">
                                     <header class="flex items-center gap-2 border-b border-slate-100 px-3 py-2">
-                                        <button type="button" onclick="showChatList()" class="flex h-9 w-9 min-h-9 min-w-9 items-center justify-center rounded-full text-brand-600 hover:bg-slate-100" aria-label="Back to chats">
+                                        <button type="button" onclick="showChatList()" class="flex h-9 w-9 min-h-9 min-w-9 items-center justify-center rounded-full bg-brand-50 text-brand-600 hover:bg-brand-100" aria-label="Back to chats">
                                             <i data-lucide="arrow-left" class="h-5 w-5"></i>
                                         </button>
                                         <div class="min-w-0">
@@ -461,17 +515,17 @@
                                         <div id="chat-photo-preview" class="mb-2 hidden items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2">
                                             <img id="chat-photo-preview-image" alt="Selected photo" class="h-14 w-14 shrink-0 rounded-lg object-cover">
                                             <span id="chat-photo-preview-name" class="min-w-0 flex-1 truncate text-xs text-slate-600"></span>
-                                            <button type="button" onclick="clearChatPhoto()" class="flex h-8 w-8 min-h-8 min-w-8 items-center justify-center rounded-full text-slate-500 hover:bg-slate-200 hover:text-slate-800" aria-label="Remove photo">
+                                            <button type="button" onclick="clearChatPhoto()" class="flex h-8 w-8 min-h-8 min-w-8 items-center justify-center rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-800" aria-label="Remove photo">
                                                 <i data-lucide="x" class="h-4 w-4"></i>
                                             </button>
                                         </div>
                                         <div class="flex items-center gap-2">
                                         <input id="chat-photo-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif" class="hidden" onchange="selectChatPhoto(this)">
-                                        <button id="chat-photo-button" type="button" onclick="document.getElementById('chat-photo-input').click()" class="flex h-10 w-10 min-h-10 min-w-10 items-center justify-center rounded-full text-brand-600 hover:bg-slate-100 disabled:text-slate-300" aria-label="Send a photo" title="Send a photo" disabled>
+                                        <button id="chat-photo-button" type="button" onclick="document.getElementById('chat-photo-input').click()" class="flex h-10 w-10 min-h-10 min-w-10 items-center justify-center rounded-full bg-brand-50 text-brand-600 hover:bg-brand-100 disabled:text-slate-300" aria-label="Send a photo" title="Send a photo" disabled>
                                             <i data-lucide="image-plus" class="h-5 w-5"></i>
                                         </button>
                                         <input id="chat-message-input" type="text" maxlength="2000" autocomplete="off" placeholder="Aa" class="min-w-0 flex-1 rounded-full border-0 bg-slate-100 px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-brand-500" disabled>
-                                        <button id="chat-send-button" type="submit" class="flex h-10 w-10 min-h-10 min-w-10 items-center justify-center rounded-full text-brand-600 hover:bg-slate-100 disabled:text-slate-300" aria-label="Send message" disabled>
+                                        <button id="chat-send-button" type="submit" class="flex h-10 w-10 min-h-10 min-w-10 items-center justify-center rounded-full bg-brand-50 text-brand-600 hover:bg-brand-100 disabled:text-slate-300" aria-label="Send message" disabled>
                                             <i data-lucide="send" class="h-5 w-5"></i>
                                         </button>
                                         </div>
@@ -487,14 +541,14 @@
                             id="nav-cart-btn"
                             aria-haspopup="dialog"
                             aria-expanded="false"
-                            class="relative flex h-10 w-10 min-h-10 min-w-10 items-center justify-center rounded-full bg-white p-0 transition-colors hover:bg-slate-100"
+                            class="group relative flex h-10 w-10 min-h-10 min-w-10 items-center justify-center rounded-xl p-0 transition-transform hover:-translate-y-px"
                             aria-label="Open cart"
                             title="Cart"
                         >
-                            <span class="flex h-9 w-9 items-center justify-center rounded-full bg-brand-100" aria-hidden="true">
-                                <i data-lucide="shopping-cart" class="h-4 w-4 text-brand-600"></i>
+                            <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-600 text-white shadow-md shadow-brand-600/20 transition-colors group-hover:bg-brand-700" aria-hidden="true">
+                                <i data-lucide="shopping-cart" class="h-5 w-5"></i>
                             </span>
-                            <span id="cart-badge" class="absolute -bottom-0.5 -right-0.5 hidden min-h-4 min-w-4 items-center justify-center rounded-full border border-white bg-brand-600 px-1 text-[9px] font-bold leading-none text-white">0</span>
+                            <span id="cart-badge" class="absolute -right-1.5 -top-1.5 hidden min-h-4 min-w-4 items-center justify-center rounded-full border-2 border-white bg-rose-600 px-1 text-[9px] font-bold leading-none text-white">0</span>
                         </button>
                         <div id="cart-drawer" class="absolute right-0 top-full z-50 mt-2 hidden" aria-hidden="true">
                             <section id="cart-panel" class="flex flex-col overflow-hidden" role="dialog" aria-modal="false" aria-labelledby="cart-title">
@@ -503,7 +557,7 @@
                                         <h2 id="cart-title" class="text-lg font-bold text-slate-900">Cart</h2>
                                         <p class="mt-0.5 text-xs text-slate-500">Choose dates and request rentals individually.</p>
                                     </div>
-                                    <button type="button" onclick="closeCartDrawer()" class="flex h-9 w-9 min-h-9 min-w-9 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-700" aria-label="Close cart">
+                                    <button type="button" onclick="closeCartDrawer()" class="flex h-9 w-9 min-h-9 min-w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-800" aria-label="Close cart">
                                         <i data-lucide="x" class="h-5 w-5"></i>
                                     </button>
                                 </header>
@@ -521,10 +575,10 @@
                     </a>
 
                     <div id="profile-menu-container" class="relative hidden">
-                        <button id="nav-profile" type="button" onclick="toggleProfileMenu()" aria-label="Open account menu" aria-haspopup="true" aria-expanded="false" aria-controls="profile-menu" class="relative flex h-10 w-10 items-center justify-center rounded-full bg-white p-0 transition-colors hover:bg-slate-100">
-                            <span id="profile-button-avatar" class="flex h-9 w-9 items-center justify-center rounded-full bg-brand-100 text-sm font-bold text-brand-700">R</span>
-                            <span id="profile-rentals-badge" class="absolute -right-1 -top-1 hidden min-h-4 min-w-4 items-center justify-center rounded-full border border-white bg-rose-600 px-1 text-[9px] font-bold leading-none text-white" title="Active rentals">0</span>
-                            <span aria-hidden="true" class="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full border border-white bg-slate-100 text-slate-600 shadow-sm">
+                        <button id="nav-profile" type="button" onclick="toggleProfileMenu()" aria-label="Open account menu" aria-haspopup="true" aria-expanded="false" aria-controls="profile-menu" class="group relative flex h-10 w-10 items-center justify-center rounded-xl p-0 transition-transform hover:-translate-y-px">
+                            <span id="profile-button-avatar" class="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-600 text-base font-bold text-white shadow-md shadow-brand-600/20 transition-colors group-hover:bg-brand-700">R</span>
+                            <span id="profile-rentals-badge" class="absolute -right-1.5 -top-1.5 hidden min-h-4 min-w-4 items-center justify-center rounded-full border-2 border-white bg-rose-600 px-1 text-[9px] font-bold leading-none text-white" title="Active rentals">0</span>
+                            <span aria-hidden="true" class="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full border-2 border-white bg-white text-brand-700 shadow-sm">
                                 <i data-lucide="chevron-down" class="h-3 w-3"></i>
                             </span>
                         </button>
@@ -537,32 +591,38 @@
                                         <p id="profile-menu-email" class="truncate text-xs text-slate-500"></p>
                                     </div>
                                 </div>
-                                <a href="profile.html" class="mt-3 flex min-h-10 items-center justify-center gap-2 rounded-lg bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-slate-200 hover:bg-slate-100">
-                                    <i data-lucide="user-round" class="h-4 w-4"></i>
-                                    View profile &amp; listings
-                                </a>
+                                <div class="mt-3 grid grid-cols-2 gap-2">
+                                    <a href="profile.html" class="flex min-h-10 items-center justify-center gap-2 rounded-lg bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-slate-200 hover:bg-slate-100">
+                                        <i data-lucide="user-round" class="h-4 w-4"></i>
+                                        View Profile
+                                    </a>
+                                    <a href="profile.html?view=listings" class="flex min-h-10 items-center justify-center gap-2 rounded-lg bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-slate-200 hover:bg-slate-100">
+                                        <i data-lucide="package" class="h-4 w-4"></i>
+                                        Listing
+                                    </a>
+                                </div>
                             </div>
                             <div class="my-2 border-t border-slate-100"></div>
-                            <button type="button" onclick="closeProfileMenu(); openBookingsDrawer()" class="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                            <button type="button" onclick="closeProfileMenu(); openBookingsDrawer()" class="flex min-h-11 w-full items-center gap-3 my-0.5 rounded-lg bg-slate-50 px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-slate-100">
                                 <i data-lucide="calendar-check" class="h-5 w-5 text-slate-500"></i>
                                 <span class="flex-1">My Rentals</span>
                                 <span id="bookings-badge" title="Active rentals" class="hidden min-w-5 items-center justify-center rounded-full bg-emerald-100 px-1.5 py-0.5 text-xs font-bold leading-none text-emerald-700">0</span>
                             </button>
-                            <button id="nav-owner-requests" type="button" onclick="closeProfileMenu(); openOwnerRequestsDrawer()" class="hidden min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                            <button id="nav-owner-requests" type="button" onclick="closeProfileMenu(); openOwnerRequestsDrawer()" class="hidden min-h-11 w-full items-center gap-3 my-0.5 rounded-lg bg-slate-50 px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-slate-100">
                                 <i data-lucide="inbox" class="h-5 w-5 text-slate-500"></i>
                                 <span class="flex-1">Rental Requests</span>
                                 <span id="owner-requests-badge" class="hidden min-w-5 items-center justify-center rounded-full bg-amber-100 px-1.5 py-0.5 text-xs font-bold leading-none text-amber-700">0</span>
                             </button>
-                            <button type="button" onclick="closeProfileMenu(); openListModal()" class="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                            <button type="button" onclick="closeProfileMenu(); openListModal()" class="flex min-h-11 w-full items-center gap-3 my-0.5 rounded-lg bg-slate-50 px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-slate-100">
                                 <i data-lucide="plus" class="h-5 w-5 text-slate-500"></i>
                                 List an item
                             </button>
                             <div class="my-2 border-t border-slate-100"></div>
-                            <button type="button" onclick="closeProfileMenu(); openSettingsModal()" class="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                            <button type="button" onclick="closeProfileMenu(); openSettingsModal()" class="flex min-h-11 w-full items-center gap-3 my-0.5 rounded-lg bg-slate-50 px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-slate-100">
                                 <i data-lucide="settings" class="h-5 w-5 text-slate-500"></i>
                                 Settings
                             </button>
-                            <button type="button" onclick="closeProfileMenu(); signOut()" class="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-semibold text-rose-700 hover:bg-rose-50">
+                            <button type="button" onclick="closeProfileMenu(); signOut()" class="flex min-h-11 w-full items-center gap-3 my-0.5 rounded-lg bg-rose-50/60 px-3 py-2 text-left text-sm font-semibold text-rose-700 hover:bg-rose-100">
                                 <i data-lucide="log-out" class="h-5 w-5"></i>
                                 Sign out
                             </button>
@@ -574,15 +634,15 @@
             <!-- Mobile Search Bar -->
             <div class="pb-3 md:hidden">
                 <div class="relative">
-                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                    <i data-lucide="search" class="pointer-events-none w-5 h-5 text-brand-600 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
                     <input
                         type="text"
                         id="search-input-mobile"
                         placeholder="Search rental items & equipment..."
                         aria-label="Search rental items"
-                        class="focus-ring w-full pl-10 pr-10 py-2.5 bg-slate-100 border border-transparent focus:bg-white rounded-xl text-sm outline-none"
+                        class="focus-ring w-full min-h-11 pl-11 pr-11 py-2.5 bg-white border-2 border-slate-300 hover:border-brand-300 rounded-xl text-sm font-medium text-slate-900 placeholder:text-slate-500 shadow-sm shadow-slate-900/[0.06] transition-all outline-none"
                     >
-                    <button type="button" id="clear-search-mobile" onclick="clearSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-slate-700" aria-label="Clear search">
+                    <button type="button" id="clear-search-mobile" onclick="clearSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-700" aria-label="Clear search">
                         <i data-lucide="x" class="w-3.5 h-3.5"></i>
                     </button>
                 </div>
@@ -591,40 +651,55 @@
 
         <!-- Category Filter Bar -->
         <div class="bg-slate-50/80 border-t border-slate-200/80">
-            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between gap-4">
+            <div class="page-wrap mx-auto w-full px-4 sm:px-6 lg:px-10 2xl:px-16 py-2.5 flex items-center justify-between gap-4">
                 <div id="category-pills" class="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
                     <!-- Populated via JS -->
                 </div>
-                <div class="hidden sm:flex items-center gap-2 shrink-0 text-xs text-slate-500">
-                    <span>Sort by:</span>
-                    <select id="sort-select" onchange="renderCatalog()" class="bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-slate-700 font-medium outline-none focus:border-brand-500">
-                        <option value="featured">Recommended</option>
-                        <option value="price-asc">Price: Low to High</option>
-                        <option value="price-desc">Price: High to Low</option>
-                        <option value="rating">Highest Rated</option>
-                    </select>
-                </div>
-                <div class="sm:hidden shrink-0">
-                    <select id="sort-select-mobile" aria-label="Sort rental items" onchange="syncMobileSort()" class="bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-slate-700 font-semibold outline-none">
-                        <option value="featured">Recommended</option>
-                        <option value="price-asc">Lowest price</option>
-                        <option value="price-desc">Highest price</option>
-                        <option value="rating">Top rated</option>
-                    </select>
+                <!-- Sort menu: the chosen value lives in #sort-select, which renderCatalog() reads. -->
+                <div id="sort-menu-container" class="relative shrink-0">
+                    <input type="hidden" id="sort-select" value="featured">
+                    <button id="sort-menu-button" type="button" onclick="toggleSortMenu()" aria-haspopup="menu" aria-expanded="false" aria-controls="sort-menu" class="inline-flex min-h-10 items-center gap-2 rounded-xl border-2 border-slate-300 bg-white px-3.5 text-sm font-bold text-slate-800 shadow-sm shadow-slate-900/[0.06] transition-colors hover:border-brand-300 hover:bg-slate-50">
+                        <i data-lucide="arrow-up-down" class="h-4 w-4 text-brand-600"></i>
+                        <span>Sort</span>
+                        <span id="sort-active-dot" class="hidden h-2 w-2 rounded-full bg-brand-600" title="Custom sort applied"></span>
+                        <i data-lucide="chevron-down" class="sort-chevron h-4 w-4 text-slate-500 transition-transform"></i>
+                    </button>
+                    <div id="sort-menu" role="menu" aria-labelledby="sort-menu-button" class="absolute right-0 top-full z-50 mt-2 hidden w-60 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-900/10">
+                        <button type="button" role="menuitemradio" data-sort-value="featured" aria-checked="true" class="sort-option flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-semibold">
+                            <i data-lucide="sparkles" class="h-4 w-4 shrink-0"></i>
+                            <span class="flex-1">Recommended</span>
+                            <i data-lucide="check" class="sort-option-check h-4 w-4 shrink-0"></i>
+                        </button>
+                        <button type="button" role="menuitemradio" data-sort-value="price-asc" aria-checked="false" class="sort-option flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-semibold">
+                            <i data-lucide="arrow-up-narrow-wide" class="h-4 w-4 shrink-0"></i>
+                            <span class="flex-1">Price: Low to High</span>
+                            <i data-lucide="check" class="sort-option-check h-4 w-4 shrink-0"></i>
+                        </button>
+                        <button type="button" role="menuitemradio" data-sort-value="price-desc" aria-checked="false" class="sort-option flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-semibold">
+                            <i data-lucide="arrow-down-wide-narrow" class="h-4 w-4 shrink-0"></i>
+                            <span class="flex-1">Price: High to Low</span>
+                            <i data-lucide="check" class="sort-option-check h-4 w-4 shrink-0"></i>
+                        </button>
+                        <button type="button" role="menuitemradio" data-sort-value="rating" aria-checked="false" class="sort-option flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-semibold">
+                            <i data-lucide="star" class="h-4 w-4 shrink-0"></i>
+                            <span class="flex-1">Highest Rated</span>
+                            <i data-lucide="check" class="sort-option-check h-4 w-4 shrink-0"></i>
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
     </header>
 
-    <div id="app-status" class="hidden max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-3" role="status" aria-live="polite">
+    <div id="app-status" class="hidden page-wrap mx-auto w-full px-4 sm:px-6 lg:px-10 2xl:px-16 pt-3" role="status" aria-live="polite">
         <p id="app-status-message" class="rounded-xl border px-4 py-3 text-sm"></p>
-        <button type="button" onclick="clearAppStatus()" class="mt-1 min-h-9 px-2 text-xs font-semibold text-slate-500 hover:text-slate-800">Dismiss</button>
+        <button type="button" onclick="clearAppStatus()" class="mt-1 min-h-9 rounded-lg bg-slate-100 px-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-200 hover:text-slate-800">Dismiss</button>
     </div>
 
     <!-- Hero Section -->
     <section class="relative overflow-hidden bg-gradient-to-br from-slate-900 via-brand-900 to-slate-900 text-white">
         <div class="absolute inset-0 opacity-10 bg-[radial-gradient(#ffffff_1px,transparent_1px)] [background-size:20px_20px]"></div>
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16 relative z-10">
+        <div class="page-wrap mx-auto w-full px-4 sm:px-6 lg:px-10 2xl:px-16 py-10 sm:py-16 relative z-10">
             <div class="grid lg:grid-cols-12 gap-8 items-center">
                 <div class="lg:col-span-7 space-y-5">
                     <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-500/20 border border-brand-400/30 text-brand-100 text-xs font-semibold">
@@ -684,7 +759,7 @@
     </section>
 
     <!-- Main Marketplace Catalog Section -->
-    <main id="catalog-section" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+    <main id="catalog-section" class="page-wrap mx-auto w-full px-4 sm:px-6 lg:px-10 2xl:px-16 py-8 sm:py-10">
         <!-- Section Header & Active Filters Info -->
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
             <div>
@@ -704,7 +779,7 @@
         </div>
 
         <!-- Catalog Grid -->
-        <div id="catalog-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6">
+        <div id="catalog-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 min-[1920px]:grid-cols-6 gap-5 sm:gap-6 lg:gap-7">
             <!-- Rental Item Cards Rendered via JS -->
         </div>
 
@@ -722,19 +797,24 @@
     </main>
 
     <!-- Floating Compare Bar (Appears when 1+ items selected) -->
-    <div id="floating-compare-bar" class="fixed bottom-3 sm:bottom-5 left-1/2 -translate-x-1/2 z-30 hidden transition-all duration-300 sm:w-auto">
-        <div class="bg-slate-900 text-white px-3 sm:px-4 py-3 rounded-2xl shadow-2xl border border-slate-700 flex items-center gap-2 sm:gap-4">
-            <div class="flex items-center gap-2">
-                <span class="w-7 h-7 rounded-lg bg-brand-600 flex items-center justify-center text-xs font-bold" id="floating-compare-count">0</span>
-                <span class="text-sm font-medium">Items selected to compare <span class="text-slate-400 text-xs hidden sm:inline">(Max 3)</span></span>
+    <div id="floating-compare-bar" class="fixed bottom-3 sm:bottom-5 left-1/2 -translate-x-1/2 z-30 hidden sm:w-auto" role="region" aria-label="Compare items">
+        <div class="flex items-center gap-3 rounded-2xl bg-slate-900/90 p-2.5 pl-3 text-white shadow-2xl shadow-slate-950/40 ring-1 ring-white/10 backdrop-blur-xl sm:gap-5">
+            <div class="flex min-w-0 items-center gap-3">
+                <!-- Up to three slots: photos of the chosen items, dashed boxes for the free ones -->
+                <div id="floating-compare-slots" class="flex shrink-0 items-center gap-1.5"></div>
+                <div class="min-w-0">
+                    <p class="text-sm font-bold leading-tight">Compare items</p>
+                    <p id="floating-compare-hint" class="mt-0.5 whitespace-nowrap text-xs leading-tight text-slate-400"></p>
+                </div>
             </div>
-            <div class="flex items-center gap-2">
-                <button onclick="clearCompare()" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition-colors">
+            <div class="flex shrink-0 items-center gap-1.5">
+                <button type="button" onclick="clearCompare()" class="inline-flex min-h-10 items-center rounded-xl px-3 text-xs font-semibold text-slate-300 transition-colors hover:bg-white/10 hover:text-white">
                     Clear
                 </button>
-                <button onclick="openCompareModal()" class="px-3.5 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold transition-colors flex items-center gap-1.5">
-                    <span>Compare Now</span>
-                    <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                <button id="floating-compare-go" type="button" onclick="openCompareModal()" class="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-gradient-to-r from-brand-600 to-sky-500 px-4 text-xs font-bold text-white shadow-lg shadow-brand-600/30 transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:from-slate-700 disabled:to-slate-700 disabled:text-slate-400 disabled:shadow-none">
+                    <i data-lucide="scale" class="h-4 w-4"></i>
+                    <span>Compare<span id="floating-compare-count" class="ml-1 hidden sm:inline">(0)</span></span>
+                    <i data-lucide="arrow-right" class="h-3.5 w-3.5"></i>
                 </button>
             </div>
         </div>
@@ -742,7 +822,7 @@
 
     <!-- Footer (Grounded in Group Activity No. 1 Social Impact & Business Model) -->
     <footer class="bg-white border-t border-slate-200 mt-16">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+        <div class="page-wrap mx-auto w-full px-4 sm:px-6 lg:px-10 2xl:px-16 py-10">
             <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
                 <div>
                     <div class="flex items-center gap-2 mb-3">
@@ -811,7 +891,7 @@
                 <!-- Dynamic Comparison Table -->
             </div>
             <div class="px-6 py-3.5 border-t border-slate-200 bg-slate-50 flex items-center justify-between">
-                <button onclick="clearCompare(); closeModal('compare-modal');" class="text-xs font-semibold text-rose-600 hover:text-rose-700">
+                <button onclick="clearCompare(); closeModal('compare-modal');" class="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-100 hover:text-rose-700">
                     Clear All Selections
                 </button>
                 <button onclick="closeModal('compare-modal')" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800">
@@ -914,7 +994,7 @@
                     <p id="booking-request-status" class="hidden rounded-xl border px-4 py-3 text-sm" role="status" aria-live="polite"></p>
 
                     <div class="pt-2 flex items-center justify-end gap-3">
-                        <button type="button" onclick="closeModal('booking-modal')" class="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 text-sm font-semibold hover:bg-slate-50">
+                        <button type="button" onclick="closeModal('booking-modal')" class="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 text-sm font-semibold bg-slate-50 hover:bg-slate-100">
                             Cancel
                         </button>
                         <button type="submit" id="confirm-booking-btn" class="px-6 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold shadow-md shadow-brand-600/20 flex items-center gap-2 transition-all">
@@ -930,6 +1010,17 @@
     <!-- ===================================================================== -->
     <!-- MODAL 3: LIST AN ITEM MODAL (OWNER UPLOAD)                            -->
     <!-- ===================================================================== -->
+    <!-- Listing details pop-up: photo gallery on one side, everything about the item on the other -->
+    <div id="listing-detail-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/70 p-2 backdrop-blur-sm sm:p-6" role="dialog" aria-modal="true" aria-labelledby="listing-detail-title" onclick="if (event.target === event.currentTarget) closeListingDetail()">
+        <div class="relative flex max-h-[96vh] w-full max-w-6xl flex-col overflow-y-auto rounded-3xl bg-white shadow-2xl shadow-slate-950/40 lg:h-[88vh] lg:flex-row lg:overflow-hidden">
+            <button type="button" id="listing-detail-close" onclick="closeListingDetail()" aria-label="Close details" class="absolute right-3 top-3 z-20 flex h-10 w-10 items-center justify-center rounded-full bg-[#0f172a]/70 text-white backdrop-blur transition-colors hover:bg-[#0f172a] lg:bg-slate-100 lg:text-slate-700 lg:backdrop-blur-none lg:hover:bg-slate-200">
+                <i data-lucide="x" class="h-5 w-5"></i>
+            </button>
+            <div id="listing-detail-gallery" class="flex shrink-0 flex-col bg-[#020617] lg:w-[58%]"></div>
+            <div id="listing-detail-info" class="flex min-w-0 flex-1 flex-col lg:overflow-y-auto"></div>
+        </div>
+    </div>
+
     <div id="list-item-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
         <div class="bg-white rounded-2xl shadow-2xl max-w-xl w-full max-h-[92vh] flex flex-col overflow-hidden">
             <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
@@ -995,23 +1086,13 @@
                 </div>
 
                 <div>
-                    <label for="new-item-photo" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Upload a Listing Photo (Optional)</label>
-                    <input type="file" id="new-item-photo" accept="image/jpeg,image/png,image/webp" onchange="previewListingImage()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:font-semibold file:text-brand-700">
-                    <p class="mt-1 text-xs text-slate-500">JPEG, PNG, or WebP up to 5 MB.</p>
-                    <div id="new-item-photo-preview" class="hidden mt-3 flex items-center gap-3">
-                        <img id="new-item-photo-preview-image" alt="Listing photo preview" class="h-20 w-20 rounded-xl border border-slate-200 object-cover">
-                        <button type="button" onclick="clearListingImage()" class="min-h-11 px-3 rounded-lg text-sm font-semibold text-rose-600 hover:bg-rose-50">Remove photo</button>
-                    </div>
-                </div>
-
-                <div>
-                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Custom Image URL (Optional)</label>
-                    <input type="url" id="new-item-image" placeholder="Use a photo URL instead" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-500 outline-none">
-                    <p class="mt-1 text-xs text-slate-500">An uploaded photo takes priority over this URL.</p>
+                    <p class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Photos * <span class="normal-case tracking-normal font-semibold text-slate-500">(at least 1, up to 10)</span></p>
+                    <div id="new-item-photos"></div>
+                    <p id="new-item-photos-error" class="mt-2 hidden text-sm font-medium text-rose-700" role="alert"></p>
                 </div>
 
                 <div class="pt-2 flex items-center justify-end gap-3 border-t border-slate-100">
-                    <button type="button" onclick="closeModal('list-item-modal')" class="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 text-sm font-semibold hover:bg-slate-50">
+                    <button type="button" onclick="closeModal('list-item-modal')" class="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 text-sm font-semibold bg-slate-50 hover:bg-slate-100">
                         Cancel
                     </button>
                     <button id="new-listing-submit" type="submit" class="px-6 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold shadow-md shadow-brand-600/20 flex items-center gap-2">
@@ -1051,7 +1132,7 @@
             </label>
             <p id="change-request-error" class="hidden rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800"></p>
             <div class="flex justify-end gap-2">
-                <button type="button" onclick="closeChangeRequestModal()" class="min-h-10 rounded-lg border border-slate-200 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">Back</button>
+                <button type="button" onclick="closeChangeRequestModal()" class="min-h-10 rounded-lg border border-slate-300 px-4 text-sm font-semibold text-slate-700 bg-slate-50 hover:bg-slate-100">Back</button>
                 <button id="change-request-submit" type="submit" class="min-h-10 rounded-lg bg-brand-600 px-4 text-sm font-bold text-white hover:bg-brand-700">Send request</button>
             </div>
         </form>
@@ -1117,8 +1198,8 @@
             <div class="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto sm:grid-cols-[12rem_minmax(0,1fr)] sm:overflow-hidden">
                 <nav class="flex flex-wrap gap-2 border-b border-slate-200 p-3 sm:flex-col sm:border-b-0 sm:border-r sm:p-4" role="tablist" aria-label="Settings sections">
                     <button id="settings-tab-personal" type="button" role="tab" aria-selected="true" aria-controls="settings-panel-personal" onclick="setSettingsTab('personal')" class="min-h-10 shrink-0 rounded-lg bg-brand-50 px-3 text-left text-sm font-semibold text-brand-700 sm:w-full">Personal Details</button>
-                    <button id="settings-tab-security" type="button" role="tab" aria-selected="false" aria-controls="settings-panel-security" onclick="setSettingsTab('security')" class="min-h-10 shrink-0 rounded-lg px-3 text-left text-sm font-semibold text-slate-600 hover:bg-slate-50 sm:w-full">Password and Security</button>
-                    <button id="settings-tab-language" type="button" role="tab" aria-selected="false" aria-controls="settings-panel-language" onclick="setSettingsTab('language')" class="min-h-10 shrink-0 rounded-lg px-3 text-left text-sm font-semibold text-slate-600 hover:bg-slate-50 sm:w-full">Language</button>
+                    <button id="settings-tab-security" type="button" role="tab" aria-selected="false" aria-controls="settings-panel-security" onclick="setSettingsTab('security')" class="min-h-10 shrink-0 rounded-lg bg-slate-100 px-3 text-left text-sm font-semibold text-slate-600 hover:bg-slate-200 sm:w-full">Password and Security</button>
+                    <button id="settings-tab-language" type="button" role="tab" aria-selected="false" aria-controls="settings-panel-language" onclick="setSettingsTab('language')" class="min-h-10 shrink-0 rounded-lg bg-slate-100 px-3 text-left text-sm font-semibold text-slate-600 hover:bg-slate-200 sm:w-full">Language</button>
                 </nav>
                 <div class="min-h-0 overflow-y-auto p-5 sm:p-6">
                     <p id="settings-status" class="mb-5 hidden rounded-xl border px-4 py-3 text-sm" role="status" aria-live="polite"></p>
@@ -1187,7 +1268,7 @@
                 </div>
             </div>
             <div class="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-                <button type="button" onclick="closeSignInPrompt()" class="min-h-11 rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                <button type="button" onclick="closeSignInPrompt()" class="min-h-11 rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 bg-slate-50 hover:bg-slate-100">
                     Not now
                 </button>
                 <a id="sign-in-prompt-link" href="login.html" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 py-2 text-sm font-bold text-white hover:bg-brand-700">
@@ -1240,7 +1321,9 @@
         let ownerRequests = [];
         let currentUser = null;
         let currentProfile = null;
-        let listingImagePreviewUrl = null;
+        let newListingPhotos = null;
+        let detailItemId = null;
+        let detailPhotoIndex = 0;
         let ownerRequestChannel = null;
         let renterRequestChannel = null;
 
@@ -1412,6 +1495,7 @@
                 tab.classList.toggle('bg-brand-50', isActive);
                 tab.classList.toggle('text-brand-700', isActive);
                 tab.classList.toggle('text-slate-600', !isActive);
+                tab.classList.toggle('bg-slate-100', !isActive);
                 document.getElementById(`settings-panel-${section}`).classList.toggle('hidden', !isActive);
             }
             document.getElementById('settings-status').classList.add('hidden');
@@ -1565,10 +1649,14 @@
         }
 
         async function loadSharedListings() {
-            const { data, error } = await window.rentHubSupabase
+            const listingColumns = 'id, owner_id, name, category, price_php, deposit_php, available, location, specs, description, image_url, image_urls, owner:profiles!listings_owner_id_fkey(display_name)';
+            const selectListings = columns => window.rentHubSupabase
                 .from('listings')
-                .select('id, owner_id, name, category, price_php, deposit_php, available, location, specs, description, image_url, owner:profiles!listings_owner_id_fkey(display_name)')
+                .select(columns)
                 .order('created_at', { ascending: false });
+            let { data, error } = await selectListings(listingColumns);
+            // Before the image_urls column exists, fall back to the single cover photo.
+            if (error && /image_urls/.test(error.message)) ({ data, error } = await selectListings(listingColumns.replace(', image_urls', '')));
             if (error) throw error;
 
             const [{ data: reviewData, error: reviewError }, { data: rentedData, error: rentedError }] = await Promise.all([
@@ -1620,7 +1708,11 @@
                 location: listing.location,
                 specs: listing.specs,
                 description: listing.description,
-                image: safeImageUrl(listing.image_url, listing.category),
+                images: (() => {
+                    const urls = window.rentHubPhotos.listingPhotoUrls(listing);
+                    return urls.length ? urls : [getCategoryFallbackImage(listing.category)];
+                })(),
+                image: window.rentHubPhotos.listingPhotoUrls(listing)[0] || getCategoryFallbackImage(listing.category),
                 reviews: reviewsByListing.get(listing.id) || [],
                 isSample: false
             }));
@@ -1966,6 +2058,15 @@
                 }
             }
 
+            // profile.html links here with ?list=1 to open the "List an item" form straight away.
+            const pageParams = new URLSearchParams(location.search);
+            if (pageParams.get('list') === '1') {
+                pageParams.delete('list');
+                const remaining = pageParams.toString();
+                history.replaceState(null, '', `${location.pathname}${remaining ? `?${remaining}` : ''}${location.hash}`);
+                openListModal();
+            }
+
             try {
                 await loadSharedListings();
                 subscribeToMarketplaceChanges();
@@ -2058,8 +2159,7 @@
             document.getElementById('search-input-desktop').value = '';
             document.getElementById('search-input-mobile').value = '';
             document.getElementById('only-available-checkbox').checked = false;
-            document.getElementById('sort-select').value = 'featured';
-            document.getElementById('sort-select-mobile').value = 'featured';
+            setSortValue('featured', false);
             updateClearSearchButtons();
             renderCategoryPills();
             renderCatalog();
@@ -2079,10 +2179,57 @@
             document.getElementById('clear-search-mobile').classList.toggle('hidden', !show);
         }
 
-        function syncMobileSort() {
-            document.getElementById('sort-select').value = document.getElementById('sort-select-mobile').value;
-            renderCatalog();
+        // Sort dropdown in the category bar.
+        function setSortValue(value, rerender = true) {
+            document.getElementById('sort-select').value = value;
+            document.querySelectorAll('#sort-menu [data-sort-value]').forEach(option => {
+                option.setAttribute('aria-checked', String(option.dataset.sortValue === value));
+            });
+            document.getElementById('sort-active-dot').classList.toggle('hidden', value === 'featured');
+            if (rerender) renderCatalog();
         }
+
+        function openSortMenu() {
+            document.getElementById('sort-menu').classList.remove('hidden');
+            document.getElementById('sort-menu-button').setAttribute('aria-expanded', 'true');
+            (document.querySelector('#sort-menu [aria-checked="true"]') || document.querySelector('#sort-menu [data-sort-value]')).focus();
+        }
+
+        function closeSortMenu(returnFocus = false) {
+            const menu = document.getElementById('sort-menu');
+            if (menu.classList.contains('hidden')) return;
+            menu.classList.add('hidden');
+            document.getElementById('sort-menu-button').setAttribute('aria-expanded', 'false');
+            if (returnFocus) document.getElementById('sort-menu-button').focus();
+        }
+
+        function toggleSortMenu() {
+            if (document.getElementById('sort-menu').classList.contains('hidden')) openSortMenu();
+            else closeSortMenu();
+        }
+
+        document.getElementById('sort-menu').addEventListener('click', event => {
+            const option = event.target.closest('[data-sort-value]');
+            if (!option) return;
+            setSortValue(option.dataset.sortValue);
+            closeSortMenu(true);
+        });
+        document.getElementById('sort-menu').addEventListener('keydown', event => {
+            const options = [...document.querySelectorAll('#sort-menu [data-sort-value]')];
+            const index = options.indexOf(document.activeElement);
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                const step = event.key === 'ArrowDown' ? 1 : -1;
+                options[(index + step + options.length) % options.length].focus();
+            } else if (event.key === 'Escape') {
+                closeSortMenu(true);
+            } else if (event.key === 'Tab') {
+                closeSortMenu();
+            }
+        });
+        document.addEventListener('click', event => {
+            if (!event.target.closest('#sort-menu-container')) closeSortMenu();
+        });
 
         function persistCart() {
             try {
@@ -2140,7 +2287,7 @@
                                 <p class="mt-1 text-xs text-slate-500">${formatPrice(item.pricePHP)} / day · ${available ? 'Available' : escapeHTML(unavailableLabel(item))}</p>
                                 <div class="mt-2 grid grid-cols-2 gap-2">
                                     <button type="button" onclick="closeCartDrawer(); openBookingModal('${escapeHTML(item.id)}')" ${available ? '' : 'disabled'} class="min-h-9 w-full rounded-lg border border-brand-600 bg-brand-600 px-3 text-xs font-bold text-white hover:bg-brand-700 disabled:border-slate-200 disabled:bg-slate-200 disabled:text-slate-500">Rent</button>
-                                    <button type="button" onclick="toggleCartItem('${escapeHTML(item.backendListingId)}')" class="min-h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-800">Remove</button>
+                                    <button type="button" onclick="toggleCartItem('${escapeHTML(item.backendListingId)}')" class="min-h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-800">Remove</button>
                                 </div>
                             </div>
                         </div>
@@ -2546,28 +2693,16 @@
                     .eq('id', item.backendListingId)
                     .eq('owner_id', currentUser.id);
                 if (error) throw error;
-                const imagePath = getOwnedListingImagePath(item.image);
-                if (imagePath) {
-                    const { error: imageError } = await window.rentHubSupabase.storage.from('listing-images').remove([imagePath]);
-                    if (imageError) showAppStatus(`Listing deleted, but its photo could not be removed: ${imageError.message}`, 'error');
-                }
+                const imagePaths = (item.images || [item.image])
+                    .map(url => window.rentHubPhotos.ownedPhotoPath(url, currentUser.id))
+                    .filter(Boolean);
+                const imageError = await window.rentHubPhotos.removeListingPhotos(window.rentHubSupabase, imagePaths);
+                if (imageError) showAppStatus(`Listing deleted, but its photos could not be removed: ${imageError}`, 'error');
                 compareIds = compareIds.filter(id => id !== item.id);
                 updateCompareUI();
                 await loadSharedListings();
             } catch (error) {
                 showAppStatus(`Unable to delete this listing: ${error.message}`, 'error');
-            }
-        }
-
-        function getOwnedListingImagePath(imageUrl) {
-            try {
-                const url = new URL(imageUrl);
-                const prefix = '/storage/v1/object/public/listing-images/';
-                if (!url.pathname.startsWith(prefix)) return null;
-                const path = decodeURIComponent(url.pathname.slice(prefix.length));
-                return path.startsWith(`${currentUser.id}/`) ? path : null;
-            } catch {
-                return null;
             }
         }
 
@@ -2780,7 +2915,7 @@
                 const canAddToCart = Boolean(item.backendListingId && availableNow && !isOwnListing);
                 const inCart = cartIds.includes(String(item.backendListingId));
                 return `
-                    <article class="group bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-xl hover:border-brand-200 transition-all duration-300 flex flex-col justify-between">
+                    <article data-listing-id="${escapeHTML(item.id)}" class="group relative cursor-pointer bg-white rounded-2xl border border-slate-300/80 border-t-4 ${availableNow ? 'border-t-emerald-500' : 'border-t-amber-500'} overflow-hidden shadow-md shadow-slate-900/[0.06] ring-1 ring-slate-900/[0.03] hover:-translate-y-1 hover:shadow-xl hover:shadow-brand-900/10 hover:border-brand-300 transition-all duration-300 flex flex-col justify-between">
                         <div>
                             <!-- Image Container -->
                             <div class="relative aspect-[4/3] bg-slate-100 overflow-hidden">
@@ -2808,6 +2943,11 @@
                                     </span>
                                 </div>
 
+                                ${(item.images || []).length > 1 ? `
+                                    <span class="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-lg bg-[#0f172a]/75 px-2 py-1 text-[11px] font-bold text-white backdrop-blur-md" title="${item.images.length} photos">
+                                        <i data-lucide="images" class="h-3.5 w-3.5"></i>${item.images.length}
+                                    </span>
+                                ` : ''}
                                 <!-- Compare Checkbox Overlay -->
                                 <label class="absolute bottom-3 right-3 cursor-pointer select-none">
                                     <input
@@ -2824,32 +2964,33 @@
                             </div>
 
                             <!-- Card Body -->
-                            <div class="p-4 space-y-2.5">
-                                <!-- Rating & Location -->
-                                <div class="flex items-center justify-between text-xs">
-                                    ${item.reviewCount > 0 ? `
-                                        <div class="flex items-center gap-1 text-amber-500 font-bold">
-                                            <i data-lucide="star" class="w-3.5 h-3.5 fill-amber-400 text-amber-400"></i>
-                                            <span class="text-slate-800">${item.rating.toFixed(1)}</span>
-                                            <span class="text-slate-400 font-normal">(${item.reviewCount} reviews)</span>
-                                        </div>
-                                    ` : '<span class="text-xs font-medium text-slate-500">New listing</span>'}
-                                    <span class="text-slate-400 truncate max-w-[130px]" title="${escapeHTML(item.location)}">
-                                        ${escapeHTML(item.location.split(',')[0])}
-                                    </span>
-                                </div>
-
-                                <!-- Title -->
-                                <h3 class="font-bold text-slate-900 text-base leading-snug line-clamp-2 group-hover:text-brand-600 transition-colors">
-                                    ${escapeHTML(item.name)}
+                            <div class="p-4 pb-3">
+                                <h3 class="font-bold text-slate-900 text-[15px] leading-snug line-clamp-2 min-h-[2.6rem] group-hover:text-brand-600 transition-colors" title="${escapeHTML(item.name)}">
+                                    <button type="button" onclick="openListingDetail('${escapeHTML(item.id)}')" class="text-left focus:outline-none focus-visible:underline">${escapeHTML(item.name)}</button>
                                 </h3>
 
+                                <!-- Location & Rating -->
+                                <div class="mt-2 flex items-center justify-between gap-2 text-xs">
+                                    <span class="flex min-w-0 items-center gap-1 text-slate-500" title="${escapeHTML(item.location)}">
+                                        <i data-lucide="map-pin" class="h-3.5 w-3.5 shrink-0 text-slate-400"></i>
+                                        <span class="truncate">${escapeHTML(item.location.split(',')[0])}</span>
+                                    </span>
+                                    ${item.reviewCount > 0 ? `
+                                        <span class="flex shrink-0 items-center gap-1 rounded-md bg-amber-50 px-1.5 py-0.5 font-bold text-slate-800" title="${item.reviewCount} ${item.reviewCount === 1 ? 'review' : 'reviews'}">
+                                            <i data-lucide="star" class="h-3.5 w-3.5 fill-amber-400 text-amber-400"></i>
+                                            ${item.rating.toFixed(1)}
+                                            <span class="font-normal text-slate-500">(${item.reviewCount})</span>
+                                        </span>
+                                    ` : '<span class="shrink-0 rounded-md bg-sky-50 px-1.5 py-0.5 text-[11px] font-bold text-sky-700">New</span>'}
+                                </div>
+
                                 <!-- Owner with Verified Badge -->
-                                <div class="flex items-center gap-1.5 text-xs text-slate-600 pt-0.5">
-                                    <span class="font-medium truncate">${escapeHTML(item.owner)}</span>
+                                <div class="mt-3 flex items-center gap-2 text-xs">
+                                    <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-100 text-[11px] font-bold text-brand-700" aria-hidden="true">${escapeHTML((Array.from(item.owner.trim())[0] || 'R').toUpperCase())}</span>
+                                    <span class="min-w-0 truncate font-semibold text-slate-700">${escapeHTML(item.owner)}</span>
                                     ${item.verified && !item.isSample ? `
-                                        <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-sky-50 text-sky-700 border border-sky-200 text-[10px] font-bold shrink-0" title="Identity & Equipment Verified">
-                                            <i data-lucide="badge-check" class="w-3 h-3 text-sky-600"></i>
+                                        <span class="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[10px] font-bold text-sky-700" title="Identity & Equipment Verified">
+                                            <i data-lucide="badge-check" class="h-3 w-3 text-sky-600"></i>
                                             Verified
                                         </span>
                                     ` : ''}
@@ -2858,41 +2999,44 @@
                         </div>
 
                         <!-- Card Footer: Price & Rental Actions -->
-                        <div class="px-4 py-3.5 bg-slate-50/80 border-t border-slate-100 space-y-3">
-                            <div>
-                                <div class="text-lg font-extrabold text-slate-900 leading-none">
-                                    ${formatPrice(item.pricePHP)}<span class="text-xs font-medium text-slate-500">/day</span>
+                        <div class="mx-4 mb-4 space-y-3 border-t border-slate-200 pt-3">
+                            <div class="flex items-end justify-between gap-2">
+                                <div class="leading-none">
+                                    <span class="text-xl font-extrabold tracking-tight text-slate-900">${formatPrice(item.pricePHP)}</span><span class="ml-0.5 text-xs font-medium text-slate-500">/day</span>
                                 </div>
-                                <span class="text-[11px] text-slate-400">Deposit: ${formatPrice(item.depositPHP)}</span>
+                                <span class="inline-flex shrink-0 items-center gap-1 rounded-md bg-slate-100 px-1.5 py-1 text-[11px] font-semibold text-slate-600" title="Refundable security deposit">
+                                    <i data-lucide="shield-check" class="h-3.5 w-3.5 text-slate-500"></i>
+                                    ${formatPrice(item.depositPHP)} deposit
+                                </span>
                             </div>
                             <button
                                 onclick="openBookingModal('${escapeHTML(item.id)}')"
                                 ${canRequestRental ? '' : 'disabled'}
-                                class="w-full px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-sm ${
+                                class="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-bold transition-all ${
                                     canRequestRental
-                                    ? 'bg-brand-600 hover:bg-brand-700 text-white shadow-brand-600/20 active:scale-95'
-                                    : 'bg-slate-200 text-slate-500 cursor-not-allowed'
+                                    ? 'bg-brand-600 text-white shadow-md shadow-brand-600/25 hover:bg-brand-700 active:scale-[0.98]'
+                                    : 'cursor-not-allowed border border-slate-200 bg-slate-100 text-slate-500'
                                 }"
                             >
                                 <span>${item.isSample ? 'Example' : isOwnListing ? 'Your listing' : availableNow ? 'Request to rent' : escapeHTML(unavailableLabel(item))}</span>
-                                <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                                <i data-lucide="${canRequestRental ? 'arrow-right' : isOwnListing ? 'user-round' : 'clock'}" class="h-4 w-4"></i>
                             </button>
                             ${isOwnListing ? `
                             <div class="grid grid-cols-2 gap-2">
-                                <a href="profile.html" class="inline-flex min-h-10 items-center justify-center rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100">
-                                    <i data-lucide="pencil" class="mr-1 inline h-3.5 w-3.5"></i>Edit
+                                <a href="profile.html?view=listings" class="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100">
+                                    <i data-lucide="pencil" class="h-3.5 w-3.5"></i>Edit
                                 </a>
-                                <button type="button" onclick="deleteOwnListing('${escapeHTML(item.id)}')" class="min-h-10 rounded-lg border border-rose-200 bg-white px-2 text-xs font-semibold text-rose-600 transition-colors hover:bg-rose-50">
-                                    <i data-lucide="trash-2" class="mr-1 inline h-3.5 w-3.5"></i>Delete
+                                <button type="button" onclick="deleteOwnListing('${escapeHTML(item.id)}')" class="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-white px-2 text-xs font-semibold text-rose-600 transition-colors hover:bg-rose-50">
+                                    <i data-lucide="trash-2" class="h-3.5 w-3.5"></i>Delete
                                 </button>
                             </div>
                             ` : `
                             <div class="grid grid-cols-2 gap-2">
-                                <button type="button" onclick="toggleCartItem('${escapeHTML(item.backendListingId || '')}')" ${canAddToCart ? '' : 'disabled'} class="min-h-10 rounded-lg border px-2 text-xs font-semibold transition-colors ${canAddToCart ? inCart ? 'border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100' : 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400'}">
-                                    <i data-lucide="${inCart ? 'check' : 'shopping-cart'}" class="mr-1 inline h-3.5 w-3.5"></i>${inCart ? 'In Cart' : 'Add to Cart'}
+                                <button type="button" onclick="toggleCartItem('${escapeHTML(item.backendListingId || '')}')" ${canAddToCart ? '' : 'disabled'} class="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border px-2 text-xs font-semibold transition-colors ${canAddToCart ? inCart ? 'border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100' : 'border-slate-300 bg-white text-slate-700 hover:border-brand-300 hover:bg-slate-50' : 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400'}">
+                                    <i data-lucide="${inCart ? 'check' : 'shopping-cart'}" class="h-3.5 w-3.5"></i>${inCart ? 'In Cart' : 'Add to Cart'}
                                 </button>
-                                <button type="button" onclick="startConversation('${escapeHTML(item.id)}')" ${item.backendListingId && !isOwnListing && !item.isSample ? '' : 'disabled'} class="min-h-10 rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400">
-                                    <i data-lucide="message-circle" class="mr-1 inline h-3.5 w-3.5"></i>Message
+                                <button type="button" onclick="startConversation('${escapeHTML(item.id)}')" ${item.backendListingId && !isOwnListing && !item.isSample ? '' : 'disabled'} class="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-2 text-xs font-semibold text-slate-700 transition-colors hover:border-brand-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400">
+                                    <i data-lucide="message-circle" class="h-3.5 w-3.5"></i>Message
                                 </button>
                             </div>
                             `}
@@ -2902,6 +3046,11 @@
             }).join('');
 
             lucide.createIcons({ root: grid });
+            // Keep an open details pop-up in step with the latest listing data.
+            if (detailItemId) {
+                if (listingDetailItem()) renderListingDetail();
+                else closeListingDetail();
+            }
         }
 
         // --- 4. COMPARISON LOGIC & MODAL ---
@@ -2933,7 +3082,29 @@
 
         function updateCompareUI() {
             const count = compareIds.length;
-            document.getElementById('floating-compare-count').textContent = count;
+            const maxCompare = 3;
+            document.getElementById('floating-compare-count').textContent = `(${count})`;
+            document.getElementById('floating-compare-hint').textContent = count < 2
+                ? 'Pick 1 more to compare'
+                : `${count} of ${maxCompare} selected`;
+            const goButton = document.getElementById('floating-compare-go');
+            goButton.disabled = count < 2;
+            goButton.title = count < 2 ? 'Select at least 2 items to compare' : 'Compare the selected items';
+            const slots = document.getElementById('floating-compare-slots');
+            slots.innerHTML = Array.from({ length: maxCompare }, (_, index) => {
+                const item = rentalItems.find(entry => entry.id === compareIds[index]);
+                if (!item) {
+                    return '<span class="flex h-11 w-11 items-center justify-center rounded-xl border border-dashed border-white/25 text-white/30" aria-hidden="true"><i data-lucide="plus" class="h-4 w-4"></i></span>';
+                }
+                return `
+                    <span class="relative h-11 w-11 shrink-0">
+                        <img src="${escapeHTML(safeImageUrl(item.image, item.category))}" alt="${escapeHTML(item.name)}" title="${escapeHTML(item.name)}" class="h-11 w-11 rounded-xl object-cover ring-2 ring-white/15">
+                        <button type="button" onclick="toggleCompare('${escapeHTML(item.id)}')" aria-label="Remove ${escapeHTML(item.name)} from comparison" class="absolute -right-1.5 -top-1.5 flex h-5 w-5 min-h-0 min-w-0 items-center justify-center rounded-full bg-[#f8fafc] text-[#0f172a] shadow ring-2 ring-[#0f172a] transition-transform hover:scale-110">
+                            <i data-lucide="x" class="h-3 w-3"></i>
+                        </button>
+                    </span>`;
+            }).join('');
+            lucide.createIcons({ root: document.getElementById('floating-compare-bar') });
             const floatingBar = document.getElementById('floating-compare-bar');
             if (count > 0) {
                 floatingBar.classList.remove('hidden');
@@ -2972,7 +3143,7 @@
                                     ${items.map(item => `
                                         <th class="p-3 bg-slate-50 border border-slate-200 align-top min-w-[210px]">
                                             <div class="relative">
-                                                <button onclick="toggleCompare('${escapeHTML(item.id)}'); openCompareModal();" title="Remove" class="absolute -top-1 -right-1 p-1 rounded-lg bg-white border border-slate-200 text-slate-400 hover:text-rose-600">
+                                                <button onclick="toggleCompare('${escapeHTML(item.id)}'); openCompareModal();" title="Remove" class="absolute -top-1 -right-1 p-1 rounded-lg bg-white border border-slate-300 text-slate-400 hover:text-rose-600">
                                                     <i data-lucide="x" class="w-3.5 h-3.5"></i>
                                                 </button>
                                                 <img src="${escapeHTML(safeImageUrl(item.image, item.category))}" alt="${escapeHTML(item.name)}" class="w-full h-28 object-cover rounded-xl mb-2.5 border border-slate-200">
@@ -3053,7 +3224,7 @@
                             <article class="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white">
                                 <div class="relative">
                                     <img src="${escapeHTML(safeImageUrl(item.image, item.category))}" alt="${escapeHTML(item.name)}" class="aspect-[4/3] w-full object-cover">
-                                    <button type="button" onclick="toggleCompare('${escapeHTML(item.id)}'); openCompareModal();" title="Remove" aria-label="Remove" class="absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-full border border-slate-200 bg-white/95 text-slate-500 shadow-sm hover:text-rose-600">
+                                    <button type="button" onclick="toggleCompare('${escapeHTML(item.id)}'); openCompareModal();" title="Remove" aria-label="Remove" class="absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-full border border-slate-300 bg-white/95 text-slate-500 shadow-sm hover:text-rose-600">
                                         <i data-lucide="x" class="h-4 w-4"></i>
                                     </button>
                                 </div>
@@ -3493,7 +3664,7 @@
                                 ${change.kind === 'modify' ? `<p class="mt-1 text-amber-900">New dates: <span class="font-semibold">${escapeHTML(change.new_start_date)} – ${escapeHTML(change.new_end_date)}</span> (${changeDays} day${changeDays === 1 ? '' : 's'})</p>` : ''}
                                 ${change.note ? `<p class="mt-1 whitespace-pre-wrap break-words text-xs text-amber-800">“${escapeHTML(change.note)}”</p>` : ''}
                                 <div class="mt-3 flex justify-end gap-2">
-                                    <button type="button" onclick="respondToChangeRequest('${escapeHTML(change.id)}', false)" class="min-h-10 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50">Decline</button>
+                                    <button type="button" onclick="respondToChangeRequest('${escapeHTML(change.id)}', false)" class="min-h-10 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 bg-slate-50 hover:bg-slate-100">Decline</button>
                                     <button type="button" onclick="respondToChangeRequest('${escapeHTML(change.id)}', true)" class="min-h-10 rounded-lg ${change.kind === 'cancel' ? 'bg-rose-600 hover:bg-rose-700' : 'bg-emerald-600 hover:bg-emerald-700'} px-3 text-xs font-bold text-white">${change.kind === 'cancel' ? 'Accept cancellation' : 'Accept new dates'}</button>
                                 </div>
                             </div>
@@ -3524,7 +3695,7 @@
                         ` : ''}
                         ${(request.status === 'pending' || request.status === 'accepted') && !request.completion_requested_at && request.end_date >= toDateInputValue(new Date()) ? `
                             <div class="mt-3 grid grid-cols-2 gap-2">
-                                <button type="button" onclick="openOwnerChangeModal('${escapeHTML(request.id)}', 'modify')" class="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 hover:bg-slate-100">
+                                <button type="button" onclick="openOwnerChangeModal('${escapeHTML(request.id)}', 'modify')" class="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2 text-xs font-semibold text-slate-700 hover:bg-slate-100">
                                     <i data-lucide="calendar-cog" class="h-3.5 w-3.5"></i>Change dates
                                 </button>
                                 <button type="button" onclick="openOwnerChangeModal('${escapeHTML(request.id)}', 'cancel')" class="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-rose-200 bg-white px-2 text-xs font-semibold text-rose-600 hover:bg-rose-50">
@@ -3534,7 +3705,7 @@
                         ` : ''}
                         ${request.status === 'pending' ? `
                             <div class="mt-4 flex justify-end gap-2">
-                                <button type="button" onclick="respondToBookingRequest('${escapeHTML(request.id)}', 'declined')" class="min-h-11 rounded-xl border border-slate-300 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                                <button type="button" onclick="respondToBookingRequest('${escapeHTML(request.id)}', 'declined')" class="min-h-11 rounded-xl border border-slate-300 px-4 text-sm font-semibold text-slate-700 bg-slate-50 hover:bg-slate-100">
                                     Decline
                                 </button>
                                 <button type="button" onclick="respondToBookingRequest('${escapeHTML(request.id)}', 'accepted')" class="min-h-11 rounded-xl bg-emerald-600 px-4 text-sm font-bold text-white hover:bg-emerald-700">
@@ -3851,7 +4022,7 @@
                     <div class="flex items-center justify-between pt-1">
                         <span class="text-[11px] text-slate-500">${escapeHTML(b.handover)}</span>
                         ${b.status === 'pending' ? `
-                            <button onclick="cancelBooking('${escapeHTML(b.bookingId)}')" class="min-h-11 px-2 text-xs font-semibold text-rose-600 hover:text-rose-700">
+                            <button onclick="cancelBooking('${escapeHTML(b.bookingId)}')" class="min-h-11 rounded-lg border border-rose-200 bg-rose-50 px-3 text-xs font-semibold text-rose-600 hover:bg-rose-100 hover:text-rose-700">
                                 Cancel request
                             </button>
                         ` : ''}
@@ -3859,7 +4030,7 @@
                     ${changeStatusHTML(b)}
                     ${(b.status === 'pending' || b.status === 'accepted') && b.endDate >= today && !periodOver && !b.completionRequestedAt && b.changeRequest?.status !== 'pending' ? `
                         <div class="grid ${b.status === 'accepted' ? 'grid-cols-2' : 'grid-cols-1'} gap-2">
-                            <button type="button" onclick="openChangeRequestModal('${escapeHTML(b.bookingId)}', 'modify')" class="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 hover:bg-slate-100">
+                            <button type="button" onclick="openChangeRequestModal('${escapeHTML(b.bookingId)}', 'modify')" class="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2 text-xs font-semibold text-slate-700 hover:bg-slate-100">
                                 <i data-lucide="calendar-cog" class="h-3.5 w-3.5"></i>Request new dates
                             </button>
                             ${b.status === 'accepted' ? `
@@ -3870,7 +4041,7 @@
                         </div>
                     ` : ''}
                     ${(b.status === 'pending' || b.status === 'accepted') && !b.completedAt && (b.endDate >= today || b.completionRequestedAt) ? `
-                        <button type="button" onclick="contactOwnerAboutBooking('${escapeHTML(b.bookingId)}', 'message')" class="inline-flex min-h-9 items-center gap-1.5 px-1 text-xs font-semibold text-brand-600 hover:text-brand-700">
+                        <button type="button" onclick="contactOwnerAboutBooking('${escapeHTML(b.bookingId)}', 'message')" class="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-brand-200 bg-brand-50 px-2.5 text-xs font-semibold text-brand-600 hover:bg-brand-100 hover:text-brand-700">
                             <i data-lucide="message-circle" class="h-3.5 w-3.5"></i>Message owner
                         </button>
                     ` : ''}
@@ -4007,41 +4178,6 @@
             lucide.createIcons({ root: modal });
         }
 
-        function clearListingImage() {
-            document.getElementById('new-item-photo').value = '';
-            document.getElementById('new-item-photo-preview').classList.add('hidden');
-            document.getElementById('new-item-photo-preview-image').removeAttribute('src');
-            if (listingImagePreviewUrl) {
-                URL.revokeObjectURL(listingImagePreviewUrl);
-                listingImagePreviewUrl = null;
-            }
-        }
-
-        function previewListingImage() {
-            const input = document.getElementById('new-item-photo');
-            const file = input.files[0];
-            const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
-            const maxFileSize = 5 * 1024 * 1024;
-
-            if (listingImagePreviewUrl) {
-                URL.revokeObjectURL(listingImagePreviewUrl);
-                listingImagePreviewUrl = null;
-            }
-            if (!file) {
-                document.getElementById('new-item-photo-preview').classList.add('hidden');
-                return;
-            }
-            if (!allowedTypes.includes(file.type) || file.size > maxFileSize) {
-                clearListingImage();
-                showAppStatus('Choose a JPEG, PNG, or WebP photo no larger than 5 MB.', 'error');
-                return;
-            }
-
-            listingImagePreviewUrl = URL.createObjectURL(file);
-            document.getElementById('new-item-photo-preview-image').src = listingImagePreviewUrl;
-            document.getElementById('new-item-photo-preview').classList.remove('hidden');
-        }
-
         async function handleNewListing(event) {
             event.preventDefault();
             if (!requireSignIn('publish a listing')) return;
@@ -4057,51 +4193,24 @@
             const location = document.getElementById('new-item-location').value.trim();
             const available = document.getElementById('new-item-availability').value === 'Available';
             const description = document.getElementById('new-item-desc').value.trim();
-            const customImage = document.getElementById('new-item-image').value.trim();
-            const imageFile = document.getElementById('new-item-photo').files[0];
             const submitButton = document.getElementById('new-listing-submit');
 
             if (!Number.isFinite(pricePHP) || pricePHP < 1) {
                 showAppStatus('Enter a valid daily price of at least PHP 1.', 'error');
                 return;
             }
-            if (!imageFile && customImage && !/^https:\/\//i.test(customImage)) {
-                showAppStatus('Listing images must use a secure https:// URL.', 'error');
+            if (newListingPhotos.count < 1) {
+                showNewListingPhotoError('Add at least one photo of your item (up to 10).');
+                document.getElementById('new-item-photos').scrollIntoView({ behavior: 'smooth', block: 'center' });
                 return;
             }
 
             submitButton.disabled = true;
-            let uploadedImagePath = null;
+            let uploadedPaths = [];
             try {
-                let imageUrl = customImage || null;
-                if (imageFile) {
-                    const extensionByType = {
-                        'image/jpeg': 'jpg',
-                        'image/png': 'png',
-                        'image/webp': 'webp'
-                    };
-                    const extension = extensionByType[imageFile.type];
-                    if (!extension || imageFile.size > 5 * 1024 * 1024) {
-                        throw new Error('Choose a JPEG, PNG, or WebP photo no larger than 5 MB.');
-                    }
-
-                    uploadedImagePath = `${currentUser.id}/${crypto.randomUUID()}.${extension}`;
-                    const { error: uploadError } = await window.rentHubSupabase
-                        .storage
-                        .from('listing-images')
-                        .upload(uploadedImagePath, imageFile, {
-                            cacheControl: '3600',
-                            contentType: imageFile.type,
-                            upsert: false
-                        });
-                    if (uploadError) throw new Error(`Image upload failed: ${uploadError.message}`);
-
-                    imageUrl = window.rentHubSupabase
-                        .storage
-                        .from('listing-images')
-                        .getPublicUrl(uploadedImagePath).data.publicUrl;
-                }
-
+                const uploaded = await newListingPhotos.upload(window.rentHubSupabase, currentUser.id);
+                uploadedPaths = uploaded.uploadedPaths;
+                const photoUrls = uploaded.urls;
                 const { error } = await window.rentHubSupabase
                     .from('listings')
                     .insert({
@@ -4114,14 +4223,15 @@
                         location,
                         specs: description.slice(0, 160),
                         description,
-                        image_url: imageUrl
+                        image_url: photoUrls[0],
+                        image_urls: photoUrls
                     });
                 if (error) throw error;
-                uploadedImagePath = null;
+                uploadedPaths = [];
 
                 closeModal('list-item-modal');
                 document.getElementById('list-item-form').reset();
-                clearListingImage();
+                newListingPhotos.reset();
                 selectedCategory = 'All';
                 renderCategoryPills();
                 await loadSharedListings();
@@ -4129,22 +4239,228 @@
                 document.getElementById('catalog-section').scrollIntoView({ behavior: 'smooth' });
             } catch (error) {
                 let message = error.message;
-                if (uploadedImagePath) {
-                    try {
-                        const { error: cleanupError } = await window.rentHubSupabase
-                            .storage
-                            .from('listing-images')
-                            .remove([uploadedImagePath]);
-                        if (cleanupError) message += ` The uploaded photo could not be removed: ${cleanupError.message}`;
-                    } catch (cleanupError) {
-                        message += ` The uploaded photo could not be removed: ${cleanupError.message}`;
-                    }
-                }
+                if (/image_urls/.test(message)) message += ' Run the latest supabase-schema.sql in Supabase to turn on multiple photos.';
+                const cleanupError = await window.rentHubPhotos.removeListingPhotos(window.rentHubSupabase, uploadedPaths);
+                if (cleanupError) message += ` The uploaded photos could not be removed: ${cleanupError}`;
                 showAppStatus(`Unable to publish your listing: ${message}`, 'error');
             } finally {
                 submitButton.disabled = false;
             }
         }
+
+        // --- Listing photos picker (List an item form) ---
+        function showNewListingPhotoError(message) {
+            const box = document.getElementById('new-item-photos-error');
+            box.textContent = message;
+            box.classList.toggle('hidden', !message);
+        }
+        newListingPhotos = new window.rentHubPhotos.PhotoPicker(document.getElementById('new-item-photos'), {
+            onError: showNewListingPhotoError,
+            onChange: picker => {
+                if (picker.count > 0 && !document.getElementById('new-item-photos-error').textContent.includes('skipped')) showNewListingPhotoError('');
+            }
+        });
+
+        // --- Listing details pop-up ---
+        function listingDetailItem() {
+            return rentalItems.find(item => item.id === detailItemId) || null;
+        }
+
+        function openListingDetail(itemId) {
+            if (!rentalItems.some(item => item.id === itemId)) return;
+            detailItemId = itemId;
+            detailPhotoIndex = 0;
+            renderListingDetail();
+            const modal = document.getElementById('listing-detail-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            document.body.style.overflow = 'hidden';
+            document.getElementById('listing-detail-close').focus();
+        }
+
+        function closeListingDetail() {
+            const modal = document.getElementById('listing-detail-modal');
+            if (modal.classList.contains('hidden')) return;
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            document.body.style.overflow = '';
+            const card = document.querySelector(`#catalog-grid [data-listing-id="${CSS.escape(detailItemId || '')}"] h3 button`);
+            detailItemId = null;
+            card?.focus({ preventScroll: true });
+        }
+
+        function showDetailPhoto(index) {
+            const item = listingDetailItem();
+            if (!item) return;
+            const count = item.images.length;
+            detailPhotoIndex = ((index % count) + count) % count;
+            renderListingDetailGallery(item);
+        }
+
+        function renderListingDetailGallery(item) {
+            const images = item.images;
+            const count = images.length;
+            const current = images[detailPhotoIndex];
+            const gallery = document.getElementById('listing-detail-gallery');
+            const arrowClass = 'absolute top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-[#f8fafc]/90 text-[#0f172a] shadow-lg transition hover:scale-105 hover:bg-[#ffffff]';
+            gallery.innerHTML = `
+                <div class="relative flex min-h-[16rem] flex-1 items-center justify-center overflow-hidden lg:min-h-0" data-detail-swipe>
+                    <img src="${escapeHTML(current)}" alt="${escapeHTML(item.name)}, photo ${detailPhotoIndex + 1} of ${count}" class="max-h-[56vh] w-full object-contain lg:h-full lg:max-h-none" onerror="this.onerror=null;this.src='${escapeHTML(getCategoryFallbackImage(item.category))}';">
+                    ${count > 1 ? `
+                        <span class="absolute left-3 top-3 rounded-full bg-[#0f172a]/75 px-2.5 py-1 text-xs font-bold text-white backdrop-blur">${detailPhotoIndex + 1} / ${count}</span>
+                        <button type="button" onclick="showDetailPhoto(detailPhotoIndex - 1)" aria-label="Previous photo" class="${arrowClass} left-3"><i data-lucide="chevron-left" class="h-5 w-5"></i></button>
+                        <button type="button" onclick="showDetailPhoto(detailPhotoIndex + 1)" aria-label="Next photo" class="${arrowClass} right-3"><i data-lucide="chevron-right" class="h-5 w-5"></i></button>
+                    ` : ''}
+                </div>
+                ${count > 1 ? `
+                    <div class="flex shrink-0 gap-2 overflow-x-auto bg-[#0f172a] p-3" role="tablist" aria-label="Photos">
+                        ${images.map((url, index) => `
+                            <button type="button" role="tab" aria-selected="${index === detailPhotoIndex}" aria-label="Show photo ${index + 1}" onclick="showDetailPhoto(${index})"
+                                class="h-16 w-16 min-w-16 shrink-0 overflow-hidden rounded-lg transition ${index === detailPhotoIndex ? 'ring-2 ring-[#3b82f6] ring-offset-2 ring-offset-[#0f172a]' : 'opacity-60 hover:opacity-100'}">
+                                <img src="${escapeHTML(url)}" alt="" loading="lazy" class="h-full w-full object-cover">
+                            </button>
+                        `).join('')}
+                    </div>
+                ` : ''}`;
+            lucide.createIcons({ root: gallery });
+            gallery.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        }
+
+        function renderListingDetail() {
+            const item = listingDetailItem();
+            if (!item) return;
+            detailPhotoIndex = Math.min(detailPhotoIndex, item.images.length - 1);
+            renderListingDetailGallery(item);
+            const availableNow = listingAvailableNow(item);
+            const isOwnListing = item.ownerId === currentUser?.id;
+            const canRequest = Boolean(item.backendListingId && availableNow && !isOwnListing);
+            const inCart = cartIds.includes(String(item.backendListingId));
+            const isCompared = compareIds.includes(item.id);
+            const stars = rating => Array.from({ length: 5 }, (_, index) =>
+                `<i data-lucide="star" class="h-3.5 w-3.5 ${index < Math.round(rating) ? 'fill-amber-400 text-amber-400' : 'text-slate-300'}"></i>`).join('');
+            const reviews = (item.reviews || []).slice(0, 5);
+            const info = document.getElementById('listing-detail-info');
+            info.innerHTML = `
+                <div class="flex-1 space-y-5 p-5 sm:p-7 lg:pr-16">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">${escapeHTML(item.category)}</span>
+                        <span class="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold ${availableNow ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
+                            <span class="h-1.5 w-1.5 rounded-full ${availableNow ? 'bg-emerald-500' : 'bg-amber-500'}"></span>
+                            ${availableNow ? 'Available now' : escapeHTML(unavailableLabel(item))}
+                        </span>
+                    </div>
+
+                    <div>
+                        <h2 id="listing-detail-title" class="text-2xl font-extrabold leading-tight tracking-tight text-slate-900 sm:text-3xl">${escapeHTML(item.name)}</h2>
+                        <div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-500">
+                            <span class="inline-flex items-center gap-1.5"><i data-lucide="map-pin" class="h-4 w-4 text-slate-400"></i>${escapeHTML(item.location)}</span>
+                            ${item.reviewCount > 0
+                                ? `<span class="inline-flex items-center gap-1.5 font-semibold text-slate-700"><i data-lucide="star" class="h-4 w-4 fill-amber-400 text-amber-400"></i>${item.rating.toFixed(1)} <span class="font-normal text-slate-500">(${item.reviewCount} ${item.reviewCount === 1 ? 'review' : 'reviews'})</span></span>`
+                                : '<span class="rounded-md bg-sky-50 px-1.5 py-0.5 text-xs font-bold text-sky-700">New listing</span>'}
+                            <span class="inline-flex items-center gap-1.5"><i data-lucide="images" class="h-4 w-4 text-slate-400"></i>${item.images.length} ${item.images.length === 1 ? 'photo' : 'photos'}</span>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                        <div>
+                            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Daily rate</p>
+                            <p class="mt-1 text-2xl font-extrabold tracking-tight text-slate-900">${formatPrice(item.pricePHP)}<span class="text-sm font-medium text-slate-500">/day</span></p>
+                        </div>
+                        <div>
+                            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Security deposit</p>
+                            <p class="mt-1 inline-flex items-center gap-1.5 text-lg font-bold text-slate-800"><i data-lucide="shield-check" class="h-4 w-4 text-slate-500"></i>${formatPrice(item.depositPHP)}</p>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-3 rounded-2xl border border-slate-200 p-3.5">
+                        <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-100 text-base font-bold text-brand-700" aria-hidden="true">${escapeHTML((Array.from(item.owner.trim())[0] || 'R').toUpperCase())}</span>
+                        <div class="min-w-0 flex-1">
+                            <p class="text-xs text-slate-500">${isOwnListing ? 'Your listing' : 'Listed by'}</p>
+                            <p class="flex items-center gap-1.5 truncate text-sm font-bold text-slate-900">${escapeHTML(item.owner)}
+                                ${item.verified && !item.isSample ? '<span class="inline-flex items-center gap-0.5 rounded-md border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[10px] font-bold text-sky-700"><i data-lucide="badge-check" class="h-3 w-3"></i>Verified</span>' : ''}
+                            </p>
+                        </div>
+                    </div>
+
+                    <section>
+                        <h3 class="text-sm font-bold uppercase tracking-wider text-slate-900">About this item</h3>
+                        <p class="mt-2 whitespace-pre-line break-words text-sm leading-relaxed text-slate-600">${escapeHTML(item.description || 'No description yet.')}</p>
+                    </section>
+
+                    ${reviews.length ? `
+                        <section>
+                            <h3 class="text-sm font-bold uppercase tracking-wider text-slate-900">Reviews</h3>
+                            <ul class="mt-2 space-y-2.5">
+                                ${reviews.map(review => `
+                                    <li class="rounded-xl border border-slate-200 p-3">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <span class="truncate text-sm font-semibold text-slate-800">${escapeHTML(review.user)}</span>
+                                            <span class="flex shrink-0 items-center gap-0.5" aria-label="${review.rating} out of 5 stars">${stars(review.rating)}</span>
+                                        </div>
+                                        ${review.comment ? `<p class="mt-1.5 text-sm leading-relaxed text-slate-600">${escapeHTML(review.comment)}</p>` : ''}
+                                    </li>`).join('')}
+                            </ul>
+                        </section>
+                    ` : ''}
+                </div>
+
+                <div class="sticky bottom-0 space-y-2 border-t border-slate-200 bg-white p-4 sm:px-7">
+                    ${isOwnListing ? `
+                        <div class="grid grid-cols-2 gap-2">
+                            <a href="profile.html?view=listings" class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-700 hover:bg-slate-100"><i data-lucide="pencil" class="h-4 w-4"></i>Edit listing</a>
+                            <button type="button" onclick="const id = detailItemId; closeListingDetail(); deleteOwnListing(id)" class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-white text-sm font-semibold text-rose-600 hover:bg-rose-50"><i data-lucide="trash-2" class="h-4 w-4"></i>Delete</button>
+                        </div>
+                    ` : `
+                        <button type="button" ${canRequest ? '' : 'disabled'} onclick="const id = detailItemId; closeListingDetail(); openBookingModal(id)"
+                            class="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-sm font-bold transition ${canRequest ? 'bg-brand-600 text-white shadow-md shadow-brand-600/25 hover:bg-brand-700' : 'cursor-not-allowed border border-slate-200 bg-slate-100 text-slate-500'}">
+                            ${item.isSample ? 'Example listing' : canRequest ? 'Request to rent' : escapeHTML(unavailableLabel(item))}
+                            <i data-lucide="${canRequest ? 'arrow-right' : 'clock'}" class="h-4 w-4"></i>
+                        </button>
+                        <div class="grid grid-cols-3 gap-2">
+                            <button type="button" ${canRequest ? '' : 'disabled'} onclick="toggleCartItem('${escapeHTML(item.backendListingId || '')}'); renderListingDetail()"
+                                class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 ${inCart ? 'border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'}">
+                                <i data-lucide="${inCart ? 'check' : 'shopping-cart'}" class="h-4 w-4"></i>${inCart ? 'In Cart' : 'Add to Cart'}
+                            </button>
+                            <button type="button" ${item.backendListingId && !item.isSample ? '' : 'disabled'} onclick="const id = detailItemId; closeListingDetail(); startConversation(id)"
+                                class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400">
+                                <i data-lucide="message-circle" class="h-4 w-4"></i>Message
+                            </button>
+                            <button type="button" aria-pressed="${isCompared}" onclick="toggleCompare(detailItemId); renderListingDetail()"
+                                class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border text-xs font-semibold transition-colors ${isCompared ? 'border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'}">
+                                <i data-lucide="${isCompared ? 'check-square' : 'scale'}" class="h-4 w-4"></i>${isCompared ? 'Comparing' : 'Compare'}
+                            </button>
+                        </div>
+                    `}
+                </div>`;
+            lucide.createIcons({ root: info });
+        }
+
+        // Clicking anywhere on a card (except its own buttons) opens the details pop-up.
+        document.getElementById('catalog-grid').addEventListener('click', event => {
+            if (event.target.closest('button, a, label, input, select, textarea')) return;
+            const card = event.target.closest('[data-listing-id]');
+            if (card) openListingDetail(card.dataset.listingId);
+        });
+        document.addEventListener('keydown', event => {
+            if (!detailItemId) return;
+            if (event.key === 'Escape') {
+                closeListingDetail();
+            } else if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && !event.target.closest('input, textarea, select')) {
+                event.preventDefault();
+                showDetailPhoto(detailPhotoIndex + (event.key === 'ArrowRight' ? 1 : -1));
+            }
+        });
+        // Swipe between photos on touch screens.
+        let detailTouchStartX = null;
+        document.getElementById('listing-detail-gallery').addEventListener('touchstart', event => {
+            detailTouchStartX = event.touches[0].clientX;
+        }, { passive: true });
+        document.getElementById('listing-detail-gallery').addEventListener('touchend', event => {
+            if (detailTouchStartX === null) return;
+            const distance = event.changedTouches[0].clientX - detailTouchStartX;
+            detailTouchStartX = null;
+            if (Math.abs(distance) > 40) showDetailPhoto(detailPhotoIndex + (distance < 0 ? 1 : -1));
+        }, { passive: true });
 
         // --- 8. MODAL HELPERS & EVENT LISTENERS ---
         function closeModal(modalId) {
