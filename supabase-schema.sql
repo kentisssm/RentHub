@@ -80,6 +80,11 @@ create table if not exists public.booking_requests (
     check (renter_id <> owner_id)
 );
 
+-- Pick-up and return times chosen by the renter (optional for older bookings).
+alter table public.booking_requests
+    add column if not exists pickup_time time,
+    add column if not exists return_time time;
+
 -- A renter asks the owner to cancel a booking or move it to new dates; the owner accepts or declines.
 create table if not exists public.booking_change_requests (
     id uuid primary key default gen_random_uuid(),
