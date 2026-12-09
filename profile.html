@@ -395,17 +395,14 @@
             <section id="identity-verification" class="mt-8 scroll-mt-6" aria-labelledby="identity-heading">
                 <div class="mb-5">
                     <h2 id="identity-heading" class="text-xl font-extrabold tracking-tight sm:text-2xl">Identity verification</h2>
-                    <p class="mt-1 text-sm text-slate-600">Add your legal information and a valid ID. When a reviewer confirms they match, a blue check appears beside your name. Only you and the reviewer can see these details.</p>
+                    <p class="mt-1 text-sm text-slate-600">Add your legal information and a valid ID. Once you submit, a blue check appears beside your name. Only you can see these details.</p>
                 </div>
                 <div id="kyc-unavailable" class="mb-5 hidden rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800" role="status"></div>
                 <div id="kyc-status-card"></div>
 
                 <form id="kyc-form" class="hidden rounded-2xl border border-slate-300/80 border-t-4 border-t-brand-600 bg-white p-5 shadow-md shadow-slate-900/[0.06] sm:p-7" novalidate>
                     <p class="rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800">
-                        Type everything exactly as it appears on your ID, including your full middle name, so the reviewer can match them.
-                    </p>
-                    <p id="kyc-reverify-warning" class="mt-3 hidden rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800">
-                        You are verified now. Saving changes removes your blue check until the new details are reviewed.
+                        Type everything exactly as it appears on your ID, including your full middle name.
                     </p>
 
                     <fieldset class="mt-6">
@@ -480,7 +477,7 @@
             <section id="profile-documents" class="mt-8 scroll-mt-6" aria-labelledby="profile-documents-heading">
                 <div class="mb-5">
                     <h2 id="profile-documents-heading" class="text-xl font-extrabold tracking-tight sm:text-2xl">Photo &amp; signature</h2>
-                    <p class="mt-1 text-sm text-slate-600">Only you can see these files. Each new upload waits for review.</p>
+                    <p class="mt-1 text-sm text-slate-600">Your photo is shown as your avatar; your signature stays private to you.</p>
                 </div>
                 <div id="profile-documents-status" class="mb-5 hidden rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800" role="status" aria-live="polite"></div>
                 <div id="profile-documents-grid" class="grid grid-cols-1 gap-5 sm:gap-6 lg:grid-cols-2 lg:gap-7"></div>
@@ -1584,7 +1581,7 @@
             }
             const styles = {
                 pending: { box: 'border-amber-200 bg-amber-50', icon: 'clock', iconBox: 'bg-amber-100 text-amber-700', title: 'Under review', text: 'We are checking your information against your ID. The blue check appears beside your name once it matches.' },
-                verified: { box: 'border-brand-200 bg-brand-50', icon: 'badge-check', iconBox: 'bg-brand-600 text-white', title: 'Verified', text: 'Your legal information matches your ID. Renters and owners see a blue check beside your name.' },
+                verified: { box: 'border-brand-200 bg-brand-50', icon: 'badge-check', iconBox: 'bg-brand-600 text-white', title: 'Verified', text: 'Your identity details are on file. Renters and owners see a blue check beside your name.' },
                 rejected: { box: 'border-rose-200 bg-rose-50', icon: 'circle-x', iconBox: 'bg-rose-100 text-rose-700', title: 'Not verified', text: 'Your information did not match your ID. Please check the note below, then update and resubmit.' }
             };
             const style = styles[kycRecord.status] || styles.pending;
@@ -1628,7 +1625,6 @@
             document.getElementById('kyc-id-expiry').min = kycDateValue(new Date());
             document.getElementById('kyc-consent').checked = false;
             document.getElementById('kyc-cancel').classList.toggle('hidden', !kycRecord);
-            document.getElementById('kyc-reverify-warning').classList.toggle('hidden', kycRecord?.status !== 'verified');
             document.getElementById('kyc-submit').querySelector('span').textContent = kycRecord ? 'Resubmit for verification' : 'Submit for verification';
             showKycError('');
             renderKycUploads();

@@ -980,8 +980,8 @@ using (
 );
 
 -- Profile photo and signature. Each member has at most one of each, stored privately in the
--- profile-documents bucket as <user id>/photo.png or <user id>/signature.png. Every new upload
--- goes back to 'pending' until it is reviewed; members cannot set the status themselves.
+-- profile-documents bucket as <user id>/photo.png or <user id>/signature.png. There is no review
+-- step: every upload is approved automatically. Members cannot set the status themselves.
 create table if not exists public.profile_documents (
     user_id uuid not null references public.profiles (id) on delete cascade,
     kind text not null check (kind in ('photo', 'signature')),
@@ -1008,7 +1008,7 @@ as $$
 begin
     new.updated_at := now();
     if tg_op = 'INSERT' or current_user in ('authenticated', 'anon') then
-        new.status := 'pending';
+        new.status := 'approved';
     end if;
     return new;
 end;
@@ -1018,6 +1018,9 @@ drop trigger if exists reset_profile_document_review_before_write on public.prof
 create trigger reset_profile_document_review_before_write
 before insert or update on public.profile_documents
 for each row execute function public.reset_profile_document_review();
+
+-- Uploads made while there was a review step: approve them.
+update public.profile_documents set status = 'approved' where status = 'pending';
 
 alter table public.profile_documents enable row level security;
 
@@ -1119,8 +1122,9 @@ using (
 );
 
 -- Identity verification. A member submits their legal information and photos of one valid ID.
--- A reviewer compares them and sets status to 'verified' (blue check) or 'rejected' with a note.
--- Members can read and change only their own submission, and any change sends it back to 'pending'.
+-- There is no review step: a complete, valid submission is verified at once (blue check). Someone with
+-- database access can still set status to 'rejected' with a note. Members can read and change only
+-- their own submission, and every change they save is verified again automatically.
 -- ID photos live privately in the identity-documents bucket under <user id>/.
 create table if not exists public.identity_verifications (
     user_id uuid primary key references public.profiles (id) on delete cascade,
@@ -1169,7 +1173,7 @@ set search_path = ''
 as $$
 begin
     if current_user in ('authenticated', 'anon') then
-        -- A member's own change: always back to review, and the details must be valid.
+        -- A member's own change: the details must be valid, then it is verified automatically.
         if new.birth_date > current_date - interval '18 years' then
             raise exception 'You must be at least 18 years old to verify your identity.';
         end if;
@@ -1179,9 +1183,9 @@ begin
         if new.id_expiry is not null and new.id_expiry < current_date then
             raise exception 'This ID has expired. Please use a valid, unexpired ID.';
         end if;
-        new.status := 'pending';
+        new.status := 'verified';
         new.review_note := '';
-        new.reviewed_at := null;
+        new.reviewed_at := now();
         new.submitted_at := now();
     elsif tg_op = 'UPDATE' and new.status is distinct from old.status then
         -- A reviewer's decision.
@@ -1195,6 +1199,9 @@ drop trigger if exists prepare_identity_verification_before_write on public.iden
 create trigger prepare_identity_verification_before_write
 before insert or update on public.identity_verifications
 for each row execute function public.prepare_identity_verification();
+
+-- Submissions left waiting while there was a review step: verify them.
+update public.identity_verifications set status = 'verified' where status = 'pending';
 
 alter table public.identity_verifications enable row level security;
 
