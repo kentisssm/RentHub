@@ -16,6 +16,7 @@
     <script src="supabase-client.js"></script>
     <script src="renthub-photos.js"></script>
     <script src="renthub-avatars.js"></script>
+    <script src="renthub-panels.js"></script>
     <script src="renthub-dialog.js"></script>
     <script src="renthub-i18n.js" defer></script>
     <script>
@@ -49,6 +50,78 @@
         @media (max-width: 639px) {
             a, button { min-width: 44px; }
         }
+        #cart-drawer, #chat-drawer {
+            right: var(--panel-shift, 0px);
+        }
+        #cart-drawer > section, #chat-drawer > section {
+            width: min(360px, calc(100vw - 16px));
+            height: min(680px, calc(100dvh - 88px));
+            /* Matches the profile menu: white card, slate-200 border, rounded-2xl, shadow-xl shadow-slate-900/10 */
+            border: 1px solid #e2e8f0;
+            border-radius: 1rem;
+            background: #ffffff;
+            color: #0f172a;
+            box-shadow: 0 20px 25px -5px rgba(15, 23, 42, 0.1), 0 8px 10px -6px rgba(15, 23, 42, 0.1);
+        }
+        #chat-panel.is-expanded {
+            width: min(620px, calc(100vw - 16px));
+        }
+        #chat-drawer [data-chat-view="list"] {
+            display: flex;
+        }
+        #chat-drawer [data-chat-view="thread"] {
+            display: none;
+        }
+        #chat-drawer #chat-panel.show-thread [data-chat-view="list"] {
+            display: none;
+        }
+        #chat-drawer #chat-panel.show-thread [data-chat-view="thread"] {
+            display: flex;
+        }
+        #chat-drawer input {
+            color: #0f172a;
+        }
+        #chat-drawer input::placeholder {
+            color: #94a3b8;
+        }
+        #chat-messages {
+            background: #f8fafc;
+        }
+        #chat-send-button:disabled {
+            background: transparent;
+            color: #cbd5e1;
+        }
+        .chat-filter-tab {
+            color: #475569;
+            background: #f1f5f9;
+            border: 1px solid #e2e8f0;
+        }
+        .chat-filter-tab:hover {
+            background: #e2e8f0;
+        }
+        .chat-filter-tab.active {
+            background: #eff6ff;
+            border-color: #bfdbfe;
+            color: #1d4ed8;
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { scrollbar-width: none; }
+        /* Phones: chat and cart open as a sheet pinned to the screen. */
+        @media (max-width: 639px) {
+            #cart-drawer, #chat-drawer {
+                position: fixed;
+                top: 8px;
+                left: 8px;
+                right: 8px;
+                margin-top: 0;
+                z-index: 60;
+            }
+            #cart-drawer > section, #chat-drawer > section,
+            #chat-panel.is-expanded {
+                width: 100%;
+                height: calc(100dvh - 16px);
+            }
+        }
     </style>
 </head>
 <body class="min-h-screen bg-slate-100 font-sans text-slate-900">
@@ -72,13 +145,103 @@
                     <i data-lucide="store" class="hdr-accent h-4 w-4"></i>
                     <span class="hidden sm:inline">Marketplace</span>
                 </a>
-                <a href="index.html?open=chat" aria-label="Open chats" title="Chats" class="hdr-btn h-11 w-11 min-h-11 min-w-11">
-                    <i data-lucide="message-square-text" class="h-5 w-5"></i>
-                </a>
-                <a href="index.html?open=cart" aria-label="Open cart" title="Cart" class="group relative flex h-11 w-11 min-h-11 min-w-11 items-center justify-center rounded-xl">
-                    <span class="hdr-btn h-11 w-11" aria-hidden="true"><i data-lucide="shopping-cart" class="h-5 w-5"></i></span>
-                    <span id="cart-badge" class="absolute -right-1.5 -top-1.5 hidden min-h-4 min-w-4 items-center justify-center rounded-full border-2 border-white bg-rose-600 px-1 text-[9px] font-bold leading-none text-white">0</span>
-                </a>
+                <div id="chat-menu-container" class="relative">
+                    <button id="nav-chat-btn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Open chats" title="Chats" class="group relative flex h-11 w-11 min-h-11 min-w-11 items-center justify-center rounded-xl p-0">
+                        <span class="hdr-btn h-11 w-11" aria-hidden="true"><i data-lucide="message-square-text" class="h-5 w-5"></i></span>
+                        <span id="chat-badge" class="absolute -right-1.5 -top-1.5 hidden min-h-4 min-w-4 items-center justify-center rounded-full border-2 border-white bg-rose-600 px-1 text-[9px] font-bold leading-none text-white">0</span>
+                    </button>
+                <div id="chat-drawer" class="absolute right-0 top-full z-50 mt-2 hidden" aria-hidden="true">
+                    <section id="chat-panel" class="flex flex-col overflow-hidden" role="dialog" aria-modal="false" aria-labelledby="chat-title">
+                        <header class="flex items-center justify-between px-3 pt-3 pb-2 border-b border-slate-100 mb-3 bg-slate-50">
+                            <h2 id="chat-title" class="text-lg font-bold text-slate-900">Chats</h2>
+                            <div class="flex items-center gap-1">
+                                <button type="button" title="Start a chat from a listing" data-chat-list="list" class="flex h-9 w-9 min-h-9 min-w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-800" aria-label="More chat options">
+                                    <i data-lucide="ellipsis" class="h-5 w-5"></i>
+                                </button>
+                                <button id="chat-expand-button" type="button" title="Expand chats" class="flex h-9 w-9 min-h-9 min-w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-800" aria-label="Expand chats" aria-pressed="false">
+                                    <i data-lucide="maximize-2" class="h-4 w-4"></i>
+                                </button>
+                                <button type="button" title="New chat" data-chat-list="search" class="flex h-9 w-9 min-h-9 min-w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-800" aria-label="New chat">
+                                    <i data-lucide="square-pen" class="h-4 w-4"></i>
+                                </button>
+                                <button type="button" data-chat-close class="flex h-9 w-9 min-h-9 min-w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-800" aria-label="Close chats">
+                                    <i data-lucide="x" class="h-5 w-5"></i>
+                                </button>
+                            </div>
+                        </header>
+                        <div id="chat-list-view" data-chat-view="list" class="min-h-0 flex-1 flex-col">
+                            <label class="px-3 pb-3">
+                                <span class="sr-only">Search chats</span>
+                                <span class="relative block">
+                                    <i data-lucide="search" class="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"></i>
+                                    <input id="chat-search" type="search" placeholder="Search chats" class="w-full rounded-full border-0 bg-slate-100 py-2.5 pl-9 pr-3 text-sm outline-none focus:ring-2 focus:ring-brand-500">
+                                </span>
+                            </label>
+                            <nav class="flex items-center gap-1 overflow-x-auto px-3 pb-2 no-scrollbar" aria-label="Chat filters">
+                                <button type="button" data-chat-filter="all" aria-pressed="true" class="chat-filter-tab active min-h-9 shrink-0 rounded-full px-3 text-sm font-semibold">All</button>
+                                <button type="button" data-chat-filter="renter" aria-pressed="false" class="chat-filter-tab min-h-9 shrink-0 rounded-full px-3 text-sm font-semibold">As renter</button>
+                                <button type="button" data-chat-filter="owner" aria-pressed="false" class="chat-filter-tab min-h-9 shrink-0 rounded-full px-3 text-sm font-semibold">As owner</button>
+                                <button type="button" data-chat-filter="archived" aria-pressed="false" class="chat-filter-tab min-h-9 shrink-0 rounded-full px-3 text-sm font-semibold">Archived</button>
+                            </nav>
+                            <div id="conversation-list" class="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-1 pb-2"></div>
+                        </div>
+                        <section id="chat-thread-view" data-chat-view="thread" class="min-h-0 flex-1 flex-col">
+                            <header class="flex items-center gap-2 border-b border-slate-100 px-3 py-2">
+                                <button type="button" data-chat-list="list" class="flex h-9 w-9 min-h-9 min-w-9 items-center justify-center rounded-full bg-brand-50 text-brand-600 hover:bg-brand-100" aria-label="Back to chats">
+                                    <i data-lucide="arrow-left" class="h-5 w-5"></i>
+                                </button>
+                                <div class="min-w-0">
+                                    <div id="chat-thread-heading" class="truncate text-sm font-bold text-slate-900">Choose a conversation</div>
+                                    <div id="chat-thread-subheading" class="truncate text-xs text-slate-500"></div>
+                                </div>
+                            </header>
+                            <div id="chat-messages" class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3"></div>
+                            <form id="chat-message-form" class="border-t border-slate-100 p-3">
+                                <div id="chat-photo-preview" class="mb-2 hidden items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2">
+                                    <img id="chat-photo-preview-image" alt="Selected photo" class="h-14 w-14 shrink-0 rounded-lg object-cover">
+                                    <span id="chat-photo-preview-name" class="min-w-0 flex-1 truncate text-xs text-slate-600"></span>
+                                    <button id="chat-photo-clear" type="button" class="flex h-8 w-8 min-h-8 min-w-8 items-center justify-center rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-800" aria-label="Remove photo">
+                                        <i data-lucide="x" class="h-4 w-4"></i>
+                                    </button>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                <input id="chat-photo-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif" class="hidden">
+                                <button id="chat-photo-button" type="button" class="flex h-10 w-10 min-h-10 min-w-10 items-center justify-center rounded-full bg-brand-50 text-brand-600 hover:bg-brand-100 disabled:text-slate-300" aria-label="Send a photo" title="Send a photo" disabled>
+                                    <i data-lucide="image-plus" class="h-5 w-5"></i>
+                                </button>
+                                <input id="chat-message-input" type="text" maxlength="2000" autocomplete="off" placeholder="Aa" class="min-w-0 flex-1 rounded-full border-0 bg-slate-100 px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-brand-500" disabled>
+                                <button id="chat-send-button" type="submit" class="flex h-10 w-10 min-h-10 min-w-10 items-center justify-center rounded-full bg-brand-50 text-brand-600 hover:bg-brand-100 disabled:text-slate-300" aria-label="Send message" disabled>
+                                    <i data-lucide="send" class="h-5 w-5"></i>
+                                </button>
+                                </div>
+                            </form>
+                        </section>
+                    </section>
+                </div>
+                </div>
+                <div id="cart-menu-container" class="relative">
+                    <button id="nav-cart-btn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Open cart" title="Cart" class="group relative flex h-11 w-11 min-h-11 min-w-11 items-center justify-center rounded-xl p-0">
+                        <span class="hdr-btn h-11 w-11" aria-hidden="true"><i data-lucide="shopping-cart" class="h-5 w-5"></i></span>
+                        <span id="cart-badge" class="absolute -right-1.5 -top-1.5 hidden min-h-4 min-w-4 items-center justify-center rounded-full border-2 border-white bg-rose-600 px-1 text-[9px] font-bold leading-none text-white">0</span>
+                    </button>
+                <div id="cart-drawer" class="absolute right-0 top-full z-50 mt-2 hidden" aria-hidden="true">
+                    <section id="cart-panel" class="flex flex-col overflow-hidden" role="dialog" aria-modal="false" aria-labelledby="cart-title">
+                        <header class="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-3">
+                            <div class="min-w-0">
+                                <h2 id="cart-title" class="text-lg font-bold text-slate-900">Cart</h2>
+                                <p class="mt-0.5 text-xs text-slate-500">Choose dates and request rentals individually.</p>
+                            </div>
+                            <button type="button" data-cart-close class="flex h-9 w-9 min-h-9 min-w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-800" aria-label="Close cart">
+                                <i data-lucide="x" class="h-5 w-5"></i>
+                            </button>
+                        </header>
+                        <div id="cart-items-container" class="flex-1 space-y-2.5 overflow-y-auto bg-slate-50 p-3"></div>
+                        <footer class="border-t border-slate-100 px-4 py-3 text-xs text-slate-500">
+                            Rental dates and requests are handled one item at a time.
+                        </footer>
+                    </section>
+                </div>
+                </div>
                 <div id="profile-menu-container" class="relative hidden">
                     <button id="nav-profile" type="button" aria-label="Open account menu" aria-haspopup="true" aria-expanded="false" aria-controls="profile-menu" class="group relative flex h-11 w-11 min-h-11 min-w-11 items-center justify-center rounded-xl p-0">
                         <span id="profile-button-avatar" class="hdr-avatar h-11 w-11 text-base font-bold">R</span>
@@ -86,7 +249,7 @@
                             <i data-lucide="chevron-down" class="h-3 w-3"></i>
                         </span>
                     </button>
-                    <div id="profile-menu" class="hidden absolute right-0 top-full z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-200 bg-white p-2 shadow-xl shadow-slate-900/10" aria-label="Account menu">
+                    <div id="profile-menu" class="hidden absolute right-0 top-full z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] space-y-1.5 rounded-2xl border border-slate-200 bg-white p-2.5 shadow-xl shadow-slate-900/10" aria-label="Account menu">
                         <div class="rounded-xl border border-slate-100 bg-slate-50 p-3">
                             <div class="flex items-center gap-3">
                                 <span id="profile-menu-avatar" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-100 text-lg font-bold text-brand-700">R</span>
@@ -95,7 +258,7 @@
                                     <p id="profile-menu-email" class="truncate text-xs text-slate-500"></p>
                                 </div>
                             </div>
-                            <div class="mt-3 grid grid-cols-2 gap-2">
+                            <div class="mt-3.5 grid grid-cols-2 gap-2.5">
                                 <a href="profile.html" class="flex min-h-10 items-center justify-center gap-2 rounded-lg bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-slate-200 hover:bg-slate-100">
                                     <i data-lucide="user-round" class="h-4 w-4"></i>
                                     Profile
@@ -106,25 +269,25 @@
                                 </a>
                             </div>
                         </div>
-                        <div class="my-2 border-t border-slate-100"></div>
-                        <a href="index.html?open=rentals" class="flex min-h-11 w-full items-center gap-3 my-0.5 rounded-lg bg-slate-50 px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-slate-100">
+                        <div class="!my-2.5 border-t border-slate-100"></div>
+                        <a href="index.html?open=rentals" class="flex min-h-11 w-full items-center gap-3 rounded-xl bg-slate-50 px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-slate-100">
                             <i data-lucide="calendar-check" class="h-5 w-5 text-slate-500"></i>
                             My Rentals
                         </a>
-                        <a href="index.html?open=requests" class="flex min-h-11 w-full items-center gap-3 my-0.5 rounded-lg bg-slate-50 px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-slate-100">
+                        <a href="index.html?open=requests" class="flex min-h-11 w-full items-center gap-3 rounded-xl bg-slate-50 px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-slate-100">
                             <i data-lucide="inbox" class="h-5 w-5 text-slate-500"></i>
                             Rental Requests
                         </a>
-                        <a href="index.html?list=1" class="flex min-h-11 w-full items-center gap-3 my-0.5 rounded-lg bg-slate-50 px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-slate-100">
+                        <button type="button" onclick="closeProfileMenu(); openNewListing()" class="flex min-h-11 w-full items-center gap-3 rounded-xl bg-slate-50 px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-slate-100">
                             <i data-lucide="plus" class="h-5 w-5 text-slate-500"></i>
                             List an item
-                        </a>
-                        <div class="my-2 border-t border-slate-100"></div>
-                        <a href="index.html?open=settings" class="flex min-h-11 w-full items-center gap-3 my-0.5 rounded-lg bg-slate-50 px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-slate-100">
+                        </button>
+                        <div class="!my-2.5 border-t border-slate-100"></div>
+                        <a href="index.html?open=settings" class="flex min-h-11 w-full items-center gap-3 rounded-xl bg-slate-50 px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-slate-100">
                             <i data-lucide="settings" class="h-5 w-5 text-slate-500"></i>
                             Settings
                         </a>
-                        <button id="sign-out-button" type="button" class="flex min-h-11 w-full items-center gap-3 my-0.5 rounded-lg bg-rose-50/60 px-3 py-2 text-left text-sm font-semibold text-rose-700 hover:bg-rose-100">
+                        <button id="sign-out-button" type="button" class="flex min-h-11 w-full items-center gap-3 rounded-xl bg-rose-50/60 px-3 py-2 text-left text-sm font-semibold text-rose-700 hover:bg-rose-100">
                             <i data-lucide="log-out" class="h-5 w-5"></i>
                             Sign out
                         </button>
@@ -146,6 +309,53 @@
             <a href="login.html?next=profile.html" class="mt-6 inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-600 px-5 py-3 text-sm font-bold text-white hover:bg-brand-700">
                 Sign in
             </a>
+        </section>
+
+        <!-- Another member's public profile (profile.html?user=<id>) -->
+        <div id="public-profile" class="hidden">
+            <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+                <div class="flex flex-col gap-5 sm:flex-row sm:items-center">
+                    <div id="public-avatar" class="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-brand-100 text-3xl font-extrabold text-brand-700" aria-hidden="true"></div>
+                    <div class="min-w-0 flex-1">
+                        <p class="text-xs font-bold uppercase tracking-[0.16em] text-brand-700">RentHub member</p>
+                        <div class="mt-1 flex items-center gap-2">
+                            <h1 id="public-name" class="min-w-0 break-words text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl"></h1>
+                            <span id="public-verified-badge" class="hidden shrink-0"></span>
+                        </div>
+                        <ul id="public-facts" class="mt-3 flex flex-wrap gap-2 text-sm"></ul>
+                    </div>
+                </div>
+                <p class="mt-5 border-t border-slate-100 pt-4 text-xs text-slate-500">
+                    For privacy, RentHub only shows a member's name, photo, verification status, general location and listings. Legal names, ID details, phone numbers and addresses are never shown.
+                </p>
+            </section>
+
+            <section class="mt-8">
+                <div class="mb-5 flex flex-wrap items-end justify-between gap-3">
+                    <div>
+                        <h2 id="public-listings-heading" class="text-xl font-extrabold tracking-tight sm:text-2xl">Listings</h2>
+                        <p class="mt-1 text-sm text-slate-600">Items this member offers for rent.</p>
+                    </div>
+                    <p id="public-listing-count" class="rounded-full bg-slate-200 px-3 py-1 text-sm font-semibold text-slate-700">Loading…</p>
+                </div>
+                <div id="public-listing-grid" class="hidden grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3 lg:gap-7 xl:grid-cols-4 2xl:grid-cols-5"></div>
+                <div id="public-empty-listings" class="hidden rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
+                    <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
+                        <i data-lucide="package" class="h-7 w-7"></i>
+                    </div>
+                    <h3 class="mt-4 text-lg font-bold">No listings yet</h3>
+                    <p class="mt-1 text-sm text-slate-600">This member hasn't listed anything for rent.</p>
+                </div>
+            </section>
+        </div>
+
+        <section id="public-not-found" class="hidden rounded-2xl border border-slate-200 bg-white px-6 py-12 text-center shadow-sm">
+            <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
+                <i data-lucide="user-x" class="h-7 w-7"></i>
+            </div>
+            <h1 class="mt-4 text-2xl font-extrabold tracking-tight">Member not found</h1>
+            <p class="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-600">This profile may have been removed, or the link is incorrect.</p>
+            <a href="index.html" class="mt-6 inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-600 px-5 py-3 text-sm font-bold text-white hover:bg-brand-700">Back to marketplace</a>
         </section>
 
         <div id="profile-content" class="hidden">
@@ -278,10 +488,10 @@
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
                         <p id="listing-count" class="rounded-full bg-slate-200 px-3 py-1 text-sm font-semibold text-slate-700">Loading…</p>
-                        <a href="index.html?list=1" class="inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand-600 px-4 text-sm font-bold text-white shadow-sm shadow-brand-600/20 hover:bg-brand-700">
+                        <button type="button" onclick="openNewListing()" class="inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand-600 px-4 text-sm font-bold text-white shadow-sm shadow-brand-600/20 hover:bg-brand-700">
                             <i data-lucide="plus" class="h-4 w-4"></i>
                             List an item
-                        </a>
+                        </button>
                     </div>
                 </div>
 
@@ -308,7 +518,7 @@
             <div class="flex items-center justify-between border-b border-slate-200 px-5 py-4 sm:px-6">
                 <div>
                     <h2 id="edit-listing-title" class="text-lg font-extrabold text-slate-900">Edit listing</h2>
-                    <p class="mt-1 text-xs text-slate-500">Update the details renters see.</p>
+                    <p id="edit-listing-subtitle" class="mt-1 text-xs text-slate-500">Update the details renters see.</p>
                 </div>
                 <button type="button" onclick="closeEditListing()" aria-label="Close edit listing" class="flex h-11 w-11 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100">
                     <i data-lucide="x" class="h-5 w-5"></i>
@@ -350,7 +560,7 @@
                     </div>
                     <div>
                         <label for="edit-listing-deposit" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700">Security deposit (PHP)</label>
-                        <input id="edit-listing-deposit" type="number" required min="0" step="0.01" class="min-h-11 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-brand-500 focus:outline-none">
+                        <input id="edit-listing-deposit" type="number" required min="0" step="0.01" placeholder="Default: 2 × daily price" class="min-h-11 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-brand-500 focus:outline-none">
                     </div>
                 </div>
                 <div>
@@ -368,10 +578,7 @@
                 <p id="edit-listing-status" class="hidden rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm text-rose-800" role="status" aria-live="polite"></p>
                 <div class="flex flex-col-reverse justify-end gap-2 border-t border-slate-100 pt-4 sm:flex-row">
                     <button type="button" onclick="closeEditListing()" class="min-h-11 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 bg-slate-50 hover:bg-slate-100">Cancel</button>
-                    <button id="save-listing-button" type="submit" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-brand-700">
-                        <i data-lucide="save" class="h-4 w-4"></i>
-                        Save changes
-                    </button>
+                    <button id="save-listing-button" type="submit" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-brand-700"></button>
                 </div>
             </form>
         </div>
@@ -383,6 +590,7 @@
         let currentUserMeta = {};
         let myListings = [];
         let listingBeingEdited = null;
+        let creatingListing = false; // the edit pop-up doubles as the "List an item" form
         let editListingPhotos = null;
 
         function escapeHTML(value) {
@@ -482,43 +690,7 @@
             }
             emptyState.classList.add('hidden');
 
-            grid.innerHTML = listings.map(listing => {
-                const photoUrls = window.rentHubPhotos.listingPhotoUrls(listing);
-                const imageUrl = safeImageUrl(photoUrls[0]);
-                const image = (imageUrl
-                    ? `<img src="${escapeHTML(imageUrl)}" alt="${escapeHTML(listing.name)}" loading="lazy" class="absolute inset-0 h-full w-full object-cover" onerror="this.remove()">`
-                    : '') + (photoUrls.length > 1
-                    ? `<span class="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-lg bg-[#0f172a]/75 px-2 py-1 text-[11px] font-bold text-white"><i data-lucide="images" class="h-3.5 w-3.5"></i>${photoUrls.length}</span>`
-                    : '');
-                const rentedUntil = rentedUntilByListing.get(String(listing.id));
-                const availableNow = listing.available && !rentedUntil;
-                const availabilityLabel = rentedUntil
-                    ? `Booked until ${formatShortDate(rentedUntil)}`
-                    : listing.available ? 'Available' : 'Unavailable';
-                const availabilityClasses = availableNow
-                    ? 'bg-emerald-100 text-emerald-800'
-                    : 'bg-amber-100 text-amber-800';
-
-                return `
-                    <article class="flex h-full flex-col overflow-hidden rounded-2xl border border-slate-300/80 border-t-4 ${availableNow ? 'border-t-emerald-500' : 'border-t-amber-500'} bg-white shadow-md shadow-slate-900/[0.06] transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:border-brand-300">
-                        <div class="relative aspect-[4/3] shrink-0 overflow-hidden bg-slate-100">
-                            <div class="absolute inset-0 flex items-center justify-center text-slate-400">
-                                <i data-lucide="image" class="h-10 w-10"></i>
-                            </div>
-                            ${image}
-                            <span class="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-xs font-bold text-slate-700 shadow-sm">${escapeHTML(listing.category)}</span>
-                        </div>
-                        <div class="flex flex-1 flex-col p-4">
-                            <div class="flex items-start justify-between gap-3">
-                                <h3 class="min-w-0 break-words font-bold text-slate-900">${escapeHTML(listing.name)}</h3>
-                                <span class="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${availabilityClasses}">${escapeHTML(availabilityLabel)}</span>
-                            </div>
-                            <p class="mb-4 mt-2 text-sm text-slate-600">${escapeHTML(listing.location)}</p>
-                            <div class="mt-auto flex items-end justify-between gap-3 border-t border-slate-100 pt-3">
-                                <p class="font-extrabold text-slate-900">${formatPrice(listing.price_php)}<span class="ml-1 text-xs font-medium text-slate-500">/day</span></p>
-                                <p class="text-right text-xs text-slate-500">Deposit ${formatPrice(listing.deposit_php)}</p>
-                            </div>
-                            <p class="mt-3 text-xs text-slate-400">${escapeHTML(formatDate(listing.created_at))}</p>
+            grid.innerHTML = listings.map(listing => listingCardHTML(listing, `
                             <div class="mt-4 grid grid-cols-2 gap-2">
                                 <button type="button" onclick="openEditListing('${escapeHTML(listing.id)}')" class="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-brand-200 bg-brand-50 px-3 py-2.5 text-sm font-bold text-brand-700 hover:bg-brand-100">
                                     <i data-lucide="pencil" class="h-4 w-4"></i>
@@ -528,14 +700,54 @@
                                     <i data-lucide="trash-2" class="h-4 w-4"></i>
                                     Delete
                                 </button>
-                            </div>
-                        </div>
-                    </article>
-                `;
-            }).join('');
+                            </div>`)).join('');
 
             grid.classList.remove('hidden');
             lucide.createIcons({ root: grid });
+        }
+
+        // One listing card; `actions` is the button row at the bottom (owner controls or "View listing").
+        function listingCardHTML(listing, actions) {
+            const photoUrls = window.rentHubPhotos.listingPhotoUrls(listing);
+            const imageUrl = safeImageUrl(photoUrls[0]);
+            const image = (imageUrl
+                ? `<img src="${escapeHTML(imageUrl)}" alt="${escapeHTML(listing.name)}" loading="lazy" class="absolute inset-0 h-full w-full object-cover" onerror="this.remove()">`
+                : '') + (photoUrls.length > 1
+                ? `<span class="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-lg bg-[#0f172a]/75 px-2 py-1 text-[11px] font-bold text-white"><i data-lucide="images" class="h-3.5 w-3.5"></i>${photoUrls.length}</span>`
+                : '');
+            const rentedUntil = rentedUntilByListing.get(String(listing.id));
+            const availableNow = listing.available && !rentedUntil;
+            const availabilityLabel = rentedUntil
+                ? `Booked until ${formatShortDate(rentedUntil)}`
+                : listing.available ? 'Available' : 'Unavailable';
+            const availabilityClasses = availableNow
+                ? 'bg-emerald-100 text-emerald-800'
+                : 'bg-amber-100 text-amber-800';
+
+            return `
+                <article class="flex h-full flex-col overflow-hidden rounded-2xl border border-slate-300/80 border-t-4 ${availableNow ? 'border-t-emerald-500' : 'border-t-amber-500'} bg-white shadow-md shadow-slate-900/[0.06] transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:border-brand-300">
+                    <div class="relative aspect-[4/3] shrink-0 overflow-hidden bg-slate-100">
+                        <div class="absolute inset-0 flex items-center justify-center text-slate-400">
+                            <i data-lucide="image" class="h-10 w-10"></i>
+                        </div>
+                        ${image}
+                        <span class="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-xs font-bold text-slate-700 shadow-sm">${escapeHTML(listing.category)}</span>
+                    </div>
+                    <div class="flex flex-1 flex-col p-4">
+                        <div class="flex items-start justify-between gap-3">
+                            <h3 class="min-w-0 break-words font-bold text-slate-900">${escapeHTML(listing.name)}</h3>
+                            <span class="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${availabilityClasses}">${escapeHTML(availabilityLabel)}</span>
+                        </div>
+                        <p class="mb-4 mt-2 text-sm text-slate-600">${escapeHTML(listing.location)}</p>
+                        <div class="mt-auto flex items-end justify-between gap-3 border-t border-slate-100 pt-3">
+                            <p class="font-extrabold text-slate-900">${formatPrice(listing.price_php)}<span class="ml-1 text-xs font-medium text-slate-500">/day</span></p>
+                            <p class="text-right text-xs text-slate-500">Deposit ${formatPrice(listing.deposit_php)}</p>
+                        </div>
+                        <p class="mt-3 text-xs text-slate-400">${escapeHTML(formatDate(listing.created_at))}</p>
+                        ${actions}
+                    </div>
+                </article>
+            `;
         }
 
         let rentedUntilByListing = new Map();
@@ -581,6 +793,7 @@
             document.getElementById('edit-listing-description').value = listingBeingEdited.description;
             editListingPhotos.setExisting(window.rentHubPhotos.listingPhotoUrls(listingBeingEdited));
             document.getElementById('edit-listing-status').classList.add('hidden');
+            setListingFormMode(false);
 
             const modal = document.getElementById('edit-listing-modal');
             modal.classList.remove('hidden');
@@ -589,18 +802,115 @@
             document.getElementById('edit-listing-name').focus();
         }
 
+        function setListingFormMode(isNew) {
+            creatingListing = isNew;
+            document.getElementById('edit-listing-title').textContent = isNew ? 'List an item' : 'Edit listing';
+            document.getElementById('edit-listing-subtitle').textContent = isNew
+                ? 'Add the details and photos renters will see.'
+                : 'Update the details renters see.';
+            document.getElementById('edit-listing-deposit').required = !isNew;
+            resetSaveButton();
+        }
+
+        function resetSaveButton() {
+            const saveButton = document.getElementById('save-listing-button');
+            saveButton.innerHTML = creatingListing
+                ? '<i data-lucide="upload-cloud" class="h-4 w-4"></i>Publish listing'
+                : '<i data-lucide="save" class="h-4 w-4"></i>Save changes';
+            lucide.createIcons({ root: saveButton });
+        }
+
+        // "List an item" opens right here instead of sending the member to the marketplace.
+        function openNewListing() {
+            if (!currentUserId) {
+                window.location.assign('login.html?next=profile.html');
+                return;
+            }
+            listingBeingEdited = null;
+            document.getElementById('edit-listing-form').reset();
+            document.getElementById('edit-listing-availability').value = 'true';
+            editListingPhotos.reset();
+            document.getElementById('edit-listing-status').classList.add('hidden');
+            setListingFormMode(true);
+            const modal = document.getElementById('edit-listing-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons({ root: modal });
+            document.getElementById('edit-listing-name').focus();
+        }
+
+        async function createListing() {
+            const saveButton = document.getElementById('save-listing-button');
+            const name = document.getElementById('edit-listing-name').value.trim();
+            const category = document.getElementById('edit-listing-category').value;
+            const location = document.getElementById('edit-listing-location').value.trim();
+            const description = document.getElementById('edit-listing-description').value.trim();
+            const price = Number(document.getElementById('edit-listing-price').value);
+            const depositText = document.getElementById('edit-listing-deposit').value.trim();
+            const deposit = depositText === '' ? Math.round(price * 2) : Number(depositText);
+            let uploadedPaths = [];
+            saveButton.disabled = true;
+            saveButton.textContent = 'Publishing…';
+            try {
+                if (!name || !location || !description || !Number.isFinite(price) || price < 1 || !Number.isFinite(deposit) || deposit < 0) {
+                    throw new Error('Add a name, location, and description, plus a daily price of at least PHP 1 and a non-negative deposit.');
+                }
+                if (editListingPhotos.count < 1) throw new Error('Add at least one photo of your item (up to 10).');
+                const uploaded = await editListingPhotos.upload(supabaseClient, currentUserId);
+                uploadedPaths = uploaded.uploadedPaths;
+                const { error } = await supabaseClient.from('listings').insert({
+                    owner_id: currentUserId,
+                    name,
+                    category,
+                    price_php: price,
+                    deposit_php: deposit,
+                    available: document.getElementById('edit-listing-availability').value === 'true',
+                    location,
+                    specs: description.slice(0, 160),
+                    description,
+                    image_url: uploaded.urls[0],
+                    image_urls: uploaded.urls
+                });
+                if (error) throw error;
+                uploadedPaths = [];
+            } catch (error) {
+                let message = error.message;
+                if (/image_urls/.test(message)) message += ' Run the latest supabase-schema.sql in Supabase to turn on multiple photos.';
+                const cleanupError = await window.rentHubPhotos.removeListingPhotos(supabaseClient, uploadedPaths);
+                if (cleanupError) message += ` The uploaded photos could not be removed: ${cleanupError}`;
+                showEditStatus(`Unable to publish your listing: ${message}`);
+                saveButton.disabled = false;
+                resetSaveButton();
+                return;
+            }
+
+            saveButton.disabled = false;
+            closeEditListing();
+            if (pageView !== 'listings') {
+                window.location.assign('profile.html?view=listings');
+                return;
+            }
+            try {
+                await loadMyListings();
+            } catch (error) {
+                showStatus(`Your listing is live, but the list could not refresh: ${error.message}`);
+            }
+        }
+
         function closeEditListing() {
             if (document.getElementById('save-listing-button').disabled) return;
             const modal = document.getElementById('edit-listing-modal');
             modal.classList.add('hidden');
             modal.classList.remove('flex');
             listingBeingEdited = null;
+            creatingListing = false;
             editListingPhotos.reset();
             document.getElementById('edit-listing-status').classList.add('hidden');
         }
 
         async function handleEditListing(event) {
             event.preventDefault();
+            if (creatingListing && currentUserId) return createListing();
             if (!listingBeingEdited || !currentUserId) return;
 
             const saveButton = document.getElementById('save-listing-button');
@@ -655,8 +965,7 @@
                 if (cleanupError) message += ` The new photos could not be removed: ${cleanupError}`;
                 showEditStatus(`Unable to update listing: ${message}`);
                 saveButton.disabled = false;
-                saveButton.innerHTML = '<i data-lucide="save" class="h-4 w-4"></i>Save changes';
-                lucide.createIcons({ root: saveButton });
+                resetSaveButton();
                 return;
             }
 
@@ -674,8 +983,7 @@
                 showStatus(`Listing updated, but the profile could not refresh: ${error.message}${cleanupMessage}`);
             } finally {
                 saveButton.disabled = false;
-                saveButton.innerHTML = '<i data-lucide="save" class="h-4 w-4"></i>Save changes';
-                lucide.createIcons({ root: saveButton });
+                resetSaveButton();
             }
         }
 
@@ -1006,6 +1314,76 @@
             ? 'listings'
             : 'profile';
 
+        // profile.html?user=<id> shows another member's public profile.
+        const viewedUserParam = new URLSearchParams(location.search).get('user');
+        const viewedUserId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(viewedUserParam || '') ? viewedUserParam.toLowerCase() : null;
+
+        async function showPublicProfile(memberId) {
+            document.getElementById('public-profile').classList.remove('hidden');
+            const { data: rows, error } = await supabaseClient.rpc('get_public_profile', { p_user_id: memberId });
+            let member = rows?.[0] || null;
+            if (error) {
+                // get_public_profile missing until the latest supabase-schema.sql runs: fall back to the public profile row.
+                const fallback = await supabaseClient.from('profiles').select('id, display_name, created_at').eq('id', memberId).maybeSingle();
+                if (fallback.error) throw fallback.error;
+                member = fallback.data ? { ...fallback.data, member_since: fallback.data.created_at, verified: false } : null;
+            }
+            if (!member) {
+                document.getElementById('public-profile').classList.add('hidden');
+                document.getElementById('public-not-found').classList.remove('hidden');
+                lucide.createIcons();
+                return;
+            }
+
+            const name = member.display_name || 'RentHub member';
+            document.title = `${name} | RentHub`;
+            document.getElementById('public-name').textContent = name;
+            const avatar = document.getElementById('public-avatar');
+            avatar.textContent = window.rentHubAvatars.initialOf(name);
+            window.rentHubAvatars.loadProfilePhotos(supabaseClient, [memberId]).then(() => {
+                const photo = window.rentHubAvatars.photoFor(memberId);
+                if (photo) window.rentHubAvatars.fillAvatar(avatar, name, photo);
+            });
+            const badge = document.getElementById('public-verified-badge');
+            badge.innerHTML = member.verified ? window.rentHubAvatars.verifiedBadge('h-7 w-7') : '';
+            badge.classList.toggle('hidden', !member.verified);
+
+            const fact = (icon, text, tone = 'bg-slate-100 text-slate-700') =>
+                `<li class="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-semibold ${tone}"><i data-lucide="${icon}" class="h-4 w-4"></i>${escapeHTML(text)}</li>`;
+            const facts = [
+                member.verified
+                    ? fact('badge-check', 'Identity verified', 'bg-brand-50 text-brand-700')
+                    : fact('shield', 'Not verified yet'),
+                member.member_since ? fact('calendar', `Member since ${new Date(member.member_since).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}`) : '',
+                member.city || member.province ? fact('map-pin', [member.city, member.province].filter(Boolean).join(', ')) : ''
+            ];
+            document.getElementById('public-facts').innerHTML = facts.join('');
+            document.getElementById('public-listings-heading').textContent = `${name}'s listings`;
+
+            const listingColumns = 'id, name, category, price_php, deposit_php, available, location, description, image_url, image_urls, created_at';
+            let { data: listings, error: listingsError } = await supabaseClient
+                .from('listings').select(listingColumns).eq('owner_id', memberId).order('created_at', { ascending: false });
+            if (listingsError && /image_urls/.test(listingsError.message)) {
+                ({ data: listings, error: listingsError } = await supabaseClient
+                    .from('listings').select(listingColumns.replace(', image_urls', '')).eq('owner_id', memberId).order('created_at', { ascending: false }));
+            }
+            if (listingsError) throw listingsError;
+            const { data: rented, error: rentedError } = await supabaseClient.rpc('get_currently_rented_listing_ids');
+            rentedUntilByListing = rentedError ? new Map() : new Map((rented || []).map(row => [String(row.listing_id), row.rented_until || null]));
+
+            listings = listings || [];
+            document.getElementById('public-listing-count').textContent = `${listings.length} ${listings.length === 1 ? 'listing' : 'listings'}`;
+            const grid = document.getElementById('public-listing-grid');
+            document.getElementById('public-empty-listings').classList.toggle('hidden', listings.length > 0);
+            grid.classList.toggle('hidden', listings.length === 0);
+            grid.innerHTML = listings.map(listing => listingCardHTML(listing, `
+                            <a href="index.html?listing=${encodeURIComponent(listing.id)}" class="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-brand-200 bg-brand-50 px-3 py-2.5 text-sm font-bold text-brand-700 hover:bg-brand-100">
+                                <i data-lucide="eye" class="h-4 w-4"></i>
+                                View listing
+                            </a>`)).join('');
+            lucide.createIcons();
+        }
+
         function applyPageView() {
             const showListings = pageView === 'listings';
             document.getElementById('profile-view').classList.toggle('hidden', showListings);
@@ -1290,6 +1668,18 @@
                 if (error) throw error;
 
                 const user = data.session?.user;
+                window.rentHubPanels.init({ client: supabaseClient, user: user || null, onError: showStatus, onSignInRequired: () => window.location.assign('login.html?next=profile.html') });
+                if (viewedUserId && viewedUserId !== user?.id) {
+                    if (user) {
+                        document.getElementById('profile-menu-container').classList.remove('hidden');
+                        currentUserId = user.id;
+                        currentUserMeta = user.user_metadata || {};
+                        const { data: ownProfile } = await supabaseClient.from('profiles').select('display_name').eq('id', user.id).maybeSingle();
+                        fillHeaderAccount(user, ownProfile?.display_name || user.user_metadata?.display_name || user.email?.split('@')[0] || 'RentHub member');
+                    }
+                    await showPublicProfile(viewedUserId);
+                    return;
+                }
                 if (!user) {
                     document.getElementById('signed-out-state').classList.remove('hidden');
                     document.getElementById('listing-loading').classList.add('hidden');
@@ -1326,6 +1716,7 @@
                     ]);
                 }
             } catch (error) {
+                window.rentHubPanels.init({ client: supabaseClient, user: null, onError: showStatus });
                 document.getElementById('listing-loading').classList.add('hidden');
                 document.getElementById('listing-count').textContent = 'Unavailable';
                 showStatus(`Your profile could not be loaded: ${error.message}`);
@@ -1335,6 +1726,7 @@
         editListingPhotos = new window.rentHubPhotos.PhotoPicker(document.getElementById('edit-listing-photos'), {
             onError: showEditStatus
         });
+        resetSaveButton();
         document.getElementById('sign-out-button').addEventListener('click', signOut);
 
         // Header account menu (same items as the marketplace's). Panels that live on the marketplace open there.
@@ -1379,17 +1771,6 @@
             });
         }
 
-        // Cart count comes from the marketplace's saved cart.
-        function updateHeaderCartBadge() {
-            let count = 0;
-            try { count = JSON.parse(localStorage.getItem('renthub-cart') || '[]').length || 0; } catch { count = 0; }
-            const badge = document.getElementById('cart-badge');
-            badge.textContent = count > 99 ? '99+' : String(count);
-            badge.classList.toggle('hidden', count === 0);
-            badge.classList.toggle('flex', count > 0);
-        }
-        updateHeaderCartBadge();
-        window.addEventListener('storage', event => { if (event.key === 'renthub-cart') updateHeaderCartBadge(); });
         document.addEventListener('keydown', event => {
             if (event.key === 'Escape' && !document.getElementById('edit-listing-modal').classList.contains('hidden')) {
                 closeEditListing();

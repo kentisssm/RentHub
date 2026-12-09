@@ -1325,4 +1325,80 @@ begin
 end;
 $$;
 
+-- Chat archive and "delete for me": each member's own settings per conversation.
+-- archived_at: hidden from the main chat list until a newer message arrives.
+-- cleared_at: messages up to this time are hidden for this member, and the chat is hidden until a newer message.
+create table if not exists public.conversation_settings (
+    user_id uuid not null default auth.uid() references public.profiles (id) on delete cascade,
+    conversation_id uuid not null references public.conversations (id) on delete cascade,
+    archived_at timestamptz,
+    cleared_at timestamptz,
+    updated_at timestamptz not null default now(),
+    primary key (user_id, conversation_id)
+);
+
+alter table public.conversation_settings enable row level security;
+
+drop policy if exists "Members can view their chat settings" on public.conversation_settings;
+create policy "Members can view their chat settings"
+on public.conversation_settings for select to authenticated
+using (user_id = (select auth.uid()));
+
+drop policy if exists "Members can save settings for their chats" on public.conversation_settings;
+create policy "Members can save settings for their chats"
+on public.conversation_settings for insert to authenticated
+with check (
+    user_id = (select auth.uid())
+    and exists (
+        select 1 from public.conversations c
+        where c.id = conversation_id
+            and (select auth.uid()) in (c.renter_id, c.owner_id)
+    )
+);
+
+drop policy if exists "Members can update their chat settings" on public.conversation_settings;
+create policy "Members can update their chat settings"
+on public.conversation_settings for update to authenticated
+using (user_id = (select auth.uid()))
+with check (user_id = (select auth.uid()));
+
+drop policy if exists "Members can remove their chat settings" on public.conversation_settings;
+create policy "Members can remove their chat settings"
+on public.conversation_settings for delete to authenticated
+using (user_id = (select auth.uid()));
+
+revoke all on public.conversation_settings from anon, authenticated;
+grant select, insert, update, delete on public.conversation_settings to authenticated;
+
+-- Public profile: only what any visitor may see. Legal details stay private; a verified
+-- member's city and province are shown so renters know roughly where they are.
+create or replace function public.get_public_profile(p_user_id uuid)
+returns table (
+    id uuid,
+    display_name text,
+    member_since timestamptz,
+    verified boolean,
+    city text,
+    province text
+)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+    select
+        p.id,
+        p.display_name,
+        p.created_at,
+        coalesce(iv.status = 'verified', false),
+        case when iv.status = 'verified' then iv.city end,
+        case when iv.status = 'verified' then iv.province end
+    from public.profiles p
+    left join public.identity_verifications iv on iv.user_id = p.id
+    where p.id = p_user_id;
+$$;
+
+revoke all on function public.get_public_profile(uuid) from public;
+grant execute on function public.get_public_profile(uuid) to anon, authenticated;
+
 notify pgrst, 'reload schema';
