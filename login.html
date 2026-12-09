@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0f172a">
+    <title>Sign In | RentHub</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabase-client.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: {
+                        brand: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                            900: '#1e3a8a',
+                        }
+                    }
+                }
+            }
+        };
+    </script>
+    <style>
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
+        html, body {
+            min-height: 100%;
+            max-width: 100%;
+            overflow-x: hidden;
+        }
+        :focus-visible {
+            outline: 3px solid rgba(96, 165, 250, 0.65);
+            outline-offset: 3px;
+        }
+        button, a, input {
+            min-height: 44px;
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-slate-950 text-white font-sans antialiased">
+    <div class="min-h-screen flex flex-col bg-[radial-gradient(ellipse_at_top_right,_rgba(37,99,235,0.18),_transparent_38%)]">
+        <header class="w-full">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-4">
+                <a href="index.html" class="inline-flex items-center gap-2.5 rounded-xl" aria-label="RentHub home">
+                    <span class="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-600 to-indigo-700 flex items-center justify-center shadow-lg shadow-brand-600/20">
+                        <i data-lucide="layers" class="w-5 h-5"></i>
+                    </span>
+                    <span class="text-xl font-extrabold tracking-tight">Rent<span class="text-blue-400">Hub</span></span>
+                </a>
+                <a href="index.html" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold text-slate-300 hover:bg-white/10 hover:text-white transition-colors">
+                    <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Back to marketplace</span>
+                    <span class="sm:hidden">Browse</span>
+                </a>
+            </div>
+        </header>
+
+        <main class="flex-1 w-full flex items-center">
+            <div class="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+                <div class="grid lg:grid-cols-2 gap-6 lg:gap-10 items-stretch">
+                    <section class="relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-slate-900 via-brand-900 to-slate-900 p-6 sm:p-9 lg:p-10 flex flex-col justify-between min-h-[280px] lg:min-h-[590px]">
+                        <div class="absolute inset-0 opacity-10 bg-[radial-gradient(#ffffff_1px,transparent_1px)] [background-size:20px_20px]"></div>
+                        <div class="relative">
+                            <span class="inline-flex items-center gap-2 rounded-full border border-blue-300/20 bg-blue-400/10 px-3 py-1.5 text-xs font-semibold text-blue-100">
+                                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                                Your local rental marketplace
+                            </span>
+                            <h1 class="mt-6 text-3xl sm:text-4xl font-extrabold leading-tight tracking-tight">
+                                Good to have you <span class="text-transparent bg-clip-text bg-gradient-to-r from-sky-400 to-emerald-300">back.</span>
+                            </h1>
+                            <p class="mt-4 max-w-lg text-sm sm:text-base leading-relaxed text-slate-300">
+                                Sign in to keep track of your rentals, compare useful gear, and manage your listings in one place.
+                            </p>
+                        </div>
+                        <div class="relative mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
+                            <div class="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 p-4">
+                                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-400/10 text-emerald-300">
+                                    <i data-lucide="calendar-check" class="w-5 h-5"></i>
+                                </span>
+                                <span>
+                                    <span class="block text-sm font-semibold text-white">Manage reservations</span>
+                                    <span class="mt-0.5 block text-xs text-slate-300">Keep your rental plans organized.</span>
+                                </span>
+                            </div>
+                            <div class="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 p-4">
+                                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-400/10 text-sky-300">
+                                    <i data-lucide="shield-check" class="w-5 h-5"></i>
+                                </span>
+                                <span>
+                                    <span class="block text-sm font-semibold text-white">A simpler way to share</span>
+                                    <span class="mt-0.5 block text-xs text-slate-300">Find and list equipment locally.</span>
+                                </span>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="rounded-3xl bg-white p-6 sm:p-9 lg:p-10 text-slate-800 shadow-2xl shadow-black/20">
+                        <div class="mb-7">
+                            <p class="text-sm font-bold uppercase tracking-wider text-brand-600">Welcome to RentHub</p>
+                            <h2 class="mt-2 text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">Sign in to your account</h2>
+                            <p class="mt-2 text-sm text-slate-500">Sign in or create an account to rent and list items.</p>
+                        </div>
+
+                        <div id="account-mode-tabs" class="mb-5 grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1" role="tablist" aria-label="Account access">
+                            <button id="mode-sign-in" type="button" role="tab" aria-selected="true" class="min-h-11 rounded-lg bg-white px-3 text-sm font-bold text-slate-900 shadow-sm">
+                                Sign in
+                            </button>
+                            <button id="mode-sign-up" type="button" role="tab" aria-selected="false" class="min-h-11 rounded-lg px-3 text-sm font-semibold text-slate-500 hover:text-slate-800">
+                                Create account
+                            </button>
+                        </div>
+
+                        <form id="login-form" class="space-y-5">
+                            <div id="display-name-container" class="hidden">
+                                <label for="display-name" class="mb-2 block text-sm font-semibold text-slate-700">Your name</label>
+                                <input
+                                    id="display-name"
+                                    name="display-name"
+                                    type="text"
+                                    autocomplete="name"
+                                    maxlength="80"
+                                    placeholder="e.g., Ken Santos"
+                                    class="w-full min-h-12 rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10"
+                                >
+                            </div>
+
+                            <div>
+                                <label for="email" class="mb-2 block text-sm font-semibold text-slate-700">Email address</label>
+                                <input
+                                    id="email"
+                                    name="email"
+                                    type="email"
+                                    autocomplete="email"
+                                    autocapitalize="none"
+                                    spellcheck="false"
+                                    placeholder="you@example.com"
+                                    required
+                                    class="w-full min-h-12 rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10"
+                                >
+                            </div>
+
+                            <div>
+                                <div class="mb-2 flex items-center justify-between gap-3">
+                                    <label for="password" class="block text-sm font-semibold text-slate-700">Password</label>
+                                    <button id="forgot-password" type="button" class="min-h-11 rounded-lg px-2 text-sm font-semibold text-brand-700 hover:bg-brand-50">
+                                        Forgot password?
+                                    </button>
+                                </div>
+                                <div class="relative">
+                                    <input
+                                        id="password"
+                                        name="password"
+                                        type="password"
+                                        autocomplete="current-password"
+                                        minlength="8"
+                                        placeholder="At least 8 characters"
+                                        required
+                                        class="w-full min-h-12 rounded-xl border border-slate-300 bg-white py-3 pl-4 pr-14 text-base text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10"
+                                    >
+                                    <button id="toggle-password" type="button" aria-label="Show password" aria-pressed="false" class="absolute right-1 top-1/2 flex h-11 w-11 min-h-0 -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800">
+                                        <i data-lucide="eye" class="w-5 h-5"></i>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <button id="submit-account" type="submit" class="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-brand-600/20 transition hover:bg-brand-700 focus-visible:outline-offset-2">
+                                <span id="submit-account-label">Sign in</span>
+                                <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                            </button>
+                        </form>
+
+                        <p id="login-status" class="mt-4 hidden rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-relaxed text-amber-900" role="status" aria-live="polite"></p>
+                        <form id="recovery-form" class="hidden mt-5 space-y-4">
+                            <div>
+                                <label for="recovery-password" class="mb-2 block text-sm font-semibold text-slate-700">New password</label>
+                                <input id="recovery-password" type="password" minlength="8" autocomplete="new-password" required class="w-full min-h-12 rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-slate-900 outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10">
+                            </div>
+                            <button type="submit" class="min-h-12 w-full rounded-xl bg-brand-600 px-5 py-3 text-sm font-bold text-white hover:bg-brand-700">
+                                Update password
+                            </button>
+                        </form>
+                        <div class="mt-7 border-t border-slate-100 pt-6 text-center">
+                            <p class="text-sm text-slate-500">Just browsing?</p>
+                            <a href="index.html#catalog-section" class="mt-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold text-brand-700 hover:bg-brand-50 transition-colors">
+                                Explore rentals as a guest
+                                <i data-lucide="arrow-up-right" class="w-4 h-4"></i>
+                            </a>
+                        </div>
+
+                        <p class="mt-5 text-center text-xs leading-relaxed text-slate-400">
+                            Accounts are managed by Supabase. Use an email address you can access.
+                        </p>
+                    </section>
+                </div>
+            </div>
+        </main>
+
+        <footer class="py-5 text-center text-xs text-slate-500">
+            &copy; 2026 RentHub Marketplace
+        </footer>
+    </div>
+
+    <script>
+        const supabaseClient = window.rentHubSupabase;
+        const passwordInput = document.getElementById('password');
+        const passwordToggle = document.getElementById('toggle-password');
+        const statusMessage = document.getElementById('login-status');
+        const displayNameContainer = document.getElementById('display-name-container');
+        const displayNameInput = document.getElementById('display-name');
+        const emailInput = document.getElementById('email');
+        const forgotPasswordButton = document.getElementById('forgot-password');
+        const submitAccountButton = document.getElementById('submit-account');
+        const submitAccountLabel = document.getElementById('submit-account-label');
+        const accountModeTabs = document.getElementById('account-mode-tabs');
+        const recoveryForm = document.getElementById('recovery-form');
+        let accountMode = 'sign-in';
+
+        function getPostLoginDestination() {
+            return new URLSearchParams(window.location.search).get('next') === 'profile.html'
+                ? 'profile.html'
+                : 'index.html';
+        }
+
+        function showStatus(message, isSuccess) {
+            statusMessage.textContent = message;
+            statusMessage.classList.remove('hidden', 'border-amber-200', 'bg-amber-50', 'text-amber-900', 'border-emerald-200', 'bg-emerald-50', 'text-emerald-900');
+            statusMessage.classList.add(
+                isSuccess ? 'border-emerald-200' : 'border-amber-200',
+                isSuccess ? 'bg-emerald-50' : 'bg-amber-50',
+                isSuccess ? 'text-emerald-900' : 'text-amber-900'
+            );
+        }
+
+        function setAccountMode(mode) {
+            accountMode = mode;
+            const isSignUp = mode === 'sign-up';
+            displayNameContainer.classList.toggle('hidden', !isSignUp);
+            displayNameInput.required = isSignUp;
+            displayNameInput.disabled = !isSignUp;
+            forgotPasswordButton.classList.toggle('hidden', isSignUp);
+            submitAccountLabel.textContent = isSignUp ? 'Create account' : 'Sign in';
+            passwordInput.autocomplete = isSignUp ? 'new-password' : 'current-password';
+            document.getElementById('mode-sign-in').setAttribute('aria-selected', String(!isSignUp));
+            document.getElementById('mode-sign-up').setAttribute('aria-selected', String(isSignUp));
+            document.getElementById('mode-sign-in').className = isSignUp
+                ? 'min-h-11 rounded-lg px-3 text-sm font-semibold text-slate-500 hover:text-slate-800'
+                : 'min-h-11 rounded-lg bg-white px-3 text-sm font-bold text-slate-900 shadow-sm';
+            document.getElementById('mode-sign-up').className = isSignUp
+                ? 'min-h-11 rounded-lg bg-white px-3 text-sm font-bold text-slate-900 shadow-sm'
+                : 'min-h-11 rounded-lg px-3 text-sm font-semibold text-slate-500 hover:text-slate-800';
+            statusMessage.classList.add('hidden');
+        }
+
+        passwordToggle.addEventListener('click', () => {
+            const isPasswordHidden = passwordInput.type === 'password';
+            passwordInput.type = isPasswordHidden ? 'text' : 'password';
+            passwordToggle.setAttribute('aria-label', isPasswordHidden ? 'Hide password' : 'Show password');
+            passwordToggle.setAttribute('aria-pressed', String(isPasswordHidden));
+            passwordToggle.innerHTML = `<i data-lucide="${isPasswordHidden ? 'eye-off' : 'eye'}" class="w-5 h-5"></i>`;
+            lucide.createIcons({ root: passwordToggle });
+        });
+
+        document.getElementById('mode-sign-in').addEventListener('click', () => setAccountMode('sign-in'));
+        document.getElementById('mode-sign-up').addEventListener('click', () => setAccountMode('sign-up'));
+
+        forgotPasswordButton.addEventListener('click', async () => {
+            const email = emailInput.value.trim();
+            if (!email) {
+                showStatus('Enter your email address first so we can send a reset link.', false);
+                emailInput.focus();
+                return;
+            }
+
+            try {
+                const { error } = await supabaseClient.auth.resetPasswordForEmail(email, {
+                    redirectTo: `${window.location.origin}/login.html`
+                });
+                if (error) {
+                    showStatus(error.message, false);
+                    return;
+                }
+                showStatus('If an account exists for that email, a password reset link will be sent.', true);
+            } catch (error) {
+                showStatus(`Unable to request a password reset: ${error.message}`, false);
+            }
+        });
+
+        document.getElementById('login-form').addEventListener('submit', async (event) => {
+            event.preventDefault();
+            submitAccountButton.disabled = true;
+            submitAccountLabel.textContent = accountMode === 'sign-up' ? 'Creating account…' : 'Signing in…';
+
+            try {
+                const email = emailInput.value.trim().toLowerCase();
+                const password = passwordInput.value;
+                let result;
+
+                if (accountMode === 'sign-up') {
+                    result = await supabaseClient.auth.signUp({
+                        email,
+                        password,
+                        options: {
+                            data: { display_name: displayNameInput.value.trim() },
+                            emailRedirectTo: `${window.location.origin}/index.html`
+                        }
+                    });
+                } else {
+                    result = await supabaseClient.auth.signInWithPassword({ email, password });
+                }
+
+                if (result.error) {
+                    showStatus(result.error.message, false);
+                    return;
+                }
+
+                if (result.data.session) {
+                    window.location.assign(getPostLoginDestination());
+                    return;
+                }
+
+                setAccountMode('sign-in');
+                emailInput.value = email;
+                showStatus('Account created. Check your email to confirm it, then sign in.', true);
+            } catch (error) {
+                showStatus(`Unable to contact the account service: ${error.message}`, false);
+            } finally {
+                submitAccountButton.disabled = false;
+                submitAccountLabel.textContent = accountMode === 'sign-up' ? 'Create account' : 'Sign in';
+            }
+        });
+
+        recoveryForm.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const newPassword = document.getElementById('recovery-password').value;
+            try {
+                const { error } = await supabaseClient.auth.updateUser({ password: newPassword });
+                if (error) {
+                    showStatus(error.message, false);
+                    return;
+                }
+                showStatus('Password updated. Returning to RentHub…', true);
+                window.location.assign('index.html');
+            } catch (error) {
+                showStatus(`Unable to update your password: ${error.message}`, false);
+            }
+        });
+
+        supabaseClient.auth.onAuthStateChange(event => {
+            if (event === 'PASSWORD_RECOVERY') {
+                accountModeTabs.classList.add('hidden');
+                document.getElementById('login-form').classList.add('hidden');
+                recoveryForm.classList.remove('hidden');
+                showStatus('Choose a new password for your account.', true);
+            }
+        });
+
+        async function redirectIfSignedIn() {
+            try {
+                const { data, error } = await supabaseClient.auth.getSession();
+                if (error) {
+                    showStatus(error.message, false);
+                    return;
+                }
+                const isPasswordRecovery = new URLSearchParams(window.location.hash.slice(1)).get('type') === 'recovery';
+                if (data.session && !isPasswordRecovery) window.location.replace(getPostLoginDestination());
+            } catch (error) {
+                showStatus(`Unable to contact the account service: ${error.message}`, false);
+            }
+        }
+
+        setAccountMode('sign-in');
+        redirectIfSignedIn();
+        lucide.createIcons();
+    </script>
+</body>
+</html>

@@ -1,0 +1,242 @@
+create table if not exists public.profiles (
+    id uuid primary key references auth.users (id) on delete cascade,
+    display_name text not null check (char_length(display_name) between 1 and 80),
+    created_at timestamptz not null default now()
+);
+
+create table if not exists public.listings (
+    id uuid primary key default gen_random_uuid(),
+    owner_id uuid not null references public.profiles (id) on delete cascade,
+    name text not null check (char_length(name) between 1 and 120),
+    category text not null check (category in (
+        'Cameras & Gear',
+        'Power Tools',
+        'Appliances',
+        'Event Equipment',
+        'Student Supplies'
+    )),
+    price_php numeric(10, 2) not null check (price_php >= 50),
+    deposit_php numeric(10, 2) not null default 0 check (deposit_php >= 0),
+    available boolean not null default true,
+    location text not null check (char_length(location) between 1 and 160),
+    specs text not null default '' check (char_length(specs) <= 160),
+    description text not null check (char_length(description) between 1 and 2000),
+    image_url text check (image_url is null or image_url ~* '^https://'),
+    created_at timestamptz not null default now()
+);
+
+create table if not exists public.booking_requests (
+    id uuid primary key default gen_random_uuid(),
+    listing_id uuid not null references public.listings (id) on delete cascade,
+    renter_id uuid not null references public.profiles (id) on delete cascade,
+    owner_id uuid not null references public.profiles (id) on delete cascade,
+    start_date date not null,
+    end_date date not null,
+    days integer not null check (days > 0),
+    total_php numeric(10, 2) not null check (total_php >= 0),
+    handover text not null,
+    status text not null default 'pending'
+        check (status in ('pending', 'accepted', 'declined', 'cancelled')),
+    created_at timestamptz not null default now(),
+    check (end_date > start_date),
+    check (renter_id <> owner_id)
+);
+
+create index if not exists listings_created_at_idx on public.listings (created_at desc);
+create index if not exists listings_owner_id_idx on public.listings (owner_id);
+create index if not exists booking_requests_owner_status_idx on public.booking_requests (owner_id, status, created_at desc);
+create index if not exists booking_requests_renter_created_idx on public.booking_requests (renter_id, created_at desc);
+
+create or replace function public.create_profile_for_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+    insert into public.profiles (id, display_name)
+    values (
+        new.id,
+        left(coalesce(
+            nullif(trim(new.raw_user_meta_data ->> 'display_name'), ''),
+            nullif(split_part(coalesce(new.email, ''), '@', 1), ''),
+            'RentHub member'
+        ), 80)
+    );
+    return new;
+end;
+$$;
+
+drop trigger if exists create_profile_after_signup on auth.users;
+create trigger create_profile_after_signup
+after insert on auth.users
+for each row execute function public.create_profile_for_new_user();
+
+insert into public.profiles (id, display_name)
+select
+    users.id,
+    left(coalesce(
+        nullif(trim(users.raw_user_meta_data ->> 'display_name'), ''),
+        nullif(split_part(coalesce(users.email, ''), '@', 1), ''),
+        'RentHub member'
+    ), 80)
+from auth.users as users
+on conflict (id) do nothing;
+
+create or replace function public.calculate_booking_request_total()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+declare
+    daily_rate numeric(10, 2);
+    security_deposit numeric(10, 2);
+begin
+    select price_php, deposit_php
+    into daily_rate, security_deposit
+    from public.listings
+    where id = new.listing_id
+        and owner_id = new.owner_id
+        and available;
+
+    if not found then
+        raise exception 'This listing is no longer available for rental requests.';
+    end if;
+
+    new.days := new.end_date - new.start_date;
+    new.total_php := round((daily_rate * new.days * 1.05) + security_deposit, 2);
+    return new;
+end;
+$$;
+
+drop trigger if exists calculate_booking_request_total_before_insert on public.booking_requests;
+create trigger calculate_booking_request_total_before_insert
+before insert on public.booking_requests
+for each row execute function public.calculate_booking_request_total();
+
+alter table public.profiles enable row level security;
+alter table public.listings enable row level security;
+alter table public.booking_requests enable row level security;
+
+drop policy if exists "Public can view profile names" on public.profiles;
+create policy "Public can view profile names"
+on public.profiles for select to anon, authenticated
+using (true);
+
+drop policy if exists "Anyone can view listings" on public.listings;
+create policy "Anyone can view listings"
+on public.listings for select to anon, authenticated
+using (true);
+
+drop policy if exists "Owners can create listings" on public.listings;
+create policy "Owners can create listings"
+on public.listings for insert to authenticated
+with check (owner_id = (select auth.uid()));
+
+drop policy if exists "Owners can update their listings" on public.listings;
+create policy "Owners can update their listings"
+on public.listings for update to authenticated
+using (owner_id = (select auth.uid()))
+with check (owner_id = (select auth.uid()));
+
+drop policy if exists "Owners can delete their listings" on public.listings;
+create policy "Owners can delete their listings"
+on public.listings for delete to authenticated
+using (owner_id = (select auth.uid()));
+
+drop policy if exists "Renter and owner can view booking requests" on public.booking_requests;
+create policy "Renter and owner can view booking requests"
+on public.booking_requests for select to authenticated
+using (renter_id = (select auth.uid()) or owner_id = (select auth.uid()));
+
+drop policy if exists "Renters can create booking requests" on public.booking_requests;
+create policy "Renters can create booking requests"
+on public.booking_requests for insert to authenticated
+with check (
+    renter_id = (select auth.uid())
+    and owner_id <> (select auth.uid())
+    and status = 'pending'
+    and start_date >= current_date
+    and exists (
+        select 1
+        from public.listings
+        where listings.id = booking_requests.listing_id
+            and listings.owner_id = booking_requests.owner_id
+            and listings.available
+    )
+);
+
+drop policy if exists "Renters can cancel pending requests" on public.booking_requests;
+create policy "Renters can cancel pending requests"
+on public.booking_requests for update to authenticated
+using (renter_id = (select auth.uid()) and status = 'pending')
+with check (renter_id = (select auth.uid()) and status = 'cancelled');
+
+drop policy if exists "Owners can respond to pending requests" on public.booking_requests;
+create policy "Owners can respond to pending requests"
+on public.booking_requests for update to authenticated
+using (owner_id = (select auth.uid()) and status = 'pending')
+with check (owner_id = (select auth.uid()) and status in ('accepted', 'declined'));
+
+revoke all on public.profiles from anon, authenticated;
+grant select on public.profiles to anon, authenticated;
+
+revoke all on public.listings from anon, authenticated;
+grant select on public.listings to anon, authenticated;
+grant insert, delete on public.listings to authenticated;
+grant update (name, category, price_php, deposit_php, available, location, specs, description, image_url)
+    on public.listings to authenticated;
+
+revoke all on public.booking_requests from anon, authenticated;
+grant select, insert on public.booking_requests to authenticated;
+grant update (status) on public.booking_requests to authenticated;
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+    'listing-images',
+    'listing-images',
+    true,
+    5242880,
+    array['image/jpeg', 'image/png', 'image/webp']
+)
+on conflict (id) do update
+set
+    public = excluded.public,
+    file_size_limit = excluded.file_size_limit,
+    allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "Listing owners can upload their own images" on storage.objects;
+create policy "Listing owners can upload their own images"
+on storage.objects for insert to authenticated
+with check (
+    bucket_id = 'listing-images'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+);
+
+drop policy if exists "Listing owners can remove their own images" on storage.objects;
+create policy "Listing owners can remove their own images"
+on storage.objects for delete to authenticated
+using (
+    bucket_id = 'listing-images'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+);
+
+do $$
+begin
+    if exists (
+        select 1
+        from pg_publication
+        where pubname = 'supabase_realtime'
+    ) and not exists (
+        select 1
+        from pg_publication_tables
+        where pubname = 'supabase_realtime'
+            and schemaname = 'public'
+            and tablename = 'booking_requests'
+    ) then
+        alter publication supabase_realtime add table public.booking_requests;
+    end if;
+end;
+$$;
+
+notify pgrst, 'reload schema';

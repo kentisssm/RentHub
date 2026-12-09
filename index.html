@@ -1,0 +1,2293 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RentHub | Centralized Peer-to-Peer & Business Rental Marketplace</title>
+    <!-- Tailwind CSS via CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons via CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabase-client.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                            900: '#1e3a8a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        html {
+            scroll-padding-top: 112px;
+        }
+        :focus-visible {
+            outline: 3px solid rgba(59, 130, 246, 0.45);
+            outline-offset: 3px;
+        }
+        .focus-ring:focus {
+            border-color: #2563eb;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+        }
+        /* Custom scrollbar for sleek modals and drawers */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        /* Hide scrollbar for horizontal category pills on mobile */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
+        html, body {
+            max-width: 100%;
+            overflow-x: hidden;
+        }
+        main, section, footer, article {
+            min-width: 0;
+        }
+        img, svg {
+            max-width: 100%;
+        }
+        button, select {
+            min-height: 44px;
+        }
+        @media (max-width: 767px) {
+            #category-pills {
+                min-width: 0;
+                flex: 1 1 100%;
+                flex-wrap: wrap;
+                overflow: visible;
+            }
+            header .bg-slate-50\/80 > .max-w-7xl {
+                flex-wrap: wrap;
+                row-gap: 8px;
+            }
+        }
+        @media (max-width: 639px) {
+            html {
+                scroll-padding-top: 150px;
+            }
+            h2 {
+                font-size: clamp(1.25rem, 5vw, 1.5rem);
+            }
+            header .max-w-7xl {
+                min-width: 0;
+            }
+            #floating-compare-bar {
+                width: calc(100% - 1rem);
+                bottom: 0.75rem;
+            }
+            #floating-compare-bar > div {
+                width: 100%;
+                flex-direction: column;
+                align-items: stretch;
+                gap: 8px;
+                padding: 12px;
+            }
+            #floating-compare-bar > div > div {
+                justify-content: space-between;
+            }
+            #compare-modal, #booking-modal, #list-item-modal {
+                padding: 8px;
+            }
+            #compare-modal > div, #booking-modal > div, #list-item-modal > div {
+                max-width: 100%;
+                max-height: 96dvh;
+            }
+            #compare-modal > div > div:first-child,
+            #booking-modal > div > div:first-child,
+            #list-item-modal > div > div:first-child {
+                padding: 12px 16px;
+            }
+            #compare-modal-body, #booking-modal-content, #list-item-form {
+                padding: 16px;
+            }
+            #compare-modal > div > div:last-child {
+                flex-wrap: wrap;
+                gap: 8px;
+                padding: 12px 16px;
+            }
+            #booking-item-summary img {
+                width: 6rem;
+                height: 6rem;
+            }
+        }
+        @media (max-width: 480px) {
+            header > .max-w-7xl > div:first-child {
+                height: auto;
+                flex-wrap: wrap;
+                gap: 8px;
+                padding-top: 8px;
+            }
+            header > .max-w-7xl > div:first-child > button:first-child {
+                width: 100%;
+            }
+            header > .max-w-7xl > div:first-child > div:last-child {
+                width: 100%;
+                justify-content: space-between;
+                gap: 4px;
+            }
+        }
+        @media (max-width: 380px) {
+            #currency-label {
+                display: none;
+            }
+            header > .max-w-7xl > div:first-child > div:last-child > button {
+                justify-content: center;
+                padding-left: 8px;
+                padding-right: 8px;
+            }
+            #nav-login {
+                padding-left: 8px;
+                padding-right: 8px;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased selection:bg-brand-600 selection:text-white">
+    <a href="#catalog-section" class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[60] focus:px-4 focus:py-2 focus:rounded-lg focus:bg-slate-900 focus:text-white">
+        Skip to marketplace
+    </a>
+
+    <!-- Top Navigation Bar -->
+    <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16 gap-4">
+                <!-- Brand Logo -->
+                <button type="button" class="flex items-center gap-2.5 shrink-0 cursor-pointer" onclick="resetFilters()" aria-label="RentHub - show all rentals">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-600 to-indigo-700 flex items-center justify-center text-white shadow-md shadow-brand-600/20">
+                        <i data-lucide="layers" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <span class="text-xl font-extrabold tracking-tight text-slate-900">Rent<span class="text-brand-600">Hub</span></span>
+                        <span class="hidden sm:block text-[10px] font-semibold uppercase tracking-wider text-slate-400 -mt-1">Centralized Marketplace</span>
+                    </div>
+                </button>
+
+                <!-- Desktop Search Bar -->
+                <div class="hidden md:flex flex-1 max-w-lg relative">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                    <input
+                        type="text"
+                        id="search-input-desktop"
+                        placeholder="Search cameras, drills, projectors, calculators..."
+                        aria-label="Search rental items"
+                        class="focus-ring w-full pl-10 pr-10 py-2.5 bg-slate-100 border border-transparent focus:bg-white rounded-xl text-sm transition-all outline-none"
+                    >
+                    <button type="button" id="clear-search-desktop" onclick="clearSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-slate-700" aria-label="Clear search">
+                        <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+
+                <!-- Right Action Controls -->
+                <div class="flex items-center gap-2 sm:gap-3">
+                    <!-- Currency Toggle (PHP / USD) -->
+                    <button
+                        id="currency-toggle"
+                        onclick="toggleCurrency()"
+                        title="Switch Currency (PHP / USD)"
+                        class="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-slate-700 flex items-center gap-1 transition-colors"
+                    >
+                        <i data-lucide="coins" class="w-3.5 h-3.5 text-brand-600"></i>
+                        <span id="currency-label">PHP (₱)</span>
+                    </button>
+
+                    <!-- Compare Selected Button -->
+                    <button
+                        onclick="openCompareModal()"
+                        id="nav-compare-btn"
+                        class="relative px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-medium flex items-center gap-1.5 transition-all"
+                    >
+                        <i data-lucide="scale" class="w-4 h-4 text-brand-600"></i>
+                        <span class="hidden lg:inline">Compare</span>
+                        <span id="compare-badge" class="inline-flex items-center justify-center px-1.5 py-0.5 text-xs font-bold leading-none text-white bg-brand-600 rounded-full">0</span>
+                    </button>
+
+                    <!-- My Bookings Button -->
+                    <button
+                        onclick="openBookingsDrawer()"
+                        class="relative px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-medium flex items-center gap-1.5 transition-all"
+                    >
+                        <i data-lucide="calendar-check" class="w-4 h-4 text-emerald-600"></i>
+                        <span class="hidden lg:inline">My Bookings</span>
+                        <span id="bookings-badge" class="inline-flex items-center justify-center px-1.5 py-0.5 text-xs font-bold leading-none text-white bg-emerald-600 rounded-full">0</span>
+                    </button>
+
+                    <button id="nav-owner-requests" type="button" onclick="openOwnerRequestsDrawer()" class="hidden relative px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-medium items-center gap-1.5 transition-all">
+                        <i data-lucide="inbox" class="w-4 h-4 text-amber-600"></i>
+                        <span class="hidden lg:inline">Requests</span>
+                        <span id="owner-requests-badge" class="inline-flex items-center justify-center min-w-5 px-1.5 py-0.5 text-xs font-bold leading-none text-white bg-amber-600 rounded-full">0</span>
+                    </button>
+
+                    <a id="nav-profile" href="profile.html" aria-label="My profile and listings" class="hidden min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors">
+                        <i data-lucide="circle-user-round" class="w-4 h-4 text-brand-600"></i>
+                        <span class="hidden lg:inline">Profile</span>
+                    </a>
+
+                    <a id="nav-login" href="login.html" aria-label="Sign in" class="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors">
+                        <i data-lucide="user-round" class="w-4 h-4 text-brand-600"></i>
+                        <span class="hidden sm:inline">Sign in</span>
+                    </a>
+
+                    <!-- + List an Item Button -->
+                    <button
+                        onclick="openListModal()"
+                        aria-label="List an item"
+                        class="px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow-sm shadow-brand-600/20 flex items-center gap-1.5 transition-all active:scale-95"
+                    >
+                        <i data-lucide="plus" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">List an Item</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Mobile Search Bar -->
+            <div class="pb-3 md:hidden">
+                <div class="relative">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                    <input
+                        type="text"
+                        id="search-input-mobile"
+                        placeholder="Search rental items & equipment..."
+                        aria-label="Search rental items"
+                        class="focus-ring w-full pl-10 pr-10 py-2.5 bg-slate-100 border border-transparent focus:bg-white rounded-xl text-sm outline-none"
+                    >
+                    <button type="button" id="clear-search-mobile" onclick="clearSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-slate-700" aria-label="Clear search">
+                        <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Category Filter Bar -->
+        <div class="bg-slate-50/80 border-t border-slate-200/80">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between gap-4">
+                <div id="category-pills" class="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
+                    <!-- Populated via JS -->
+                </div>
+                <div class="hidden sm:flex items-center gap-2 shrink-0 text-xs text-slate-500">
+                    <span>Sort by:</span>
+                    <select id="sort-select" onchange="renderCatalog()" class="bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-slate-700 font-medium outline-none focus:border-brand-500">
+                        <option value="featured">Recommended</option>
+                        <option value="price-asc">Price: Low to High</option>
+                        <option value="price-desc">Price: High to Low</option>
+                        <option value="rating">Highest Rated</option>
+                    </select>
+                </div>
+                <div class="sm:hidden shrink-0">
+                    <select id="sort-select-mobile" aria-label="Sort rental items" onchange="syncMobileSort()" class="bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-slate-700 font-semibold outline-none">
+                        <option value="featured">Recommended</option>
+                        <option value="price-asc">Lowest price</option>
+                        <option value="price-desc">Highest price</option>
+                        <option value="rating">Top rated</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <div id="app-status" class="hidden max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-3" role="status" aria-live="polite">
+        <p id="app-status-message" class="rounded-xl border px-4 py-3 text-sm"></p>
+        <button type="button" onclick="clearAppStatus()" class="mt-1 min-h-9 px-2 text-xs font-semibold text-slate-500 hover:text-slate-800">Dismiss</button>
+    </div>
+
+    <!-- Hero Section -->
+    <section class="relative overflow-hidden bg-gradient-to-br from-slate-900 via-brand-900 to-slate-900 text-white">
+        <div class="absolute inset-0 opacity-10 bg-[radial-gradient(#ffffff_1px,transparent_1px)] [background-size:20px_20px]"></div>
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16 relative z-10">
+            <div class="grid lg:grid-cols-12 gap-8 items-center">
+                <div class="lg:col-span-7 space-y-5">
+                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-500/20 border border-brand-400/30 text-brand-100 text-xs font-semibold">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                        Centralized Rental Marketplace &bull; Community & Local Businesses
+                    </div>
+                    <h1 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight leading-tight">
+                        Rent Quality Gear & Equipment <span class="text-transparent bg-clip-text bg-gradient-to-r from-sky-400 to-emerald-300">Without Buying.</span>
+                    </h1>
+                    <p class="text-slate-300 text-base sm:text-lg max-w-2xl leading-relaxed">
+                        Stop scrolling scattered social media groups. Compare verified local listings, check real-time availability, and book cameras, power tools, appliances, event gear, and student supplies in minutes.
+                    </p>
+                    <div class="flex flex-wrap items-center gap-3 pt-2">
+                        <a href="#catalog-section" class="px-5 py-3 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-semibold text-sm shadow-lg shadow-brand-600/30 transition-all flex items-center gap-2">
+                            <span>Browse Marketplace</span>
+                            <i data-lucide="arrow-down" class="w-4 h-4"></i>
+                        </a>
+                        <button onclick="openListModal()" class="px-5 py-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white font-semibold text-sm backdrop-blur-sm transition-all flex items-center gap-2">
+                            <i data-lucide="tag" class="w-4 h-4 text-sky-300"></i>
+                            <span>Earn From Your Idle Items</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Value Props Cards -->
+                <div class="lg:col-span-5 grid sm:grid-cols-2 lg:grid-cols-1 gap-3.5">
+                    <div class="p-4 rounded-2xl bg-white/10 border border-white/10 backdrop-blur-md flex items-start gap-3.5">
+                        <div class="p-2.5 rounded-xl bg-emerald-500/20 text-emerald-300 shrink-0">
+                            <i data-lucide="shield-check" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-white text-sm">Verified Owners & Reviews</h3>
+                            <p class="text-xs text-slate-300 mt-0.5 leading-relaxed">Every provider undergoes ID verification with transparent community ratings for safer transactions.</p>
+                        </div>
+                    </div>
+                    <div class="p-4 rounded-2xl bg-white/10 border border-white/10 backdrop-blur-md flex items-start gap-3.5">
+                        <div class="p-2.5 rounded-xl bg-sky-500/20 text-sky-300 shrink-0">
+                            <i data-lucide="scale" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-white text-sm">Side-by-Side Price Comparison</h3>
+                            <p class="text-xs text-slate-300 mt-0.5 leading-relaxed">Select up to 3 listings to compare daily rates, security deposits, and specs at a glance.</p>
+                        </div>
+                    </div>
+                    <div class="p-4 rounded-2xl bg-white/10 border border-white/10 backdrop-blur-md flex items-start gap-3.5 sm:col-span-2 lg:col-span-1">
+                        <div class="p-2.5 rounded-xl bg-amber-500/20 text-amber-300 shrink-0">
+                            <i data-lucide="calendar-check-2" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-white text-sm">Automated Reservation Management</h3>
+                            <p class="text-xs text-slate-300 mt-0.5 leading-relaxed">Send a dated rental request and track it while the owner reviews it.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Main Marketplace Catalog Section -->
+    <main id="catalog-section" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+        <!-- Section Header & Active Filters Info -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+            <div>
+                <h2 class="text-2xl font-bold text-slate-900" id="catalog-heading">All Available Rentals</h2>
+                <p class="text-sm text-slate-500 mt-0.5" id="catalog-subtitle">Showing verified listings from individuals and local rental shops</p>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+                <label class="inline-flex items-center gap-2 text-sm text-slate-600 cursor-pointer select-none bg-white px-3 py-1.5 rounded-xl border border-slate-200">
+                    <input type="checkbox" id="only-available-checkbox" onchange="renderCatalog()" class="rounded text-brand-600 focus:ring-brand-500">
+                    <span>Available Now Only</span>
+                </label>
+                <span class="text-xs font-semibold px-3 py-1.5 rounded-xl bg-slate-200/70 text-slate-700" id="results-count">0 items</span>
+                <button id="clear-filters-btn" type="button" onclick="resetFilters()" class="hidden text-xs font-bold text-brand-700 bg-brand-50 border border-brand-200 px-3 py-1.5 rounded-xl hover:bg-brand-100">
+                    Clear filters
+                </button>
+            </div>
+        </div>
+
+        <!-- Catalog Grid -->
+        <div id="catalog-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6">
+            <!-- Rental Item Cards Rendered via JS -->
+        </div>
+
+        <!-- Empty State -->
+        <div id="empty-state" class="hidden text-center py-16 bg-white rounded-2xl border border-slate-200 my-4">
+            <div class="w-16 h-16 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-4">
+                <i data-lucide="search-x" class="w-8 h-8"></i>
+            </div>
+            <h3 class="text-lg font-bold text-slate-900">No matching rental items found</h3>
+            <p class="text-sm text-slate-500 max-w-md mx-auto mt-1">Try adjusting your search keywords, switching categories, or clearing the availability filter.</p>
+            <button onclick="resetFilters()" class="mt-4 px-4 py-2 rounded-xl bg-brand-600 text-white text-sm font-semibold hover:bg-brand-700 transition-colors">
+                Reset All Filters
+            </button>
+        </div>
+    </main>
+
+    <!-- Floating Compare Bar (Appears when 1+ items selected) -->
+    <div id="floating-compare-bar" class="fixed bottom-3 sm:bottom-5 left-1/2 -translate-x-1/2 z-30 hidden transition-all duration-300 sm:w-auto">
+        <div class="bg-slate-900 text-white px-3 sm:px-4 py-3 rounded-2xl shadow-2xl border border-slate-700 flex items-center gap-2 sm:gap-4">
+            <div class="flex items-center gap-2">
+                <span class="w-7 h-7 rounded-lg bg-brand-600 flex items-center justify-center text-xs font-bold" id="floating-compare-count">0</span>
+                <span class="text-sm font-medium">Items selected to compare <span class="text-slate-400 text-xs hidden sm:inline">(Max 3)</span></span>
+            </div>
+            <div class="flex items-center gap-2">
+                <button onclick="clearCompare()" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition-colors">
+                    Clear
+                </button>
+                <button onclick="openCompareModal()" class="px-3.5 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold transition-colors flex items-center gap-1.5">
+                    <span>Compare Now</span>
+                    <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer (Grounded in Group Activity No. 1 Social Impact & Business Model) -->
+    <footer class="bg-white border-t border-slate-200 mt-16">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                <div>
+                    <div class="flex items-center gap-2 mb-3">
+                        <div class="w-8 h-8 rounded-lg bg-brand-600 flex items-center justify-center text-white">
+                            <i data-lucide="layers" class="w-4 h-4"></i>
+                        </div>
+                        <span class="text-lg font-extrabold text-slate-900">Rent<span class="text-brand-600">Hub</span></span>
+                    </div>
+                    <p class="text-sm text-slate-500 leading-relaxed">
+                        A centralized web-based rental marketplace connecting individuals, students, households, and event organizers with verified equipment owners and local rental shops.
+                    </p>
+                </div>
+                <div>
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-slate-900 mb-3">Platform Categories</h4>
+                    <ul class="space-y-2 text-sm text-slate-500">
+                        <li><button onclick="selectCategory('Cameras & Gear')" class="hover:text-brand-600">Cameras & Photography Gear</button></li>
+                        <li><button onclick="selectCategory('Power Tools')" class="hover:text-brand-600">Home & Construction Power Tools</button></li>
+                        <li><button onclick="selectCategory('Appliances')" class="hover:text-brand-600">Temporary Household Appliances</button></li>
+                        <li><button onclick="selectCategory('Event Equipment')" class="hover:text-brand-600">Event Sound, Lights & Tents</button></li>
+                        <li><button onclick="selectCategory('Student Supplies')" class="hover:text-brand-600">Student Lab & Project Supplies</button></li>
+                    </ul>
+                </div>
+                <div>
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-slate-900 mb-3">Community & Sustainability</h4>
+                    <p class="text-sm text-slate-500 leading-relaxed mb-3">
+                        Encouraging resource sharing and reuse to reduce unnecessary spending while creating extra income opportunities for local owners and small businesses.
+                    </p>
+                    <div class="inline-flex items-center gap-2 text-xs font-semibold text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-lg border border-emerald-200">
+                        <i data-lucide="leaf" class="w-4 h-4"></i>
+                        <span>Circular Economy Initiative &bull; Group Activity No. 1</span>
+                    </div>
+                </div>
+            </div>
+            <div class="border-t border-slate-100 mt-8 pt-6 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-400 gap-2">
+                <p>&copy; 2026 RentHub Marketplace. Built for Group Activity No. 1.</p>
+                <p>Member Listings &bull; Transparent Pricing &bull; Owner-Confirmed Requests</p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 1: SIDE-BY-SIDE PRICE & FEATURE COMPARISON MODAL                -->
+    <!-- ===================================================================== -->
+    <div id="compare-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+            <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                <div class="flex items-center gap-2.5">
+                    <div class="p-2 rounded-xl bg-brand-100 text-brand-600">
+                        <i data-lucide="scale" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-900">Compare Rental Listings</h3>
+                        <p class="text-xs text-slate-500">Side-by-side comparison of daily rates, owner trust, and specifications</p>
+                    </div>
+                </div>
+                <button onclick="closeModal('compare-modal')" class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition-colors">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div id="compare-modal-body" class="p-6 overflow-auto flex-1">
+                <!-- Dynamic Comparison Table -->
+            </div>
+            <div class="px-6 py-3.5 border-t border-slate-200 bg-slate-50 flex items-center justify-between">
+                <button onclick="clearCompare(); closeModal('compare-modal');" class="text-xs font-semibold text-rose-600 hover:text-rose-700">
+                    Clear All Selections
+                </button>
+                <button onclick="closeModal('compare-modal')" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800">
+                    Done
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 2: RENTAL BOOKING / RESERVATION MODAL                           -->
+    <!-- ===================================================================== -->
+    <div id="booking-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                <div class="flex items-center gap-2.5">
+                    <div class="p-2 rounded-xl bg-emerald-100 text-emerald-600">
+                        <i data-lucide="calendar-check" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-900">Reserve Rental Item</h3>
+                        <p class="text-xs text-slate-500">Choose dates and send a request for the owner to confirm</p>
+                    </div>
+                </div>
+                <button onclick="closeModal('booking-modal')" class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition-colors">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-6 overflow-y-auto space-y-6" id="booking-modal-content">
+                <!-- Item Summary Header -->
+                <div id="booking-item-summary" class="flex flex-col sm:flex-row gap-4 p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                    <!-- Populated via JS -->
+                </div>
+
+                <!-- Date Picker Form -->
+                <form id="booking-form" onsubmit="submitBooking(event)" class="space-y-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Pick-up / Start Date</label>
+                            <input type="date" id="booking-start-date" required onchange="recalculateBookingCost()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Return / End Date</label>
+                            <input type="date" id="booking-end-date" required onchange="recalculateBookingCost()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 outline-none">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Requesting as</label>
+                            <input type="text" id="booking-renter-name" readonly required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-sm text-slate-600">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Handover Method</label>
+                            <select id="booking-handover" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-500 outline-none bg-white">
+                                <option value="Meetup / Local Pickup">Meetup / Local Pickup (Free)</option>
+                                <option value="Same-Day Courier Delivery">Same-Day Courier Delivery</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Automatic Cost Breakdown Box -->
+                    <div class="p-4 rounded-2xl bg-brand-50/70 border border-brand-200 space-y-2 text-sm">
+                        <div class="flex justify-between text-slate-600">
+                            <span id="cost-rate-label">Daily Rate &times; 1 day</span>
+                            <span class="font-semibold text-slate-900" id="cost-subtotal">₱0</span>
+                        </div>
+                        <div class="flex justify-between text-slate-600">
+                            <span>Platform Service & Protection Fee (5%)</span>
+                            <span class="font-semibold text-slate-900" id="cost-service-fee">₱0</span>
+                        </div>
+                        <div class="flex justify-between text-slate-600">
+                            <span>Refundable Security Deposit</span>
+                            <span class="font-semibold text-slate-900" id="cost-deposit">₱0</span>
+                        </div>
+                        <div class="border-t border-brand-200 pt-2 mt-2 flex justify-between items-center">
+                            <span class="font-bold text-slate-900">Total Estimated Payable</span>
+                            <span class="text-xl font-extrabold text-brand-700" id="cost-total">₱0</span>
+                        </div>
+                    </div>
+
+                    <!-- Owner Reviews Section -->
+                    <div>
+                        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-700 mb-2.5 flex items-center gap-1.5">
+                            <i data-lucide="message-square-quote" class="w-4 h-4 text-brand-600"></i>
+                            <span>Verified Renter Reviews</span>
+                        </h4>
+                        <div id="booking-reviews-list" class="space-y-2.5 max-h-40 overflow-y-auto pr-1">
+                            <!-- Populated via JS -->
+                        </div>
+                    </div>
+
+                    <p id="booking-request-status" class="hidden rounded-xl border px-4 py-3 text-sm" role="status" aria-live="polite"></p>
+
+                    <div class="pt-2 flex items-center justify-end gap-3">
+                        <button type="button" onclick="closeModal('booking-modal')" class="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 text-sm font-semibold hover:bg-slate-50">
+                            Cancel
+                        </button>
+                        <button type="submit" id="confirm-booking-btn" class="px-6 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold shadow-md shadow-brand-600/20 flex items-center gap-2 transition-all">
+                            <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                            <span>Send rental request</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 3: LIST AN ITEM MODAL (OWNER UPLOAD)                            -->
+    <!-- ===================================================================== -->
+    <div id="list-item-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                <div class="flex items-center gap-2.5">
+                    <div class="p-2 rounded-xl bg-brand-100 text-brand-600">
+                        <i data-lucide="plus-circle" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-900">List an Item for Rent</h3>
+                        <p class="text-xs text-slate-500">Advertise your equipment to thousands of local renters</p>
+                    </div>
+                </div>
+                <button onclick="closeModal('list-item-modal')" class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition-colors">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form id="list-item-form" onsubmit="handleNewListing(event)" class="p-6 overflow-y-auto space-y-4">
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Item or Equipment Name *</label>
+                    <input type="text" id="new-item-name" required maxlength="120" placeholder="e.g., Canon EOS R50 Mirrorless Kit or Bosch Impact Drill" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-500 outline-none">
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Category *</label>
+                        <select id="new-item-category" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-500 outline-none bg-white">
+                            <option value="Cameras & Gear">Cameras & Gear</option>
+                            <option value="Power Tools">Power Tools</option>
+                            <option value="Appliances">Appliances</option>
+                            <option value="Event Equipment">Event Equipment</option>
+                            <option value="Student Supplies">Student Supplies</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Daily Rental Price (PHP ₱) *</label>
+                        <input type="number" id="new-item-price" required min="50" step="10" placeholder="e.g., 850" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-500 outline-none">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Pickup Location *</label>
+                        <input type="text" id="new-item-location" required maxlength="160" placeholder="e.g., Quezon City, Metro Manila" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Availability Status *</label>
+                        <select id="new-item-availability" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-500 outline-none bg-white">
+                            <option value="Available">Available Now</option>
+                            <option value="Booked">Currently Booked (Pre-book)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Description & Included Accessories *</label>
+                    <textarea id="new-item-desc" rows="3" required maxlength="2000" placeholder="Describe condition, specifications, and included accessories..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-500 outline-none"></textarea>
+                </div>
+
+                <div>
+                    <label for="new-item-photo" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Upload a Listing Photo (Optional)</label>
+                    <input type="file" id="new-item-photo" accept="image/jpeg,image/png,image/webp" onchange="previewListingImage()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:font-semibold file:text-brand-700">
+                    <p class="mt-1 text-xs text-slate-500">JPEG, PNG, or WebP up to 5 MB.</p>
+                    <div id="new-item-photo-preview" class="hidden mt-3 flex items-center gap-3">
+                        <img id="new-item-photo-preview-image" alt="Listing photo preview" class="h-20 w-20 rounded-xl border border-slate-200 object-cover">
+                        <button type="button" onclick="clearListingImage()" class="min-h-11 px-3 rounded-lg text-sm font-semibold text-rose-600 hover:bg-rose-50">Remove photo</button>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Custom Image URL (Optional)</label>
+                    <input type="url" id="new-item-image" placeholder="Use a photo URL instead" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-500 outline-none">
+                    <p class="mt-1 text-xs text-slate-500">An uploaded photo takes priority over this URL.</p>
+                </div>
+
+                <div class="pt-2 flex items-center justify-end gap-3 border-t border-slate-100">
+                    <button type="button" onclick="closeModal('list-item-modal')" class="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 text-sm font-semibold hover:bg-slate-50">
+                        Cancel
+                    </button>
+                    <button id="new-listing-submit" type="submit" class="px-6 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold shadow-md shadow-brand-600/20 flex items-center gap-2">
+                        <i data-lucide="upload-cloud" class="w-4 h-4"></i>
+                        <span>Publish Listing</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- SLIDE-OVER DRAWER: MY BOOKINGS / ACTIVE RESERVATIONS                  -->
+    <!-- ===================================================================== -->
+    <div id="bookings-drawer" class="fixed inset-0 z-50 hidden justify-end bg-slate-900/60 backdrop-blur-sm">
+        <div class="bg-white w-full max-w-md h-full shadow-2xl flex flex-col justify-between overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                <div class="flex items-center gap-2.5">
+                    <div class="p-2 rounded-xl bg-emerald-100 text-emerald-600">
+                        <i data-lucide="calendar-check" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-900">My Reservations</h3>
+                        <p class="text-xs text-slate-500">Track your requests and owner confirmations</p>
+                    </div>
+                </div>
+                <button onclick="closeBookingsDrawer()" class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition-colors">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div id="bookings-list-container" class="p-6 overflow-y-auto flex-1 space-y-4">
+                <!-- Populated via JS -->
+            </div>
+
+            <div class="p-4 border-t border-slate-200 bg-slate-50">
+                <button onclick="closeBookingsDrawer()" class="w-full py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 transition-colors">
+                    Continue Browsing
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="owner-requests-drawer" class="fixed inset-0 z-50 hidden justify-end bg-slate-900/60 backdrop-blur-sm">
+        <section class="bg-white w-full max-w-xl h-full shadow-2xl flex flex-col overflow-hidden" role="dialog" aria-modal="true" aria-labelledby="owner-requests-title">
+            <header class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                <div>
+                    <h2 id="owner-requests-title" class="text-lg font-bold text-slate-900">Rental requests</h2>
+                    <p class="text-xs text-slate-500">Review and respond to requests for your listings.</p>
+                </div>
+                <button type="button" onclick="closeOwnerRequestsDrawer()" class="min-h-11 min-w-11 rounded-xl text-slate-500 hover:bg-slate-200" aria-label="Close rental requests">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </header>
+            <div id="owner-requests-container" class="p-5 overflow-y-auto flex-1 space-y-3">
+                <p class="text-sm text-slate-500">Loading requests…</p>
+            </div>
+        </section>
+    </div>
+
+    <div id="sign-in-prompt-modal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4" role="dialog" aria-modal="true" aria-labelledby="sign-in-prompt-title">
+        <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+            <div class="flex items-start gap-4">
+                <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
+                    <i data-lucide="user-round" class="h-5 w-5"></i>
+                </div>
+                <div>
+                    <h2 id="sign-in-prompt-title" class="text-lg font-bold text-slate-900">Sign in to continue</h2>
+                    <p id="sign-in-prompt-message" class="mt-1 text-sm leading-relaxed text-slate-600">Please sign in to use this feature.</p>
+                </div>
+            </div>
+            <div class="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                <button type="button" onclick="closeSignInPrompt()" class="min-h-11 rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                    Not now
+                </button>
+                <a id="sign-in-prompt-link" href="login.html" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 py-2 text-sm font-bold text-white hover:bg-brand-700">
+                    Sign in
+                    <i data-lucide="arrow-right" class="h-4 w-4"></i>
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- APPLICATION LOGIC (VANILLA JAVASCRIPT)                                -->
+    <!-- ===================================================================== -->
+    <script>
+        // --- 1. STATE & CONFIGURATION ---
+        const PHP_TO_USD = 0.0178; // Approx conversion rate for display toggle
+        let currentCurrency = 'PHP'; // 'PHP' or 'USD'
+        let selectedCategory = 'All';
+        let searchQuery = '';
+        let compareIds = [];
+        let activeBookingItemId = null;
+        let authPromptReturnFocus = null;
+
+        const CATEGORIES = [
+            { name: 'All', icon: 'layout-grid' },
+            { name: 'Cameras & Gear', icon: 'camera' },
+            { name: 'Power Tools', icon: 'hammer' },
+            { name: 'Appliances', icon: 'refrigerator' },
+            { name: 'Event Equipment', icon: 'speaker' },
+            { name: 'Student Supplies', icon: 'graduation-cap' }
+        ];
+
+        // Rich, realistic initial dataset tailored to the Group Activity No. 1 concept
+        let rentalItems = [
+            {
+                id: 1,
+                name: 'Sony Alpha a7 III Full-Frame Camera + 28-70mm Lens',
+                category: 'Cameras & Gear',
+                pricePHP: 1500,
+                depositPHP: 3000,
+                owner: 'LensCraft Studio PH',
+                ownerType: 'Small Business',
+                verified: true,
+                rating: 4.9,
+                reviewCount: 48,
+                available: true,
+                location: 'Quezon City / Metro Manila',
+                specs: '24.2MP Full-Frame, 4K HDR Video, 2 Batteries, 64GB SD Card & Camera Bag',
+                description: 'Ideal for weddings, school film projects, and portraits. Includes two NP-FZ100 batteries, dual charger, strap, and protective hard case.',
+                image: 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=800&q=80',
+                reviews: [
+                    { user: 'Camille S.', rating: 5, comment: 'Super crisp sensor and batteries lasted our entire thesis shoot!' },
+                    { user: 'Mark D.', rating: 5, comment: 'Very accommodating shop owner, smooth pickup and return.' }
+                ]
+            },
+            {
+                id: 2,
+                name: 'Bosch GSB 18V-50 Cordless Brushless Impact Drill Set',
+                category: 'Power Tools',
+                pricePHP: 450,
+                depositPHP: 1000,
+                owner: 'Kuya Ben Hardware & Rentals',
+                ownerType: 'Small Business',
+                verified: true,
+                rating: 4.8,
+                reviewCount: 34,
+                available: true,
+                location: 'San Jose del Monte, Bulacan',
+                specs: '18V Brushless Motor, 2x 2.0Ah Li-Ion Batteries, 25-pc Masonry/Wood Bit Set',
+                description: 'Heavy-duty cordless hammer drill for home repairs, shelving installation, and woodworking. Save thousands instead of buying for a weekend project.',
+                image: 'https://images.unsplash.com/photo-1504148455328-c376907d081c?auto=format&fit=crop&w=800&q=80',
+                reviews: [
+                    { user: 'Rodel M.', rating: 5, comment: 'Drilled through concrete walls effortlessly. Fully charged on pickup.' }
+                ]
+            },
+            {
+                id: 3,
+                name: 'JBL PartyBox 310 Portable PA Speaker + 2 Wireless Mics',
+                category: 'Event Equipment',
+                pricePHP: 1200,
+                depositPHP: 2500,
+                owner: 'SoundWave Events & Lights',
+                ownerType: 'Small Business',
+                verified: true,
+                rating: 4.9,
+                reviewCount: 62,
+                available: true,
+                location: 'Fairview / North Caloocan',
+                specs: '240W Pro Sound, 18-Hr Battery, Dynamic Light Show, 2 UHF Wireless Microphones',
+                description: 'Complete portable sound system for birthdays, seminars, barangay events, and outdoor parties. Built-in wheels and telescopic handle for easy transport.',
+                image: 'https://images.unsplash.com/photo-1545454675-3531b543be5d?auto=format&fit=crop&w=800&q=80',
+                reviews: [
+                    { user: 'Angela R.', rating: 5, comment: 'Bass was amazing for our 60-guest birthday party! Mics had zero static.' },
+                    { user: 'Jerome T.', rating: 4.5, comment: 'Easy Bluetooth pairing and great battery life.' }
+                ]
+            },
+            {
+                id: 4,
+                name: 'Casio fx-991EX ClassWiz Scientific Calculator (Board Exam Ready)',
+                category: 'Student Supplies',
+                pricePHP: 120,
+                depositPHP: 300,
+                owner: 'Alyssa Mendoza (CE Student)',
+                ownerType: 'Verified Individual',
+                verified: true,
+                rating: 5.0,
+                reviewCount: 29,
+                available: true,
+                location: 'University Belt / Sampaloc',
+                specs: '552 Functions, High-Res Natural Textbook Display, PRC Approved Model',
+                description: 'Affordable daily or exam-week rental for engineering, architecture, and accounting students. Fresh battery installed with protective slide case.',
+                image: 'https://images.unsplash.com/photo-1587145820266-a5951ee6f620?auto=format&fit=crop&w=800&q=80',
+                reviews: [
+                    { user: 'Paolo G.', rating: 5, comment: 'Lifesaver for our hydraulics midterm exam! Very affordable.' }
+                ]
+            },
+            {
+                id: 5,
+                name: 'Kärcher K2 Compact High-Pressure Washer',
+                category: 'Appliances',
+                pricePHP: 550,
+                depositPHP: 1200,
+                owner: 'HomeEase Appliance Share',
+                ownerType: 'Verified Individual',
+                verified: true,
+                rating: 4.7,
+                reviewCount: 19,
+                available: true,
+                location: 'Marikina City',
+                specs: '110 Bar Max Pressure, 360 L/h Flow Rate, Dirt Blaster Lance & Foam Nozzle',
+                description: 'Deep-clean mossy driveways, roofs, aircon outdoor units, and vehicles in half the time. Compact and easy to connect to any standard garden hose.',
+                image: 'https://images.unsplash.com/photo-1558317374-067fb5f30001?auto=format&fit=crop&w=800&q=80',
+                reviews: [
+                    { user: 'Dennis L.', rating: 5, comment: 'Cleaned our entire garage floor in 40 minutes. Owner taught me how to set it up.' }
+                ]
+            },
+            {
+                id: 6,
+                name: 'Epson EB-X51 XGA 3800-Lumen Projector + 100" Tripod Screen',
+                category: 'Event Equipment',
+                pricePHP: 950,
+                depositPHP: 2000,
+                owner: 'Apex AV Solutions',
+                ownerType: 'Small Business',
+                verified: true,
+                rating: 4.8,
+                reviewCount: 41,
+                available: false,
+                location: 'Makati / Taguig',
+                specs: '3800 Lumens Bright Display, HDMI/VGA/USB, Includes 100-inch Foldable Screen',
+                description: 'Crystal clear projection even in well-lit rooms. Perfect for thesis defenses, corporate presentations, church fellowships, and movie nights.',
+                image: 'https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?auto=format&fit=crop&w=800&q=80',
+                reviews: [
+                    { user: 'Trisha V.', rating: 5, comment: 'Used this for our capstone defense. Very bright and sharp text!' }
+                ]
+            },
+            {
+                id: 7,
+                name: 'DJI Osmo Mobile 6 Smartphone Gimbal Stabilizer',
+                category: 'Cameras & Gear',
+                pricePHP: 350,
+                depositPHP: 800,
+                owner: 'Carlo Santos',
+                ownerType: 'Verified Individual',
+                verified: true,
+                rating: 4.9,
+                reviewCount: 23,
+                available: true,
+                location: 'Pasig City',
+                specs: '3-Axis Stabilization, Built-In Extension Rod, ActiveTrack 6.0, Magnetic Clamp',
+                description: 'Capture buttery-smooth vlogs, travel reels, and event coverage on your iPhone or Android phone. Lightweight foldable design.',
+                image: 'https://images.unsplash.com/photo-1589254065878-42c9da997008?auto=format&fit=crop&w=800&q=80',
+                reviews: [
+                    { user: 'Bianca K.', rating: 5, comment: 'So easy to balance and use. Made our school documentary look cinematic.' }
+                ]
+            },
+            {
+                id: 8,
+                name: 'Heavy-Duty Portable Carpet & Upholstery Spot Cleaner',
+                category: 'Appliances',
+                pricePHP: 600,
+                depositPHP: 1500,
+                owner: 'CleanSpace Rentals',
+                ownerType: 'Small Business',
+                verified: true,
+                rating: 4.8,
+                reviewCount: 15,
+                available: true,
+                location: 'San Jose del Monte, Bulacan',
+                specs: '750W Strong Suction, Dual Water Tanks, Stain Trapper Tool + Cleaning Solution',
+                description: 'Refresh stained sofas, mattresses, car seats, and area rugs without paying expensive professional cleaning fees. Includes starter cleaning solution.',
+                image: 'https://images.unsplash.com/photo-1527515637462-cff94eecc1ac?auto=format&fit=crop&w=800&q=80',
+                reviews: [
+                    { user: 'Grace P.', rating: 5, comment: 'Removed coffee stains from our fabric sofa right away!' }
+                ]
+            }
+        ];
+
+        const sampleRentalItems = rentalItems.map(item => ({ ...item, id: String(item.id), isSample: true }));
+        rentalItems = [...sampleRentalItems];
+        let userBookings = [];
+        let ownerRequests = [];
+        let currentUser = null;
+        let currentProfile = null;
+        let listingImagePreviewUrl = null;
+        let ownerRequestChannel = null;
+        let renterRequestChannel = null;
+
+        // --- 2. FORMATTING & UTILITY HELPERS ---
+        function formatPrice(amountPHP) {
+            if (currentCurrency === 'PHP') {
+                return '₱' + Math.round(amountPHP).toLocaleString('en-PH');
+            } else {
+                const usd = amountPHP * PHP_TO_USD;
+                return '$' + usd.toFixed(2);
+            }
+        }
+
+        function escapeHTML(value) {
+            return String(value ?? '').replace(/[&<>"']/g, character => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;'
+            })[character]);
+        }
+
+        function safeImageUrl(value, category) {
+            if (value) {
+                try {
+                    const url = new URL(value);
+                    if (url.protocol === 'https:') return url.href;
+                } catch (error) {
+                    console.warn('Invalid listing image URL; using category fallback.', error);
+                }
+            }
+            return getCategoryFallbackImage(category);
+        }
+
+        function showAppStatus(message, type) {
+            const banner = document.getElementById('app-status');
+            const text = document.getElementById('app-status-message');
+            text.textContent = message;
+            text.className = type === 'success'
+                ? 'rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900'
+                : 'rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900';
+            banner.classList.remove('hidden');
+        }
+
+        function clearAppStatus() {
+            document.getElementById('app-status').classList.add('hidden');
+        }
+
+        function isSignedIn() {
+            return Boolean(currentUser);
+        }
+
+        function requireSignIn(action) {
+            if (isSignedIn()) return true;
+
+            authPromptReturnFocus = document.activeElement;
+            document.getElementById('sign-in-prompt-message').textContent = `Please sign in to ${action}.`;
+            const modal = document.getElementById('sign-in-prompt-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons({ root: modal });
+            document.getElementById('sign-in-prompt-link').focus();
+            return false;
+        }
+
+        function closeSignInPrompt() {
+            const modal = document.getElementById('sign-in-prompt-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            if (authPromptReturnFocus && authPromptReturnFocus.isConnected) {
+                authPromptReturnFocus.focus();
+            }
+            authPromptReturnFocus = null;
+        }
+
+        async function signOut() {
+            try {
+                const { error } = await window.rentHubSupabase.auth.signOut();
+                if (error) {
+                    showAppStatus(`Unable to sign out: ${error.message}`, 'error');
+                    return;
+                }
+                window.location.assign('index.html');
+            } catch (error) {
+                showAppStatus(`Unable to sign out: ${error.message}`, 'error');
+            }
+        }
+
+        function updateAuthNavigation() {
+            const loginLink = document.getElementById('nav-login');
+            const requestsButton = document.getElementById('nav-owner-requests');
+            const profileLink = document.getElementById('nav-profile');
+
+            if (!currentUser) {
+                loginLink.href = 'login.html';
+                loginLink.setAttribute('aria-label', 'Sign in');
+                loginLink.onclick = null;
+                loginLink.innerHTML = '<i data-lucide="user-round" class="w-4 h-4 text-brand-600"></i><span class="hidden sm:inline">Sign in</span>';
+                requestsButton.classList.add('hidden');
+                requestsButton.classList.remove('flex');
+                profileLink.classList.add('hidden');
+                profileLink.classList.remove('inline-flex');
+                lucide.createIcons({ root: loginLink });
+                return;
+            }
+
+            loginLink.href = '#sign-out';
+            loginLink.setAttribute('aria-label', 'Sign out');
+            loginLink.innerHTML = '<i data-lucide="log-out" class="w-4 h-4 text-brand-600"></i><span class="hidden sm:inline">Sign out</span>';
+            loginLink.onclick = event => {
+                event.preventDefault();
+                signOut();
+            };
+            requestsButton.classList.remove('hidden');
+            requestsButton.classList.add('flex');
+            profileLink.classList.remove('hidden');
+            profileLink.classList.add('inline-flex');
+            lucide.createIcons({ root: loginLink });
+            lucide.createIcons({ root: requestsButton });
+            lucide.createIcons({ root: profileLink });
+        }
+
+        async function loadCurrentProfile() {
+            if (!currentUser) {
+                currentProfile = null;
+                return;
+            }
+
+            const { data, error } = await window.rentHubSupabase
+                .from('profiles')
+                .select('id, display_name')
+                .eq('id', currentUser.id)
+                .single();
+            if (error) throw error;
+            currentProfile = data;
+        }
+
+        async function loadSharedListings() {
+            const { data, error } = await window.rentHubSupabase
+                .from('listings')
+                .select('id, owner_id, name, category, price_php, deposit_php, available, location, specs, description, image_url, owner:profiles!listings_owner_id_fkey(display_name)')
+                .order('created_at', { ascending: false });
+            if (error) throw error;
+
+            const sharedListings = data.map(listing => ({
+                id: listing.id,
+                backendListingId: listing.id,
+                ownerId: listing.owner_id,
+                name: listing.name,
+                category: listing.category,
+                pricePHP: Number(listing.price_php),
+                depositPHP: Number(listing.deposit_php),
+                owner: listing.owner?.display_name || 'RentHub member',
+                ownerType: 'Member',
+                verified: false,
+                rating: 0,
+                reviewCount: 0,
+                available: listing.available,
+                location: listing.location,
+                specs: listing.specs,
+                description: listing.description,
+                image: safeImageUrl(listing.image_url, listing.category),
+                reviews: [],
+                isSample: false
+            }));
+
+            rentalItems = [...sharedListings, ...sampleRentalItems];
+            renderCatalog();
+        }
+
+        async function loadMyBookings() {
+            if (!currentUser) {
+                userBookings = [];
+                document.getElementById('bookings-badge').textContent = '0';
+                return;
+            }
+
+            const { data, error } = await window.rentHubSupabase
+                .from('booking_requests')
+                .select('id, listing_id, start_date, end_date, days, total_php, handover, status, listing:listings!booking_requests_listing_id_fkey(name), owner:profiles!booking_requests_owner_id_fkey(display_name)')
+                .eq('renter_id', currentUser.id)
+                .order('created_at', { ascending: false });
+            if (error) throw error;
+
+            userBookings = data.map(request => ({
+                bookingId: request.id,
+                itemId: request.listing_id,
+                itemName: request.listing?.name || 'Removed listing',
+                owner: request.owner?.display_name || 'RentHub member',
+                startDate: request.start_date,
+                endDate: request.end_date,
+                days: request.days,
+                totalPHP: Number(request.total_php),
+                handover: request.handover,
+                status: request.status
+            }));
+            document.getElementById('bookings-badge').textContent = String(userBookings.filter(request => request.status === 'pending').length);
+            if (!document.getElementById('bookings-drawer').classList.contains('hidden')) renderBookingsDrawer();
+        }
+
+        async function updateOwnerRequestCount() {
+            if (!currentUser) return;
+
+            const { count, error } = await window.rentHubSupabase
+                .from('booking_requests')
+                .select('id', { count: 'exact', head: true })
+                .eq('owner_id', currentUser.id)
+                .eq('status', 'pending');
+            if (error) throw error;
+            document.getElementById('owner-requests-badge').textContent = String(count || 0);
+        }
+
+        function subscribeToOwnerRequests() {
+            if (!currentUser) return;
+
+            if (ownerRequestChannel) {
+                window.rentHubSupabase.removeChannel(ownerRequestChannel);
+            }
+
+            ownerRequestChannel = window.rentHubSupabase
+                .channel(`owner-requests-${currentUser.id}`)
+                .on('postgres_changes', {
+                    event: '*',
+                    schema: 'public',
+                    table: 'booking_requests',
+                    filter: `owner_id=eq.${currentUser.id}`
+                }, async () => {
+                    try {
+                        await updateOwnerRequestCount();
+                        if (!document.getElementById('owner-requests-drawer').classList.contains('hidden')) {
+                            await loadOwnerRequests();
+                        }
+                    } catch (error) {
+                        showAppStatus(`A new request arrived, but the inbox could not refresh: ${error.message}`, 'error');
+                    }
+                })
+                .subscribe(status => {
+                    if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+                        showAppStatus('Live owner alerts are unavailable. Your pending requests remain in the inbox and will appear after refresh.', 'error');
+                    }
+                });
+        }
+
+        function subscribeToRenterRequests() {
+            if (!currentUser) return;
+
+            renterRequestChannel = window.rentHubSupabase
+                .channel(`renter-requests-${currentUser.id}`)
+                .on('postgres_changes', {
+                    event: 'UPDATE',
+                    schema: 'public',
+                    table: 'booking_requests',
+                    filter: `renter_id=eq.${currentUser.id}`
+                }, async payload => {
+                    if (payload.new.status === 'cancelled') return;
+                    try {
+                        await loadMyBookings();
+                        showAppStatus('The owner responded to one of your rental requests.', 'success');
+                    } catch (error) {
+                        showAppStatus(`The owner responded, but your reservation list could not refresh: ${error.message}`, 'error');
+                    }
+                })
+                .subscribe(status => {
+                    if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+                        showAppStatus('Live renter updates are unavailable. Your reservation status will refresh when you reopen the list.', 'error');
+                    }
+                });
+        }
+
+        async function initializeMarketplace() {
+            try {
+                const { data, error } = await window.rentHubSupabase.auth.getSession();
+                if (error) throw error;
+                currentUser = data.session?.user || null;
+            } catch (error) {
+                showAppStatus(`Unable to check your sign-in session: ${error.message}`, 'error');
+            }
+
+            updateAuthNavigation();
+
+            if (currentUser) {
+                try {
+                    await loadCurrentProfile();
+                } catch (error) {
+                    showAppStatus(`Unable to load your account profile: ${error.message}`, 'error');
+                }
+            }
+
+            try {
+                await loadSharedListings();
+            } catch (error) {
+                const setupHint = error.code === 'PGRST205' || error.message.includes("Could not find the table")
+                    ? ' Run supabase-schema.sql in your Supabase SQL Editor.'
+                    : '';
+                showAppStatus(`Shared listings are unavailable.${setupHint} Details: ${error.message}`, 'error');
+            }
+
+            if (currentUser) {
+                try {
+                    await Promise.all([loadMyBookings(), updateOwnerRequestCount()]);
+                    subscribeToOwnerRequests();
+                    subscribeToRenterRequests();
+                } catch (error) {
+                    const setupHint = error.code === 'PGRST205' || error.message.includes("Could not find the table")
+                        ? ' Run the full supabase-schema.sql in your Supabase SQL Editor, then refresh the page.'
+                        : '';
+                    showAppStatus(`Your rental data could not be loaded.${setupHint} Details: ${error.message}`, 'error');
+                }
+            }
+
+            renderCategoryPills();
+            renderCatalog();
+            updateCompareUI();
+            lucide.createIcons();
+        }
+
+        function toggleCurrency() {
+            currentCurrency = currentCurrency === 'PHP' ? 'USD' : 'PHP';
+            document.getElementById('currency-label').textContent = currentCurrency === 'PHP' ? 'PHP (₱)' : 'USD ($)';
+            renderCatalog();
+            renderBookingsDrawer();
+            if (!document.getElementById('compare-modal').classList.contains('hidden')) {
+                openCompareModal();
+            }
+            if (activeBookingItemId !== null && !document.getElementById('booking-modal').classList.contains('hidden')) {
+                recalculateBookingCost();
+            }
+        }
+
+        function getCategoryFallbackImage(category) {
+            const map = {
+                'Cameras & Gear': 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=800&q=80',
+                'Power Tools': 'https://images.unsplash.com/photo-1504148455328-c376907d081c?auto=format&fit=crop&w=800&q=80',
+                'Appliances': 'https://images.unsplash.com/photo-1558317374-067fb5f30001?auto=format&fit=crop&w=800&q=80',
+                'Event Equipment': 'https://images.unsplash.com/photo-1545454675-3531b543be5d?auto=format&fit=crop&w=800&q=80',
+                'Student Supplies': 'https://images.unsplash.com/photo-1587145820266-a5951ee6f620?auto=format&fit=crop&w=800&q=80'
+            };
+            return map[category] || 'https://placehold.co/800x600/e2e8f0/475569?text=Rental+Equipment';
+        }
+
+        // --- 3. RENDERING CATEGORIES & CATALOG ---
+        function renderCategoryPills() {
+            const container = document.getElementById('category-pills');
+            container.innerHTML = CATEGORIES.map(cat => {
+                const isActive = selectedCategory === cat.name;
+                return `
+                    <button
+                        onclick="selectCategory('${cat.name}')"
+                        class="px-3.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 shrink-0 transition-all ${
+                            isActive
+                            ? 'bg-brand-600 text-white shadow-sm shadow-brand-600/20'
+                            : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
+                        }"
+                    >
+                        <i data-lucide="${cat.icon}" class="w-3.5 h-3.5"></i>
+                        <span>${cat.name}</span>
+                    </button>
+                `;
+            }).join('');
+            lucide.createIcons({ root: container });
+        }
+
+        function selectCategory(categoryName) {
+            selectedCategory = categoryName;
+            renderCategoryPills();
+            renderCatalog();
+        }
+
+        function resetFilters() {
+            selectedCategory = 'All';
+            searchQuery = '';
+            document.getElementById('search-input-desktop').value = '';
+            document.getElementById('search-input-mobile').value = '';
+            document.getElementById('only-available-checkbox').checked = false;
+            document.getElementById('sort-select').value = 'featured';
+            document.getElementById('sort-select-mobile').value = 'featured';
+            updateClearSearchButtons();
+            renderCategoryPills();
+            renderCatalog();
+        }
+
+        function clearSearch() {
+            searchQuery = '';
+            document.getElementById('search-input-desktop').value = '';
+            document.getElementById('search-input-mobile').value = '';
+            updateClearSearchButtons();
+            renderCatalog();
+        }
+
+        function updateClearSearchButtons() {
+            const show = searchQuery.trim().length > 0;
+            document.getElementById('clear-search-desktop').classList.toggle('hidden', !show);
+            document.getElementById('clear-search-mobile').classList.toggle('hidden', !show);
+        }
+
+        function syncMobileSort() {
+            document.getElementById('sort-select').value = document.getElementById('sort-select-mobile').value;
+            renderCatalog();
+        }
+
+        function renderCatalog() {
+            const grid = document.getElementById('catalog-grid');
+            const emptyState = document.getElementById('empty-state');
+            const onlyAvailable = document.getElementById('only-available-checkbox').checked;
+            const sortBy = document.getElementById('sort-select').value;
+
+            // Filter items
+            let filtered = rentalItems.filter(item => {
+                const matchesCategory = selectedCategory === 'All' || item.category === selectedCategory;
+                const matchesAvailable = !onlyAvailable || item.available;
+                const q = searchQuery.toLowerCase().trim();
+                const matchesSearch = !q ||
+                    item.name.toLowerCase().includes(q) ||
+                    (item.description || '').toLowerCase().includes(q) ||
+                    item.category.toLowerCase().includes(q) ||
+                    item.owner.toLowerCase().includes(q) ||
+                    item.location.toLowerCase().includes(q);
+                return matchesCategory && matchesAvailable && matchesSearch;
+            });
+
+            // Sort items
+            if (sortBy === 'price-asc') {
+                filtered.sort((a, b) => a.pricePHP - b.pricePHP);
+            } else if (sortBy === 'price-desc') {
+                filtered.sort((a, b) => b.pricePHP - a.pricePHP);
+            } else if (sortBy === 'rating') {
+                filtered.sort((a, b) => b.rating - a.rating);
+            }
+
+            // Update headings & counts
+            document.getElementById('catalog-heading').textContent = selectedCategory === 'All' ? 'All Available Rentals' : selectedCategory;
+            document.getElementById('results-count').textContent = `${filtered.length} ${filtered.length === 1 ? 'item' : 'items'}`;
+            document.getElementById('catalog-subtitle').textContent = searchQuery.trim()
+                ? `Results for "${searchQuery.trim()}"`
+                : 'Member-posted listings are requestable. Example cards are for browsing only.';
+            const hasActiveFilters = selectedCategory !== 'All' || searchQuery.trim().length > 0 || onlyAvailable;
+            document.getElementById('clear-filters-btn').classList.toggle('hidden', !hasActiveFilters);
+            updateClearSearchButtons();
+
+            if (filtered.length === 0) {
+                grid.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                lucide.createIcons({ root: emptyState });
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+
+            grid.innerHTML = filtered.map(item => {
+                const isCompared = compareIds.includes(item.id);
+                const isOwnListing = item.ownerId === currentUser?.id;
+                const canRequestRental = Boolean(item.backendListingId && item.available && !isOwnListing);
+                return `
+                    <article class="group bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-xl hover:border-brand-200 transition-all duration-300 flex flex-col justify-between">
+                        <div>
+                            <!-- Image Container -->
+                            <div class="relative aspect-[4/3] bg-slate-100 overflow-hidden">
+                                <img
+                                    src="${escapeHTML(safeImageUrl(item.image, item.category))}"
+                                    alt="${escapeHTML(item.name)}"
+                                    onerror="this.onerror=null;this.src='https://placehold.co/800x600/e2e8f0/475569?text=Rental+item';"
+                                    class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                                >
+                                <!-- Top Badges -->
+                                <div class="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
+                                    <div class="flex items-center gap-1.5">
+                                        <span class="px-2.5 py-1 rounded-lg bg-slate-900/75 backdrop-blur-md text-white text-[11px] font-semibold">
+                                            ${escapeHTML(item.category)}
+                                        </span>
+                                        ${item.isSample ? '<span class="px-2 py-1 rounded-lg bg-white/90 text-slate-700 text-[10px] font-bold">Example</span>' : ''}
+                                    </div>
+                                    <span class="px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 shadow-sm ${
+                                        item.available
+                                        ? 'bg-emerald-500 text-white'
+                                        : 'bg-amber-500 text-white'
+                                    }">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-white"></span>
+                                        ${item.available ? 'Available' : 'Unavailable'}
+                                    </span>
+                                </div>
+
+                                <!-- Compare Checkbox Overlay -->
+                                <label class="absolute bottom-3 right-3 cursor-pointer select-none">
+                                    <input
+                                        type="checkbox"
+                                        ${isCompared ? 'checked' : ''}
+                                        onchange="toggleCompare('${escapeHTML(item.id)}')"
+                                        class="peer sr-only"
+                                    >
+                                    <div class="px-2.5 py-1.5 rounded-xl bg-white/95 backdrop-blur-md border border-slate-200 shadow-sm text-xs font-semibold text-slate-700 peer-checked:bg-brand-600 peer-checked:text-white peer-checked:border-brand-600 flex items-center gap-1.5 transition-all hover:bg-white">
+                                        <i data-lucide="${isCompared ? 'check-square' : 'square'}" class="w-3.5 h-3.5"></i>
+                                        <span>Compare</span>
+                                    </div>
+                                </label>
+                            </div>
+
+                            <!-- Card Body -->
+                            <div class="p-4 space-y-2.5">
+                                <!-- Rating & Location -->
+                                <div class="flex items-center justify-between text-xs">
+                                    ${item.reviewCount > 0 ? `
+                                        <div class="flex items-center gap-1 text-amber-500 font-bold">
+                                            <i data-lucide="star" class="w-3.5 h-3.5 fill-amber-400 text-amber-400"></i>
+                                            <span class="text-slate-800">${item.rating.toFixed(1)}</span>
+                                            <span class="text-slate-400 font-normal">(${item.reviewCount} reviews)</span>
+                                        </div>
+                                    ` : '<span class="text-xs font-medium text-slate-500">New listing</span>'}
+                                    <span class="text-slate-400 truncate max-w-[130px]" title="${escapeHTML(item.location)}">
+                                        ${escapeHTML(item.location.split(',')[0])}
+                                    </span>
+                                </div>
+
+                                <!-- Title -->
+                                <h3 class="font-bold text-slate-900 text-base leading-snug line-clamp-2 group-hover:text-brand-600 transition-colors">
+                                    ${escapeHTML(item.name)}
+                                </h3>
+
+                                <!-- Owner with Verified Badge -->
+                                <div class="flex items-center gap-1.5 text-xs text-slate-600 pt-0.5">
+                                    <span class="font-medium truncate">${escapeHTML(item.owner)}</span>
+                                    ${item.verified && !item.isSample ? `
+                                        <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-sky-50 text-sky-700 border border-sky-200 text-[10px] font-bold shrink-0" title="Identity & Equipment Verified">
+                                            <i data-lucide="badge-check" class="w-3 h-3 text-sky-600"></i>
+                                            Verified
+                                        </span>
+                                    ` : ''}
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Card Footer: Price & Rent Now Button -->
+                        <div class="px-4 py-3.5 bg-slate-50/80 border-t border-slate-100 flex items-center justify-between gap-3">
+                            <div>
+                                <div class="text-lg font-extrabold text-slate-900 leading-none">
+                                    ${formatPrice(item.pricePHP)}<span class="text-xs font-medium text-slate-500">/day</span>
+                                </div>
+                                <span class="text-[11px] text-slate-400">Deposit: ${formatPrice(item.depositPHP)}</span>
+                            </div>
+                            <button
+                                onclick="openBookingModal('${escapeHTML(item.id)}')"
+                                ${canRequestRental ? '' : 'disabled'}
+                                class="px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shadow-sm ${
+                                    canRequestRental
+                                    ? 'bg-brand-600 hover:bg-brand-700 text-white shadow-brand-600/20 active:scale-95'
+                                    : 'bg-slate-200 text-slate-500 cursor-not-allowed'
+                                }"
+                            >
+                                <span>${item.isSample ? 'Example' : isOwnListing ? 'Your listing' : item.available ? 'Request to rent' : 'Unavailable'}</span>
+                                <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+
+            lucide.createIcons({ root: grid });
+        }
+
+        // --- 4. COMPARISON LOGIC & MODAL ---
+        function toggleCompare(itemId) {
+            if (!requireSignIn('compare rental items')) {
+                renderCatalog();
+                return;
+            }
+
+            const idx = compareIds.indexOf(itemId);
+            if (idx > -1) {
+                compareIds.splice(idx, 1);
+            } else {
+                if (compareIds.length >= 3) {
+                    renderCatalog(); // Re-sync checkbox state
+                    return;
+                }
+                compareIds.push(itemId);
+            }
+            updateCompareUI();
+            renderCatalog();
+        }
+
+        function clearCompare() {
+            compareIds = [];
+            updateCompareUI();
+            renderCatalog();
+        }
+
+        function updateCompareUI() {
+            const count = compareIds.length;
+            document.getElementById('compare-badge').textContent = count;
+            document.getElementById('floating-compare-count').textContent = count;
+            const floatingBar = document.getElementById('floating-compare-bar');
+            if (count > 0) {
+                floatingBar.classList.remove('hidden');
+            } else {
+                floatingBar.classList.add('hidden');
+            }
+        }
+
+        function openCompareModal() {
+            if (!requireSignIn('view item comparisons')) return;
+
+            const modal = document.getElementById('compare-modal');
+            const body = document.getElementById('compare-modal-body');
+
+            if (compareIds.length === 0) {
+                body.innerHTML = `
+                    <div class="text-center py-12">
+                        <div class="w-14 h-14 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+                            <i data-lucide="scale" class="w-7 h-7"></i>
+                        </div>
+                        <h4 class="font-bold text-slate-900">No items selected for comparison</h4>
+                        <p class="text-sm text-slate-500 mt-1 max-w-sm mx-auto">Tick the "Compare" checkbox on up to 3 rental cards in the catalog to compare their daily prices, deposits, and features side-by-side.</p>
+                    </div>
+                `;
+            } else {
+                const items = compareIds.map(id => rentalItems.find(i => i.id === id)).filter(Boolean);
+                const lowestPrice = Math.min(...items.map(i => i.pricePHP));
+
+                body.innerHTML = `
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr>
+                                    <th class="p-3 bg-slate-50 border border-slate-200 text-xs font-bold uppercase text-slate-500 w-40">Feature</th>
+                                    ${items.map(item => `
+                                        <th class="p-3 bg-slate-50 border border-slate-200 align-top min-w-[210px]">
+                                            <div class="relative">
+                                                <button onclick="toggleCompare('${escapeHTML(item.id)}'); openCompareModal();" title="Remove" class="absolute -top-1 -right-1 p-1 rounded-lg bg-white border border-slate-200 text-slate-400 hover:text-rose-600">
+                                                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                                                </button>
+                                                <img src="${escapeHTML(safeImageUrl(item.image, item.category))}" alt="${escapeHTML(item.name)}" class="w-full h-28 object-cover rounded-xl mb-2.5 border border-slate-200">
+                                                <span class="text-[10px] font-bold uppercase text-brand-600">${escapeHTML(item.category)}</span>
+                                                <h4 class="text-sm font-bold text-slate-900 leading-snug mt-0.5">${escapeHTML(item.name)}</h4>
+                                            </div>
+                                        </th>
+                                    `).join('')}
+                                </tr>
+                            </thead>
+                            <tbody class="text-sm">
+                                <tr>
+                                    <td class="p-3 border border-slate-200 font-semibold text-slate-700 bg-slate-50/50">Daily Rental Rate</td>
+                                    ${items.map(item => `
+                                        <td class="p-3 border border-slate-200">
+                                            <span class="text-lg font-extrabold ${item.pricePHP === lowestPrice ? 'text-emerald-600' : 'text-slate-900'}">
+                                                ${formatPrice(item.pricePHP)}
+                                            </span>
+                                            <span class="text-xs text-slate-400">/day</span>
+                                            ${item.pricePHP === lowestPrice && items.length > 1 ? '<span class="ml-1.5 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold">Best Value</span>' : ''}
+                                        </td>
+                                    `).join('')}
+                                </tr>
+                                <tr>
+                                    <td class="p-3 border border-slate-200 font-semibold text-slate-700 bg-slate-50/50">Security Deposit</td>
+                                    ${items.map(item => `<td class="p-3 border border-slate-200 font-medium text-slate-700">${formatPrice(item.depositPHP)} (Refundable)</td>`).join('')}
+                                </tr>
+                                <tr>
+                                    <td class="p-3 border border-slate-200 font-semibold text-slate-700 bg-slate-50/50">Owner & Trust</td>
+                                    ${items.map(item => `
+                                        <td class="p-3 border border-slate-200">
+                                            <div class="font-semibold text-slate-800">${escapeHTML(item.owner)}</div>
+                                            <div class="text-xs text-sky-600 font-semibold flex items-center gap-1 mt-0.5">
+                                                <i data-lucide="${item.verified && !item.isSample ? 'badge-check' : 'user-round'}" class="w-3.5 h-3.5"></i> ${item.isSample ? 'Example listing' : item.verified ? `Verified ${escapeHTML(item.ownerType)}` : 'Community member'}
+                                            </div>
+                                        </td>
+                                    `).join('')}
+                                </tr>
+                                <tr>
+                                    <td class="p-3 border border-slate-200 font-semibold text-slate-700 bg-slate-50/50">Rating & Reviews</td>
+                                    ${items.map(item => `
+                                        <td class="p-3 border border-slate-200">
+                                            <span class="font-bold text-slate-900">${item.rating.toFixed(1)} ★</span>
+                                            <span class="text-xs text-slate-500">(${item.reviewCount} reviews)</span>
+                                        </td>
+                                    `).join('')}
+                                </tr>
+                                <tr>
+                                    <td class="p-3 border border-slate-200 font-semibold text-slate-700 bg-slate-50/50">Availability</td>
+                                    ${items.map(item => `
+                                        <td class="p-3 border border-slate-200">
+                                            <span class="px-2.5 py-1 rounded-lg text-xs font-bold ${item.available ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">
+                                                ${item.available ? 'Available Now' : 'Currently Booked'}
+                                            </span>
+                                        </td>
+                                    `).join('')}
+                                </tr>
+                                <tr>
+                                    <td class="p-3 border border-slate-200 font-semibold text-slate-700 bg-slate-50/50">Key Specs</td>
+                                    ${items.map(item => `<td class="p-3 border border-slate-200 text-xs text-slate-600 leading-relaxed">${escapeHTML(item.specs)}</td>`).join('')}
+                                </tr>
+                                <tr>
+                                    <td class="p-3 border border-slate-200 font-semibold text-slate-700 bg-slate-50/50">Action</td>
+                                    ${items.map(item => `
+                                        <td class="p-3 border border-slate-200">
+                                            <button onclick="closeModal('compare-modal'); openBookingModal('${escapeHTML(item.id)}');" ${item.backendListingId && item.available && item.ownerId !== currentUser?.id ? '' : 'disabled'} class="w-full py-2 px-3 rounded-xl bg-brand-600 hover:bg-brand-700 disabled:bg-slate-200 disabled:text-slate-500 text-white text-xs font-bold transition-colors">
+                                                ${item.isSample ? 'Example only' : item.ownerId === currentUser?.id ? 'Your listing' : item.available ? 'Request to rent' : 'Unavailable'}
+                                            </button>
+                                        </td>
+                                    `).join('')}
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                `;
+            }
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons({ root: modal });
+        }
+
+        // --- 5. RENTAL BOOKING MODAL & COST CALCULATOR ---
+        function openBookingModal(itemId) {
+            const item = rentalItems.find(i => i.id === itemId);
+            if (!item) return;
+            if (!requireSignIn('book this rental')) return;
+            if (!item.backendListingId) {
+                showAppStatus('Example listings are previews only. Choose a listing posted by a signed-in RentHub member.', 'error');
+                return;
+            }
+            if (item.ownerId === currentUser.id) {
+                showAppStatus('You cannot request to rent your own listing.', 'error');
+                return;
+            }
+            activeBookingItemId = itemId;
+            document.getElementById('booking-renter-name').value = currentProfile?.display_name || currentUser.email || '';
+            document.getElementById('booking-request-status').classList.add('hidden');
+
+            // Populate summary
+            document.getElementById('booking-item-summary').innerHTML = `
+                <img src="${escapeHTML(safeImageUrl(item.image, item.category))}" alt="${escapeHTML(item.name)}" class="w-full sm:w-28 h-28 object-cover rounded-xl border border-slate-200 shrink-0">
+                <div class="space-y-1 flex-1">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-bold text-brand-600 uppercase">${escapeHTML(item.category)}</span>
+                        <span class="text-xs font-bold text-amber-600">${item.rating.toFixed(1)} ★ (${item.reviewCount})</span>
+                    </div>
+                    <h4 class="font-bold text-slate-900 text-base leading-snug">${escapeHTML(item.name)}</h4>
+                    <p class="text-xs text-slate-500">${escapeHTML(item.description)}</p>
+                    <div class="pt-1 flex flex-wrap items-center gap-3 text-xs text-slate-600">
+                        <span class="font-semibold flex items-center gap-1"><i data-lucide="user-round" class="w-3.5 h-3.5 text-sky-600"></i> ${escapeHTML(item.owner)}</span>
+                        <span>&bull;</span>
+                        <span>${escapeHTML(item.location)}</span>
+                    </div>
+                </div>
+            `;
+
+            // Set default dates (Tomorrow -> +2 days)
+            const tomorrow = new Date();
+            tomorrow.setDate(tomorrow.getDate() + 1);
+            const returnDay = new Date();
+            returnDay.setDate(returnDay.getDate() + 3);
+
+            const startInput = document.getElementById('booking-start-date');
+            const endInput = document.getElementById('booking-end-date');
+            startInput.min = toDateInputValue(tomorrow);
+            startInput.value = toDateInputValue(tomorrow);
+            endInput.min = toDateInputValue(tomorrow);
+            endInput.value = toDateInputValue(returnDay);
+
+            // Populate reviews
+            const reviewsList = document.getElementById('booking-reviews-list');
+            if (item.reviews && item.reviews.length > 0) {
+                reviewsList.innerHTML = item.reviews.map(r => `
+                    <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-xs">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="font-bold text-slate-800">${r.user}</span>
+                            <span class="text-amber-500 font-bold">${'★'.repeat(Math.round(r.rating))}</span>
+                        </div>
+                        <p class="text-slate-600">${r.comment}</p>
+                    </div>
+                `).join('');
+            } else {
+                reviewsList.innerHTML = `<p class="text-xs text-slate-400 italic">New listing — be the first to rent and leave a review!</p>`;
+            }
+
+            recalculateBookingCost();
+
+            const modal = document.getElementById('booking-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons({ root: modal });
+        }
+
+        function toDateInputValue(date) {
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            const day = String(date.getDate()).padStart(2, '0');
+            return `${date.getFullYear()}-${month}-${day}`;
+        }
+
+        function recalculateBookingCost() {
+            const item = rentalItems.find(i => i.id === activeBookingItemId);
+            if (!item) return;
+
+            const startVal = document.getElementById('booking-start-date').value;
+            const endInput = document.getElementById('booking-end-date');
+            let endVal = endInput.value;
+
+            if (startVal) {
+                const firstValidEnd = new Date(`${startVal}T00:00:00Z`);
+                firstValidEnd.setUTCDate(firstValidEnd.getUTCDate() + 1);
+                endInput.min = firstValidEnd.toISOString().slice(0, 10);
+                if (!endVal || endVal <= startVal) {
+                    endVal = endInput.min;
+                    endInput.value = endVal;
+                }
+            }
+
+            let days = 1;
+            if (startVal && endVal) {
+                const start = new Date(`${startVal}T00:00:00Z`);
+                const end = new Date(`${endVal}T00:00:00Z`);
+                const diffTime = end - start;
+                const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                days = diffDays > 0 ? diffDays : 1;
+            }
+
+            const subtotalPHP = item.pricePHP * days;
+            const serviceFeePHP = subtotalPHP * 0.05;
+            const depositPHP = item.depositPHP;
+            const totalPHP = subtotalPHP + serviceFeePHP + depositPHP;
+
+            document.getElementById('cost-rate-label').textContent = `${formatPrice(item.pricePHP)}/day × ${days} ${days === 1 ? 'day' : 'days'}`;
+            document.getElementById('cost-subtotal').textContent = formatPrice(subtotalPHP);
+            document.getElementById('cost-service-fee').textContent = formatPrice(serviceFeePHP);
+            document.getElementById('cost-deposit').textContent = formatPrice(depositPHP);
+            document.getElementById('cost-total').textContent = formatPrice(totalPHP);
+
+            return { days, totalPHP };
+        }
+
+        async function submitBooking(event) {
+            event.preventDefault();
+            if (!requireSignIn('send a rental request')) return;
+
+            const item = rentalItems.find(i => i.id === activeBookingItemId);
+            if (!item || !item.backendListingId) return;
+
+            const startDate = document.getElementById('booking-start-date').value;
+            const endDate = document.getElementById('booking-end-date').value;
+            if (!startDate || !endDate || endDate <= startDate) {
+                const statusMessage = document.getElementById('booking-request-status');
+                statusMessage.textContent = 'Choose a return date after the pickup date.';
+                statusMessage.className = 'rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900';
+                return;
+            }
+            const handover = document.getElementById('booking-handover').value;
+            recalculateBookingCost();
+            const submitButton = document.getElementById('confirm-booking-btn');
+            const statusMessage = document.getElementById('booking-request-status');
+            submitButton.disabled = true;
+            submitButton.querySelector('span').textContent = 'Sending request…';
+
+            try {
+                const { error } = await window.rentHubSupabase
+                    .from('booking_requests')
+                    .insert({
+                        listing_id: item.backendListingId,
+                        renter_id: currentUser.id,
+                        owner_id: item.ownerId,
+                        start_date: startDate,
+                        end_date: endDate,
+                        handover,
+                        status: 'pending'
+                    });
+                if (error) throw error;
+
+                closeModal('booking-modal');
+                document.getElementById('booking-form').reset();
+                showAppStatus('Rental request sent. The owner must confirm it before the booking is accepted.', 'success');
+
+                try {
+                    await loadMyBookings();
+                    openBookingsDrawer();
+                } catch (loadError) {
+                    showAppStatus(`Your request was sent, but your reservation list could not refresh: ${loadError.message}`, 'error');
+                }
+            } catch (error) {
+                statusMessage.textContent = `Unable to send the rental request: ${error.message}`;
+                statusMessage.className = 'rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900';
+            } finally {
+                submitButton.disabled = false;
+                submitButton.querySelector('span').textContent = 'Send rental request';
+            }
+        }
+
+        // --- 6. MY BOOKINGS DRAWER ---
+        async function openBookingsDrawer() {
+            if (!requireSignIn('view your reservations')) return;
+
+            try {
+                await loadMyBookings();
+                renderBookingsDrawer();
+                const drawer = document.getElementById('bookings-drawer');
+                drawer.classList.remove('hidden');
+                drawer.classList.add('flex');
+                lucide.createIcons({ root: drawer });
+            } catch (error) {
+                showAppStatus(`Unable to load your reservations: ${error.message}`, 'error');
+            }
+        }
+
+        function closeBookingsDrawer() {
+            const drawer = document.getElementById('bookings-drawer');
+            drawer.classList.add('hidden');
+            drawer.classList.remove('flex');
+        }
+
+        async function openOwnerRequestsDrawer() {
+            if (!requireSignIn('review rental requests for your listings')) return;
+
+            try {
+                await loadOwnerRequests();
+                await updateOwnerRequestCount();
+                const drawer = document.getElementById('owner-requests-drawer');
+                drawer.classList.remove('hidden');
+                drawer.classList.add('flex');
+                lucide.createIcons({ root: drawer });
+            } catch (error) {
+                showAppStatus(`Unable to load owner requests: ${error.message}`, 'error');
+            }
+        }
+
+        function closeOwnerRequestsDrawer() {
+            const drawer = document.getElementById('owner-requests-drawer');
+            drawer.classList.add('hidden');
+            drawer.classList.remove('flex');
+        }
+
+        async function loadOwnerRequests() {
+            const { data, error } = await window.rentHubSupabase
+                .from('booking_requests')
+                .select('id, listing_id, renter_id, start_date, end_date, days, total_php, handover, status, created_at, listing:listings!booking_requests_listing_id_fkey(name), renter:profiles!booking_requests_renter_id_fkey(display_name)')
+                .eq('owner_id', currentUser.id)
+                .order('created_at', { ascending: false });
+            if (error) throw error;
+
+            ownerRequests = data;
+            renderOwnerRequests();
+        }
+
+        function renderOwnerRequests() {
+            const container = document.getElementById('owner-requests-container');
+            if (ownerRequests.length === 0) {
+                container.innerHTML = `
+                    <div class="py-12 text-center">
+                        <i data-lucide="inbox" class="mx-auto h-10 w-10 text-slate-300"></i>
+                        <h3 class="mt-3 font-semibold text-slate-900">No rental requests yet</h3>
+                        <p class="mt-1 text-sm text-slate-500">Requests for your listings will appear here.</p>
+                    </div>
+                `;
+                lucide.createIcons({ root: container });
+                return;
+            }
+
+            container.innerHTML = ownerRequests.map(request => {
+                const statusLabels = {
+                    pending: 'Needs your confirmation',
+                    accepted: 'Accepted',
+                    declined: 'Declined',
+                    cancelled: 'Cancelled by renter'
+                };
+                const statusClass = request.status === 'pending'
+                    ? 'text-amber-700 bg-amber-100'
+                    : request.status === 'accepted'
+                        ? 'text-emerald-700 bg-emerald-100'
+                        : 'text-slate-600 bg-slate-100';
+                return `
+                    <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                        <div class="flex flex-wrap items-start justify-between gap-2">
+                            <div>
+                                <h3 class="font-bold text-slate-900">${escapeHTML(request.listing?.name || 'Removed listing')}</h3>
+                                <p class="mt-1 text-sm text-slate-600">Request from <span class="font-semibold">${escapeHTML(request.renter?.display_name || 'RentHub member')}</span></p>
+                            </div>
+                            <span class="rounded-full px-3 py-1 text-xs font-bold ${statusClass}">${statusLabels[request.status] || 'Unknown status'}</span>
+                        </div>
+                        <div class="mt-3 grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3 text-sm">
+                            <div>
+                                <p class="text-xs text-slate-500">Rental dates (${request.days} days)</p>
+                                <p class="mt-1 font-semibold text-slate-800">${escapeHTML(request.start_date)} – ${escapeHTML(request.end_date)}</p>
+                            </div>
+                            <div class="text-right">
+                                <p class="text-xs text-slate-500">Estimated total</p>
+                                <p class="mt-1 font-bold text-slate-900">${formatPrice(Number(request.total_php))}</p>
+                            </div>
+                        </div>
+                        <p class="mt-3 text-xs text-slate-600">Handover: ${escapeHTML(request.handover)}</p>
+                        ${request.status === 'pending' ? `
+                            <div class="mt-4 flex justify-end gap-2">
+                                <button type="button" onclick="respondToBookingRequest('${escapeHTML(request.id)}', 'declined')" class="min-h-11 rounded-xl border border-slate-300 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                                    Decline
+                                </button>
+                                <button type="button" onclick="respondToBookingRequest('${escapeHTML(request.id)}', 'accepted')" class="min-h-11 rounded-xl bg-emerald-600 px-4 text-sm font-bold text-white hover:bg-emerald-700">
+                                    Accept request
+                                </button>
+                            </div>
+                        ` : ''}
+                    </article>
+                `;
+            }).join('');
+            lucide.createIcons({ root: container });
+        }
+
+        async function respondToBookingRequest(requestId, status) {
+            if (!requireSignIn('respond to a rental request')) return;
+            if (!['accepted', 'declined'].includes(status)) {
+                showAppStatus('Choose either accept or decline for this request.', 'error');
+                return;
+            }
+
+            try {
+                const { data, error } = await window.rentHubSupabase
+                    .from('booking_requests')
+                    .update({ status })
+                    .eq('id', requestId)
+                    .eq('owner_id', currentUser.id)
+                    .eq('status', 'pending')
+                    .select('id')
+                    .maybeSingle();
+                if (error) throw error;
+                if (!data) {
+                    showAppStatus('This request has already been updated or is no longer available.', 'error');
+                    await loadOwnerRequests();
+                    await updateOwnerRequestCount();
+                    return;
+                }
+                await Promise.all([loadOwnerRequests(), updateOwnerRequestCount()]);
+                showAppStatus(`Rental request ${status}.`, 'success');
+            } catch (refreshError) {
+                showAppStatus(`Unable to update this rental request: ${refreshError.message}`, 'error');
+            }
+        }
+
+        async function cancelBooking(bookingId) {
+            if (!requireSignIn('manage your reservations')) return;
+
+            try {
+                const { data, error } = await window.rentHubSupabase
+                    .from('booking_requests')
+                    .update({ status: 'cancelled' })
+                    .eq('id', bookingId)
+                    .eq('renter_id', currentUser.id)
+                    .eq('status', 'pending')
+                    .select('id')
+                    .maybeSingle();
+                if (error) throw error;
+                if (!data) {
+                    showAppStatus('This request is no longer pending and cannot be cancelled.', 'error');
+                    await loadMyBookings();
+                    renderBookingsDrawer();
+                    return;
+                }
+                await loadMyBookings();
+                renderBookingsDrawer();
+            } catch (loadError) {
+                showAppStatus(`Unable to cancel the rental request: ${loadError.message}`, 'error');
+            }
+        }
+
+        function renderBookingsDrawer() {
+            const container = document.getElementById('bookings-list-container');
+            if (userBookings.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-12">
+                        <div class="w-14 h-14 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+                            <i data-lucide="calendar-x" class="w-7 h-7"></i>
+                        </div>
+                        <h4 class="font-bold text-slate-900">No rental requests yet</h4>
+                        <p class="text-xs text-slate-500 mt-1">Requests you send will appear here while you wait for the owner to respond.</p>
+                    </div>
+                `;
+                lucide.createIcons({ root: container });
+                return;
+            }
+
+            container.innerHTML = userBookings.map(b => {
+                const statusLabel = {
+                    pending: 'Awaiting owner confirmation',
+                    accepted: 'Accepted by owner',
+                    declined: 'Declined by owner',
+                    cancelled: 'Cancelled'
+                }[b.status] || 'Unknown status';
+                const statusClass = b.status === 'accepted'
+                    ? 'text-emerald-700 bg-emerald-100'
+                    : b.status === 'pending'
+                        ? 'text-amber-700 bg-amber-100'
+                        : 'text-slate-600 bg-slate-100';
+                return `
+                <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-extrabold text-brand-600 bg-brand-50 px-2.5 py-0.5 rounded-md border border-brand-200">${escapeHTML(b.bookingId.slice(0, 8))}</span>
+                        <span class="text-xs font-bold ${statusClass} px-2.5 py-1 rounded-full">${statusLabel}</span>
+                    </div>
+                    <h4 class="font-bold text-slate-900 text-sm leading-snug">${escapeHTML(b.itemName)}</h4>
+                    <p class="text-xs text-slate-500">Provider: <span class="font-semibold text-slate-700">${escapeHTML(b.owner)}</span></p>
+                    <div class="grid grid-cols-2 gap-2 pt-1 text-xs bg-white p-2.5 rounded-xl border border-slate-200/80">
+                        <div>
+                            <span class="text-slate-400 block">Duration (${b.days}d)</span>
+                            <span class="font-semibold text-slate-800">${escapeHTML(b.startDate)} &rarr; ${escapeHTML(b.endDate)}</span>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-slate-400 block">Estimated total</span>
+                            <span class="font-extrabold text-slate-900">${formatPrice(b.totalPHP)}</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-between pt-1">
+                        <span class="text-[11px] text-slate-500">${escapeHTML(b.handover)}</span>
+                        ${b.status === 'pending' ? `
+                            <button onclick="cancelBooking('${escapeHTML(b.bookingId)}')" class="min-h-11 px-2 text-xs font-semibold text-rose-600 hover:text-rose-700">
+                                Cancel request
+                            </button>
+                        ` : ''}
+                    </div>
+                </div>
+            `}).join('');
+            lucide.createIcons({ root: container });
+        }
+
+        // --- 7. LIST AN ITEM MODAL (ADD NEW LISTING) ---
+        function openListModal() {
+            if (!requireSignIn('list an item')) return;
+
+            const modal = document.getElementById('list-item-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons({ root: modal });
+        }
+
+        function clearListingImage() {
+            document.getElementById('new-item-photo').value = '';
+            document.getElementById('new-item-photo-preview').classList.add('hidden');
+            document.getElementById('new-item-photo-preview-image').removeAttribute('src');
+            if (listingImagePreviewUrl) {
+                URL.revokeObjectURL(listingImagePreviewUrl);
+                listingImagePreviewUrl = null;
+            }
+        }
+
+        function previewListingImage() {
+            const input = document.getElementById('new-item-photo');
+            const file = input.files[0];
+            const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+            const maxFileSize = 5 * 1024 * 1024;
+
+            if (listingImagePreviewUrl) {
+                URL.revokeObjectURL(listingImagePreviewUrl);
+                listingImagePreviewUrl = null;
+            }
+            if (!file) {
+                document.getElementById('new-item-photo-preview').classList.add('hidden');
+                return;
+            }
+            if (!allowedTypes.includes(file.type) || file.size > maxFileSize) {
+                clearListingImage();
+                showAppStatus('Choose a JPEG, PNG, or WebP photo no larger than 5 MB.', 'error');
+                return;
+            }
+
+            listingImagePreviewUrl = URL.createObjectURL(file);
+            document.getElementById('new-item-photo-preview-image').src = listingImagePreviewUrl;
+            document.getElementById('new-item-photo-preview').classList.remove('hidden');
+        }
+
+        async function handleNewListing(event) {
+            event.preventDefault();
+            if (!requireSignIn('publish a listing')) return;
+
+            if (!currentProfile) {
+                showAppStatus('Your account profile is not ready. Please refresh the page and try again.', 'error');
+                return;
+            }
+
+            const name = document.getElementById('new-item-name').value.trim();
+            const category = document.getElementById('new-item-category').value;
+            const pricePHP = parseFloat(document.getElementById('new-item-price').value);
+            const location = document.getElementById('new-item-location').value.trim();
+            const available = document.getElementById('new-item-availability').value === 'Available';
+            const description = document.getElementById('new-item-desc').value.trim();
+            const customImage = document.getElementById('new-item-image').value.trim();
+            const imageFile = document.getElementById('new-item-photo').files[0];
+            const submitButton = document.getElementById('new-listing-submit');
+
+            if (!Number.isFinite(pricePHP) || pricePHP < 50) {
+                showAppStatus('Enter a valid daily price of at least PHP 50.', 'error');
+                return;
+            }
+            if (!imageFile && customImage && !/^https:\/\//i.test(customImage)) {
+                showAppStatus('Listing images must use a secure https:// URL.', 'error');
+                return;
+            }
+
+            submitButton.disabled = true;
+            let uploadedImagePath = null;
+            try {
+                let imageUrl = customImage || null;
+                if (imageFile) {
+                    const extensionByType = {
+                        'image/jpeg': 'jpg',
+                        'image/png': 'png',
+                        'image/webp': 'webp'
+                    };
+                    const extension = extensionByType[imageFile.type];
+                    if (!extension || imageFile.size > 5 * 1024 * 1024) {
+                        throw new Error('Choose a JPEG, PNG, or WebP photo no larger than 5 MB.');
+                    }
+
+                    uploadedImagePath = `${currentUser.id}/${crypto.randomUUID()}.${extension}`;
+                    const { error: uploadError } = await window.rentHubSupabase
+                        .storage
+                        .from('listing-images')
+                        .upload(uploadedImagePath, imageFile, {
+                            cacheControl: '3600',
+                            contentType: imageFile.type,
+                            upsert: false
+                        });
+                    if (uploadError) throw new Error(`Image upload failed: ${uploadError.message}`);
+
+                    imageUrl = window.rentHubSupabase
+                        .storage
+                        .from('listing-images')
+                        .getPublicUrl(uploadedImagePath).data.publicUrl;
+                }
+
+                const { error } = await window.rentHubSupabase
+                    .from('listings')
+                    .insert({
+                        owner_id: currentUser.id,
+                        name,
+                        category,
+                        price_php: pricePHP,
+                        deposit_php: Math.round(pricePHP * 2),
+                        available,
+                        location,
+                        specs: description.slice(0, 160),
+                        description,
+                        image_url: imageUrl
+                    });
+                if (error) throw error;
+                uploadedImagePath = null;
+
+                closeModal('list-item-modal');
+                document.getElementById('list-item-form').reset();
+                clearListingImage();
+                selectedCategory = 'All';
+                renderCategoryPills();
+                await loadSharedListings();
+                showAppStatus('Your listing is live. Renters can now send requests for you to confirm.', 'success');
+                document.getElementById('catalog-section').scrollIntoView({ behavior: 'smooth' });
+            } catch (error) {
+                let message = error.message;
+                if (uploadedImagePath) {
+                    try {
+                        const { error: cleanupError } = await window.rentHubSupabase
+                            .storage
+                            .from('listing-images')
+                            .remove([uploadedImagePath]);
+                        if (cleanupError) message += ` The uploaded photo could not be removed: ${cleanupError.message}`;
+                    } catch (cleanupError) {
+                        message += ` The uploaded photo could not be removed: ${cleanupError.message}`;
+                    }
+                }
+                showAppStatus(`Unable to publish your listing: ${message}`, 'error');
+            } finally {
+                submitButton.disabled = false;
+            }
+        }
+
+        // --- 8. MODAL HELPERS & EVENT LISTENERS ---
+        function closeModal(modalId) {
+            const modal = document.getElementById(modalId);
+            if (!modal) return;
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // Sync desktop and mobile search inputs
+        document.getElementById('search-input-desktop').addEventListener('input', (e) => {
+            searchQuery = e.target.value;
+            document.getElementById('search-input-mobile').value = searchQuery;
+            updateClearSearchButtons();
+            renderCatalog();
+        });
+
+        document.getElementById('search-input-mobile').addEventListener('input', (e) => {
+            searchQuery = e.target.value;
+            document.getElementById('search-input-desktop').value = searchQuery;
+            updateClearSearchButtons();
+            renderCatalog();
+        });
+
+        // Close modals on backdrop click
+        ['compare-modal', 'booking-modal', 'list-item-modal'].forEach(id => {
+            document.getElementById(id).addEventListener('click', (e) => {
+                if (e.target.id === id) closeModal(id);
+            });
+        });
+
+        document.getElementById('bookings-drawer').addEventListener('click', (e) => {
+            if (e.target.id === 'bookings-drawer') closeBookingsDrawer();
+        });
+
+        document.getElementById('owner-requests-drawer').addEventListener('click', (e) => {
+            if (e.target.id === 'owner-requests-drawer') closeOwnerRequestsDrawer();
+        });
+
+        document.getElementById('sign-in-prompt-modal').addEventListener('click', (e) => {
+            if (e.target.id === 'sign-in-prompt-modal') closeSignInPrompt();
+        });
+
+        // Initialize App on Load
+        window.addEventListener('DOMContentLoaded', initializeMarketplace);
+    </script>
+</body>
+</html>

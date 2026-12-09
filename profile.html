@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0f172a">
+    <title>My Profile | RentHub</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabase-client.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: {
+                        brand: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                            900: '#1e3a8a'
+                        }
+                    }
+                }
+            }
+        };
+    </script>
+    <style>
+        *, *::before, *::after { box-sizing: border-box; }
+        html, body { max-width: 100%; overflow-x: hidden; }
+        img, svg { max-width: 100%; }
+        :focus-visible { outline: 3px solid rgba(59, 130, 246, 0.45); outline-offset: 3px; }
+    </style>
+</head>
+<body class="min-h-screen bg-slate-50 font-sans text-slate-900">
+    <header class="border-b border-slate-200 bg-white">
+        <div class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
+            <a href="index.html" class="inline-flex min-h-11 items-center gap-2 text-lg font-extrabold tracking-tight text-slate-900">
+                <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-600 text-white">
+                    <i data-lucide="boxes" class="h-5 w-5"></i>
+                </span>
+                RentHub
+            </a>
+            <div class="flex items-center gap-2">
+                <a href="index.html" class="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                    <i data-lucide="store" class="h-4 w-4"></i>
+                    <span class="hidden sm:inline">Marketplace</span>
+                </a>
+                <button id="sign-out-button" type="button" class="hidden min-h-11 items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                    <i data-lucide="log-out" class="h-4 w-4"></i>
+                    <span>Sign out</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
+        <div id="status-message" class="mb-6 hidden rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="status" aria-live="polite"></div>
+
+        <section id="signed-out-state" class="hidden rounded-2xl border border-slate-200 bg-white px-6 py-12 text-center shadow-sm">
+            <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-700">
+                <i data-lucide="user-round" class="h-7 w-7"></i>
+            </div>
+            <h1 class="mt-4 text-2xl font-extrabold tracking-tight">Sign in to view your profile</h1>
+            <p class="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-600">Your profile shows the listings you have posted on RentHub.</p>
+            <a href="login.html?next=profile.html" class="mt-6 inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-600 px-5 py-3 text-sm font-bold text-white hover:bg-brand-700">
+                Sign in
+            </a>
+        </section>
+
+        <div id="profile-content" class="hidden">
+            <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+                <div class="flex flex-col gap-5 sm:flex-row sm:items-center">
+                    <div id="profile-avatar" class="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-brand-100 text-2xl font-extrabold text-brand-700" aria-hidden="true"></div>
+                    <div class="min-w-0 flex-1">
+                        <p class="text-xs font-bold uppercase tracking-[0.16em] text-brand-700">RentHub member</p>
+                        <h1 id="profile-name" class="mt-1 break-words text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl"></h1>
+                        <p id="profile-email" class="mt-1 break-all text-sm text-slate-500"></p>
+                    </div>
+                    <a href="index.html" class="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 py-3 text-sm font-bold text-white hover:bg-brand-700">
+                        <i data-lucide="plus" class="h-4 w-4"></i>
+                        List an item
+                    </a>
+                </div>
+            </section>
+
+            <section class="mt-8">
+                <div class="mb-5 flex flex-wrap items-end justify-between gap-3">
+                    <div>
+                        <h2 class="text-xl font-extrabold tracking-tight sm:text-2xl">My listings</h2>
+                        <p class="mt-1 text-sm text-slate-600">All the items you have posted, including unavailable listings.</p>
+                    </div>
+                    <p id="listing-count" class="rounded-full bg-slate-200 px-3 py-1 text-sm font-semibold text-slate-700">Loading…</p>
+                </div>
+
+                <div id="listing-loading" class="rounded-2xl border border-slate-200 bg-white px-5 py-10 text-center text-sm text-slate-500">
+                    Loading your listings…
+                </div>
+                <div id="listing-grid" class="hidden grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3"></div>
+                <div id="empty-listings" class="hidden rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
+                    <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
+                        <i data-lucide="package-plus" class="h-7 w-7"></i>
+                    </div>
+                    <h3 class="mt-4 text-lg font-bold">No listings yet</h3>
+                    <p class="mt-1 text-sm text-slate-600">Your posts will appear here after you publish them.</p>
+                    <a href="index.html" class="mt-5 inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-600 px-5 py-3 text-sm font-bold text-white hover:bg-brand-700">
+                        Go to marketplace
+                    </a>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <div id="edit-listing-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 p-3 sm:p-5" role="dialog" aria-modal="true" aria-labelledby="edit-listing-title" onclick="if (event.target === event.currentTarget) closeEditListing()">
+        <div class="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+            <div class="flex items-center justify-between border-b border-slate-200 px-5 py-4 sm:px-6">
+                <div>
+                    <h2 id="edit-listing-title" class="text-lg font-extrabold text-slate-900">Edit listing</h2>
+                    <p class="mt-1 text-xs text-slate-500">Update the details renters see.</p>
+                </div>
+                <button type="button" onclick="closeEditListing()" aria-label="Close edit listing" class="flex h-11 w-11 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100">
+                    <i data-lucide="x" class="h-5 w-5"></i>
+                </button>
+            </div>
+            <form id="edit-listing-form" onsubmit="handleEditListing(event)" class="space-y-4 overflow-y-auto p-5 sm:p-6">
+                <div>
+                    <label for="edit-listing-name" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700">Item name</label>
+                    <input id="edit-listing-name" required maxlength="120" class="min-h-11 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-brand-500 focus:outline-none">
+                </div>
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                        <label for="edit-listing-category" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700">Category</label>
+                        <select id="edit-listing-category" required class="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-brand-500 focus:outline-none">
+                            <option value="Cameras & Gear">Cameras & Gear</option>
+                            <option value="Power Tools">Power Tools</option>
+                            <option value="Appliances">Appliances</option>
+                            <option value="Event Equipment">Event Equipment</option>
+                            <option value="Student Supplies">Student Supplies</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="edit-listing-availability" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700">Availability</label>
+                        <select id="edit-listing-availability" class="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-brand-500 focus:outline-none">
+                            <option value="true">Available</option>
+                            <option value="false">Unavailable</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                        <label for="edit-listing-price" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700">Daily price (PHP)</label>
+                        <input id="edit-listing-price" type="number" required min="50" step="0.01" class="min-h-11 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-brand-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label for="edit-listing-deposit" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700">Security deposit (PHP)</label>
+                        <input id="edit-listing-deposit" type="number" required min="0" step="0.01" class="min-h-11 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-brand-500 focus:outline-none">
+                    </div>
+                </div>
+                <div>
+                    <label for="edit-listing-location" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700">Pickup location</label>
+                    <input id="edit-listing-location" required maxlength="160" class="min-h-11 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-brand-500 focus:outline-none">
+                </div>
+                <div>
+                    <label for="edit-listing-description" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700">Description</label>
+                    <textarea id="edit-listing-description" required maxlength="2000" rows="4" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-brand-500 focus:outline-none"></textarea>
+                </div>
+                <div>
+                    <label for="edit-listing-photo" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700">Replace photo (Optional)</label>
+                    <input id="edit-listing-photo" type="file" accept="image/jpeg,image/png,image/webp" onchange="previewEditPhoto()" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:font-semibold file:text-brand-700">
+                    <p class="mt-1 text-xs text-slate-500">JPEG, PNG, or WebP up to 5 MB. Leave empty to keep the current photo.</p>
+                    <div id="edit-photo-preview" class="mt-3 hidden">
+                        <img id="edit-photo-preview-image" alt="Replacement listing photo preview" class="h-24 w-24 rounded-xl border border-slate-200 object-cover">
+                    </div>
+                </div>
+                <p id="edit-listing-status" class="hidden rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm text-rose-800" role="status" aria-live="polite"></p>
+                <div class="flex flex-col-reverse justify-end gap-2 border-t border-slate-100 pt-4 sm:flex-row">
+                    <button type="button" onclick="closeEditListing()" class="min-h-11 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
+                    <button id="save-listing-button" type="submit" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-brand-700">
+                        <i data-lucide="save" class="h-4 w-4"></i>
+                        Save changes
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const supabaseClient = window.rentHubSupabase;
+        const imageBucket = 'listing-images';
+        let currentUserId = null;
+        let myListings = [];
+        let listingBeingEdited = null;
+        let editPhotoPreviewUrl = null;
+
+        function escapeHTML(value) {
+            return String(value ?? '').replace(/[&<>"']/g, character => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;'
+            })[character]);
+        }
+
+        function showStatus(message) {
+            const status = document.getElementById('status-message');
+            status.textContent = message;
+            status.classList.remove('hidden');
+        }
+
+        function showEditStatus(message) {
+            const status = document.getElementById('edit-listing-status');
+            status.textContent = message;
+            status.classList.remove('hidden');
+        }
+
+        function safeImageUrl(value) {
+            if (!value) return null;
+            try {
+                const url = new URL(value);
+                return url.protocol === 'https:' ? url.href : null;
+            } catch {
+                return null;
+            }
+        }
+
+        function formatPrice(value) {
+            return new Intl.NumberFormat('en-PH', {
+                style: 'currency',
+                currency: 'PHP',
+                maximumFractionDigits: 0
+            }).format(Number(value));
+        }
+
+        function formatDate(value) {
+            const date = new Date(value);
+            return Number.isNaN(date.getTime())
+                ? ''
+                : `Posted ${new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium' }).format(date)}`;
+        }
+
+        function getOwnedImagePath(imageUrl, userId) {
+            if (!imageUrl) return null;
+            try {
+                const url = new URL(imageUrl);
+                const prefix = `/storage/v1/object/public/${imageBucket}/`;
+                if (!url.pathname.startsWith(prefix)) return null;
+                const path = decodeURIComponent(url.pathname.slice(prefix.length));
+                return path.startsWith(`${userId}/`) ? path : null;
+            } catch {
+                return null;
+            }
+        }
+
+        function renderListings(listings) {
+            const grid = document.getElementById('listing-grid');
+            const emptyState = document.getElementById('empty-listings');
+            const loading = document.getElementById('listing-loading');
+            loading.classList.add('hidden');
+            document.getElementById('listing-count').textContent = `${listings.length} ${listings.length === 1 ? 'listing' : 'listings'}`;
+
+            grid.innerHTML = '';
+            if (listings.length === 0) {
+                grid.classList.add('hidden');
+                emptyState.classList.remove('hidden');
+                return;
+            }
+            emptyState.classList.add('hidden');
+
+            grid.innerHTML = listings.map(listing => {
+                const imageUrl = safeImageUrl(listing.image_url);
+                const image = imageUrl
+                    ? `<img src="${escapeHTML(imageUrl)}" alt="${escapeHTML(listing.name)}" loading="lazy" class="absolute inset-0 h-full w-full object-cover" onerror="this.remove()">`
+                    : '';
+                const availabilityClasses = listing.available
+                    ? 'bg-emerald-100 text-emerald-800'
+                    : 'bg-amber-100 text-amber-800';
+
+                return `
+                    <article class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                        <div class="relative aspect-[4/3] overflow-hidden bg-slate-100">
+                            <div class="absolute inset-0 flex items-center justify-center text-slate-400">
+                                <i data-lucide="image" class="h-10 w-10"></i>
+                            </div>
+                            ${image}
+                            <span class="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-xs font-bold text-slate-700 shadow-sm">${escapeHTML(listing.category)}</span>
+                        </div>
+                        <div class="p-4">
+                            <div class="flex items-start justify-between gap-3">
+                                <h3 class="min-w-0 break-words font-bold text-slate-900">${escapeHTML(listing.name)}</h3>
+                                <span class="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${availabilityClasses}">${listing.available ? 'Available' : 'Unavailable'}</span>
+                            </div>
+                            <p class="mt-2 text-sm text-slate-600">${escapeHTML(listing.location)}</p>
+                            <div class="mt-4 flex items-end justify-between gap-3 border-t border-slate-100 pt-3">
+                                <p class="font-extrabold text-slate-900">${formatPrice(listing.price_php)}<span class="ml-1 text-xs font-medium text-slate-500">/day</span></p>
+                                <p class="text-right text-xs text-slate-500">Deposit ${formatPrice(listing.deposit_php)}</p>
+                            </div>
+                            <p class="mt-3 text-xs text-slate-400">${escapeHTML(formatDate(listing.created_at))}</p>
+                            <button type="button" onclick="openEditListing('${escapeHTML(listing.id)}')" class="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-brand-200 bg-brand-50 px-4 py-2.5 text-sm font-bold text-brand-700 hover:bg-brand-100">
+                                <i data-lucide="pencil" class="h-4 w-4"></i>
+                                Edit listing
+                            </button>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+
+            grid.classList.remove('hidden');
+            lucide.createIcons({ root: grid });
+        }
+
+        async function loadMyListings() {
+            const { data, error } = await supabaseClient
+                .from('listings')
+                .select('id, name, category, price_php, deposit_php, available, location, description, image_url, created_at')
+                .eq('owner_id', currentUserId)
+                .order('created_at', { ascending: false });
+            if (error) throw error;
+            myListings = data;
+            renderListings(myListings);
+        }
+
+        function openEditListing(listingId) {
+            listingBeingEdited = myListings.find(listing => listing.id === listingId);
+            if (!listingBeingEdited) {
+                showStatus('That listing could not be found. Refresh your profile and try again.');
+                return;
+            }
+
+            document.getElementById('edit-listing-name').value = listingBeingEdited.name;
+            document.getElementById('edit-listing-category').value = listingBeingEdited.category;
+            document.getElementById('edit-listing-availability').value = String(listingBeingEdited.available);
+            document.getElementById('edit-listing-price').value = String(listingBeingEdited.price_php);
+            document.getElementById('edit-listing-deposit').value = String(listingBeingEdited.deposit_php);
+            document.getElementById('edit-listing-location').value = listingBeingEdited.location;
+            document.getElementById('edit-listing-description').value = listingBeingEdited.description;
+            clearEditPhoto();
+            document.getElementById('edit-listing-status').classList.add('hidden');
+
+            const modal = document.getElementById('edit-listing-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons({ root: modal });
+            document.getElementById('edit-listing-name').focus();
+        }
+
+        function closeEditListing() {
+            if (document.getElementById('save-listing-button').disabled) return;
+            const modal = document.getElementById('edit-listing-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            listingBeingEdited = null;
+            clearEditPhoto();
+            document.getElementById('edit-listing-status').classList.add('hidden');
+        }
+
+        function clearEditPhoto() {
+            document.getElementById('edit-listing-photo').value = '';
+            document.getElementById('edit-photo-preview').classList.add('hidden');
+            document.getElementById('edit-photo-preview-image').removeAttribute('src');
+            if (editPhotoPreviewUrl) {
+                URL.revokeObjectURL(editPhotoPreviewUrl);
+                editPhotoPreviewUrl = null;
+            }
+        }
+
+        function previewEditPhoto() {
+            const input = document.getElementById('edit-listing-photo');
+            const file = input.files[0];
+            const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+            if (editPhotoPreviewUrl) {
+                URL.revokeObjectURL(editPhotoPreviewUrl);
+                editPhotoPreviewUrl = null;
+            }
+            if (!file) {
+                document.getElementById('edit-photo-preview').classList.add('hidden');
+                return;
+            }
+            if (!allowedTypes.includes(file.type) || file.size > 5 * 1024 * 1024) {
+                clearEditPhoto();
+                showEditStatus('Choose a JPEG, PNG, or WebP photo no larger than 5 MB.');
+                return;
+            }
+
+            editPhotoPreviewUrl = URL.createObjectURL(file);
+            document.getElementById('edit-photo-preview-image').src = editPhotoPreviewUrl;
+            document.getElementById('edit-photo-preview').classList.remove('hidden');
+        }
+
+        async function handleEditListing(event) {
+            event.preventDefault();
+            if (!listingBeingEdited || !currentUserId) return;
+
+            const saveButton = document.getElementById('save-listing-button');
+            const imageFile = document.getElementById('edit-listing-photo').files[0];
+            const oldImagePath = getOwnedImagePath(listingBeingEdited.image_url, currentUserId);
+            const name = document.getElementById('edit-listing-name').value.trim();
+            const category = document.getElementById('edit-listing-category').value;
+            const location = document.getElementById('edit-listing-location').value.trim();
+            const description = document.getElementById('edit-listing-description').value.trim();
+            const price = Number(document.getElementById('edit-listing-price').value);
+            const deposit = Number(document.getElementById('edit-listing-deposit').value);
+            let uploadedImagePath = null;
+            let imageUrl = listingBeingEdited.image_url;
+            saveButton.disabled = true;
+            saveButton.textContent = 'Saving…';
+
+            try {
+                if (!name || !location || !description || !Number.isFinite(price) || price < 50 || !Number.isFinite(deposit) || deposit < 0) {
+                    throw new Error('Add a name, location, and description, plus a daily price of at least PHP 50 and a non-negative deposit.');
+                }
+
+                if (imageFile) {
+                    const extensionByType = {
+                        'image/jpeg': 'jpg',
+                        'image/png': 'png',
+                        'image/webp': 'webp'
+                    };
+                    const extension = extensionByType[imageFile.type];
+                    if (!extension || imageFile.size > 5 * 1024 * 1024) {
+                        throw new Error('Choose a JPEG, PNG, or WebP photo no larger than 5 MB.');
+                    }
+
+                    uploadedImagePath = `${currentUserId}/${crypto.randomUUID()}.${extension}`;
+                    const { error: uploadError } = await supabaseClient
+                        .storage
+                        .from(imageBucket)
+                        .upload(uploadedImagePath, imageFile, {
+                            cacheControl: '3600',
+                            contentType: imageFile.type,
+                            upsert: false
+                        });
+                    if (uploadError) throw new Error(`Photo upload failed: ${uploadError.message}`);
+                    imageUrl = supabaseClient.storage.from(imageBucket).getPublicUrl(uploadedImagePath).data.publicUrl;
+                }
+
+                const { data, error } = await supabaseClient
+                    .from('listings')
+                    .update({
+                        name,
+                        category,
+                        price_php: price,
+                        deposit_php: deposit,
+                        available: document.getElementById('edit-listing-availability').value === 'true',
+                        location,
+                        specs: description.slice(0, 160),
+                        description,
+                        image_url: imageUrl
+                    })
+                    .eq('id', listingBeingEdited.id)
+                    .eq('owner_id', currentUserId)
+                    .select('id')
+                    .maybeSingle();
+                if (error) throw error;
+                if (!data) throw new Error('The listing was not updated. It may have been removed or you may no longer own it.');
+                uploadedImagePath = null;
+            } catch (error) {
+                let message = error.message;
+                if (uploadedImagePath) {
+                    try {
+                        const { error: cleanupError } = await supabaseClient.storage.from(imageBucket).remove([uploadedImagePath]);
+                        if (cleanupError) message += ` The replacement photo could not be removed: ${cleanupError.message}`;
+                    } catch (cleanupError) {
+                        message += ` The replacement photo could not be removed: ${cleanupError.message}`;
+                    }
+                }
+                showEditStatus(`Unable to update listing: ${message}`);
+                saveButton.disabled = false;
+                saveButton.innerHTML = '<i data-lucide="save" class="h-4 w-4"></i>Save changes';
+                lucide.createIcons({ root: saveButton });
+                return;
+            }
+
+            document.getElementById('save-listing-button').disabled = false;
+            closeEditListing();
+            let cleanupMessage = '';
+            if (imageFile && oldImagePath) {
+                try {
+                    const { error } = await supabaseClient.storage.from(imageBucket).remove([oldImagePath]);
+                    if (error) cleanupMessage = ` The previous photo could not be removed: ${error.message}`;
+                } catch (error) {
+                    cleanupMessage = ` The previous photo could not be removed: ${error.message}`;
+                }
+            }
+
+            try {
+                await loadMyListings();
+                showStatus(`Listing updated successfully.${cleanupMessage}`);
+            } catch (error) {
+                showStatus(`Listing updated, but the profile could not refresh: ${error.message}${cleanupMessage}`);
+            } finally {
+                saveButton.disabled = false;
+                saveButton.innerHTML = '<i data-lucide="save" class="h-4 w-4"></i>Save changes';
+                lucide.createIcons({ root: saveButton });
+            }
+        }
+
+        async function signOut() {
+            try {
+                const { error } = await supabaseClient.auth.signOut();
+                if (error) {
+                    showStatus(`Unable to sign out: ${error.message}`);
+                    return;
+                }
+                window.location.assign('index.html');
+            } catch (error) {
+                showStatus(`Unable to sign out: ${error.message}`);
+            }
+        }
+
+        async function initializeProfile() {
+            try {
+                const { data, error } = await supabaseClient.auth.getSession();
+                if (error) throw error;
+
+                const user = data.session?.user;
+                if (!user) {
+                    document.getElementById('signed-out-state').classList.remove('hidden');
+                    document.getElementById('listing-loading').classList.add('hidden');
+                    document.getElementById('listing-count').textContent = '0 listings';
+                    lucide.createIcons();
+                    return;
+                }
+
+                document.getElementById('profile-content').classList.remove('hidden');
+                document.getElementById('sign-out-button').classList.remove('hidden');
+                document.getElementById('sign-out-button').classList.add('inline-flex');
+                const metadataName = user.user_metadata?.display_name;
+                const displayName = (typeof metadataName === 'string' && metadataName.trim())
+                    || (typeof user.email === 'string' && user.email.split('@')[0])
+                    || 'RentHub member';
+                document.getElementById('profile-name').textContent = displayName;
+                document.getElementById('profile-email').textContent = user.email || '';
+                document.getElementById('profile-avatar').textContent = Array.from(displayName.trim())[0]?.toUpperCase() || 'R';
+                currentUserId = user.id;
+                await loadMyListings();
+            } catch (error) {
+                document.getElementById('listing-loading').classList.add('hidden');
+                document.getElementById('listing-count').textContent = 'Unavailable';
+                showStatus(`Your profile could not be loaded: ${error.message}`);
+            }
+        }
+
+        document.getElementById('sign-out-button').addEventListener('click', signOut);
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && !document.getElementById('edit-listing-modal').classList.contains('hidden')) {
+                closeEditListing();
+            }
+        });
+        window.addEventListener('DOMContentLoaded', initializeProfile);
+        lucide.createIcons();
+    </script>
+</body>
+</html>
