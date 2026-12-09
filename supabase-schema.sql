@@ -76,7 +76,6 @@ create table if not exists public.booking_requests (
     status text not null default 'pending'
         check (status in ('pending', 'accepted', 'declined', 'cancelled')),
     created_at timestamptz not null default now(),
-    check (end_date > start_date),
     check (renter_id <> owner_id)
 );
 
@@ -97,9 +96,37 @@ create table if not exists public.booking_change_requests (
     note text not null default '' check (char_length(note) <= 500),
     status text not null default 'pending' check (status in ('pending', 'accepted', 'declined')),
     created_at timestamptz not null default now(),
-    responded_at timestamptz,
-    check (kind = 'cancel' or (new_start_date is not null and new_end_date is not null and new_end_date > new_start_date))
+    responded_at timestamptz
 );
+
+-- Return dates are inclusive: a same-day rental (return date = start date) is allowed.
+-- Replace the older "end after start" checks with named ones that allow the same day.
+do $$
+declare
+    old_check record;
+begin
+    for old_check in
+        select conname, conrelid::regclass as table_name
+        from pg_constraint
+        where contype = 'c'
+            and conrelid in ('public.booking_requests'::regclass, 'public.booking_change_requests'::regclass)
+            and (pg_get_constraintdef(oid) like '%(end_date > start_date)%'
+                or pg_get_constraintdef(oid) like '%(new_end_date > new_start_date)%')
+    loop
+        execute format('alter table %s drop constraint %I', old_check.table_name, old_check.conname);
+    end loop;
+end;
+$$;
+
+alter table public.booking_requests drop constraint if exists booking_requests_dates_check;
+alter table public.booking_requests
+    add constraint booking_requests_dates_check check (end_date >= start_date);
+alter table public.booking_change_requests drop constraint if exists booking_change_requests_dates_check;
+alter table public.booking_change_requests
+    add constraint booking_change_requests_dates_check check (
+        kind = 'cancel'
+        or (new_start_date is not null and new_end_date is not null and new_end_date >= new_start_date)
+    );
 
 create unique index if not exists booking_change_requests_one_pending_idx
 on public.booking_change_requests (booking_id) where status = 'pending';
@@ -161,7 +188,7 @@ as $$
     select requests.listing_id, max(requests.end_date) as rented_until
     from public.booking_requests as requests
     where requests.status in ('pending', 'accepted')
-        and requests.end_date > current_date
+        and requests.end_date >= current_date
     group by requests.listing_id;
 $$;
 
@@ -176,7 +203,7 @@ stable
 security definer
 set search_path = ''
 as $$
-    select p_end_date > p_start_date
+    select p_end_date >= p_start_date
         and exists (
             select 1
             from public.listings
@@ -189,7 +216,7 @@ as $$
             from public.booking_requests
             where listing_id = p_listing_id
                 and status in ('pending', 'accepted')
-                and end_date > current_date
+                and end_date >= current_date
         );
 $$;
 
@@ -213,7 +240,7 @@ begin
         from public.booking_requests as existing
         where existing.listing_id = new.listing_id
             and existing.status in ('pending', 'accepted')
-            and existing.end_date > current_date
+            and existing.end_date >= current_date
     ) then
         raise exception 'This listing is already booked. It becomes available again after the current rental ends.';
     end if;
@@ -224,8 +251,8 @@ begin
         from public.booking_requests as existing
         where existing.listing_id = new.listing_id
             and existing.status = 'accepted'
-            and existing.start_date < new.end_date
-            and existing.end_date > new.start_date
+            and existing.start_date <= new.end_date
+            and existing.end_date >= new.start_date
             and existing.id <> new.id
     ) then
         raise exception 'This listing is unavailable for the selected dates.';
@@ -325,8 +352,8 @@ begin
         update public.booking_requests
         set start_date = change_request.new_start_date,
             end_date = change_request.new_end_date,
-            days = change_request.new_end_date - change_request.new_start_date,
-            total_php = round((daily_rate * (change_request.new_end_date - change_request.new_start_date) * 1.05) + security_deposit, 2)
+            days = greatest(change_request.new_end_date - change_request.new_start_date, 1),
+            total_php = round((daily_rate * greatest(change_request.new_end_date - change_request.new_start_date, 1) * 1.05) + security_deposit, 2)
         where id = booking.id;
     end if;
 
@@ -362,7 +389,7 @@ begin
     if not found or booking.owner_id <> (select auth.uid()) then
         raise exception 'This booking could not be found.';
     end if;
-    if booking.status not in ('pending', 'accepted') or booking.end_date <= current_date then
+    if booking.status not in ('pending', 'accepted') or booking.end_date < current_date then
         raise exception 'This booking is no longer active.';
     end if;
 
@@ -371,14 +398,14 @@ begin
         set status = 'cancelled'
         where id = booking.id;
     else
-        if p_start_date is null or p_end_date is null or p_end_date <= p_start_date then
-            raise exception 'Choose a return date after the start date.';
+        if p_start_date is null or p_end_date is null or p_end_date < p_start_date then
+            raise exception 'The return date cannot be before the start date.';
         end if;
         if p_start_date < current_date and p_start_date <> booking.start_date then
             raise exception 'The new start date cannot be in the past.';
         end if;
-        if p_end_date <= current_date then
-            raise exception 'The new return date must be after today.';
+        if p_end_date < current_date then
+            raise exception 'The new return date cannot be in the past.';
         end if;
 
         select price_php, deposit_php
@@ -389,8 +416,8 @@ begin
         update public.booking_requests
         set start_date = p_start_date,
             end_date = p_end_date,
-            days = p_end_date - p_start_date,
-            total_php = round((daily_rate * (p_end_date - p_start_date) * 1.05) + security_deposit, 2)
+            days = greatest(p_end_date - p_start_date, 1),
+            total_php = round((daily_rate * greatest(p_end_date - p_start_date, 1) * 1.05) + security_deposit, 2)
         where id = booking.id;
     end if;
 
@@ -459,7 +486,7 @@ begin
         raise exception 'This listing is no longer available for rental requests.';
     end if;
 
-    new.days := new.end_date - new.start_date;
+    new.days := greatest(new.end_date - new.start_date, 1);
     new.total_php := round((daily_rate * new.days * 1.05) + security_deposit, 2);
     return new;
 end;
@@ -562,7 +589,7 @@ with check (
             and booking_requests.renter_id = rental_reviews.renter_id
             and booking_requests.owner_id = rental_reviews.owner_id
             and booking_requests.status = 'accepted'
-            and booking_requests.end_date <= current_date
+            and booking_requests.end_date < current_date
     )
 );
 
@@ -627,7 +654,7 @@ with check (
             and booking_requests.renter_id = booking_change_requests.renter_id
             and booking_requests.owner_id = booking_change_requests.owner_id
             and booking_requests.status in ('pending', 'accepted')
-            and booking_requests.end_date > current_date
+            and booking_requests.end_date >= current_date
     )
 );
 
