@@ -194,7 +194,6 @@
         'Verified Owners & Reviews': 'Mga Beripikadong May-ari at Review',
         'Verified Renter Reviews': 'Mga Beripikadong Review ng Umuupa',
         'Vehicles & Mobility': 'Sasakyan at Mobilidad',
-        'View Profile': 'Tingnan ang profile',
         'Listing': 'Mga listahan',
         'Welcome to RentHub': 'Maligayang pagdating sa RentHub',
         'Without Buying.': 'Nang Hindi Bumibili.',

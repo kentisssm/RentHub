@@ -1011,6 +1011,13 @@ create policy "Members can view their own documents"
 on public.profile_documents for select to authenticated
 using (user_id = (select auth.uid()));
 
+-- Profile photos are shown as members' avatars, so everyone can see them unless a review rejected
+-- them. Signatures stay private to their owner.
+drop policy if exists "Anyone can view profile photos" on public.profile_documents;
+create policy "Anyone can view profile photos"
+on public.profile_documents for select to anon, authenticated
+using (kind = 'photo' and status <> 'rejected');
+
 drop policy if exists "Members can add their own documents" on public.profile_documents;
 create policy "Members can add their own documents"
 on public.profile_documents for insert to authenticated
@@ -1029,6 +1036,7 @@ using (user_id = (select auth.uid()));
 
 revoke all on public.profile_documents from anon, authenticated;
 grant select, delete on public.profile_documents to authenticated;
+grant select on public.profile_documents to anon;
 grant insert (user_id, kind, file_path, width, height, size_bytes) on public.profile_documents to authenticated;
 grant update (user_id, kind, file_path, width, height, size_bytes) on public.profile_documents to authenticated;
 
@@ -1060,6 +1068,19 @@ on storage.objects for select to authenticated
 using (
     bucket_id = 'profile-documents'
     and (storage.foldername(name))[1] = (select auth.uid())::text
+);
+
+drop policy if exists "Anyone can view profile photos" on storage.objects;
+create policy "Anyone can view profile photos"
+on storage.objects for select to anon, authenticated
+using (
+    bucket_id = 'profile-documents'
+    and exists (
+        select 1 from public.profile_documents as documents
+        where documents.file_path = storage.objects.name
+            and documents.kind = 'photo'
+            and documents.status <> 'rejected'
+    )
 );
 
 drop policy if exists "Members can replace their own profile documents" on storage.objects;

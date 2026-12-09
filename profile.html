@@ -15,6 +15,7 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase-client.js"></script>
     <script src="renthub-photos.js"></script>
+    <script src="renthub-avatars.js"></script>
     <script src="renthub-dialog.js"></script>
     <script src="renthub-i18n.js" defer></script>
     <script>
@@ -94,7 +95,7 @@
             <nav class="mb-6 inline-flex gap-2 rounded-xl border border-slate-300/80 bg-slate-200/70 p-1.5" aria-label="Profile sections">
                 <a id="tab-profile" href="profile.html" class="inline-flex min-h-10 items-center gap-2 rounded-lg px-5 text-sm font-semibold">
                     <i data-lucide="user-round" class="h-4 w-4"></i>
-                    View Profile
+                    Profile
                 </a>
                 <a id="tab-listings" href="profile.html?view=listings" class="inline-flex min-h-10 items-center gap-2 rounded-lg px-5 text-sm font-semibold">
                     <i data-lucide="package" class="h-4 w-4"></i>
@@ -105,7 +106,7 @@
             <div id="profile-view">
             <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
                 <div class="flex flex-col gap-5 sm:flex-row sm:items-center">
-                    <div id="profile-avatar" class="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-brand-100 text-2xl font-extrabold text-brand-700" aria-hidden="true"></div>
+                    <div id="profile-avatar" class="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-brand-100 text-2xl font-extrabold text-brand-700" aria-hidden="true"></div>
                     <div class="min-w-0 flex-1">
                         <p class="text-xs font-bold uppercase tracking-[0.16em] text-brand-700">RentHub member</p>
                         <h1 id="profile-name" class="mt-1 break-words text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl"></h1>
@@ -353,21 +354,21 @@
                     : 'bg-amber-100 text-amber-800';
 
                 return `
-                    <article class="overflow-hidden rounded-2xl border border-slate-300/80 border-t-4 ${availableNow ? 'border-t-emerald-500' : 'border-t-amber-500'} bg-white shadow-md shadow-slate-900/[0.06] transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:border-brand-300">
-                        <div class="relative aspect-[4/3] overflow-hidden bg-slate-100">
+                    <article class="flex h-full flex-col overflow-hidden rounded-2xl border border-slate-300/80 border-t-4 ${availableNow ? 'border-t-emerald-500' : 'border-t-amber-500'} bg-white shadow-md shadow-slate-900/[0.06] transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:border-brand-300">
+                        <div class="relative aspect-[4/3] shrink-0 overflow-hidden bg-slate-100">
                             <div class="absolute inset-0 flex items-center justify-center text-slate-400">
                                 <i data-lucide="image" class="h-10 w-10"></i>
                             </div>
                             ${image}
                             <span class="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-xs font-bold text-slate-700 shadow-sm">${escapeHTML(listing.category)}</span>
                         </div>
-                        <div class="p-4">
+                        <div class="flex flex-1 flex-col p-4">
                             <div class="flex items-start justify-between gap-3">
                                 <h3 class="min-w-0 break-words font-bold text-slate-900">${escapeHTML(listing.name)}</h3>
                                 <span class="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${availabilityClasses}">${escapeHTML(availabilityLabel)}</span>
                             </div>
-                            <p class="mt-2 text-sm text-slate-600">${escapeHTML(listing.location)}</p>
-                            <div class="mt-4 flex items-end justify-between gap-3 border-t border-slate-100 pt-3">
+                            <p class="mb-4 mt-2 text-sm text-slate-600">${escapeHTML(listing.location)}</p>
+                            <div class="mt-auto flex items-end justify-between gap-3 border-t border-slate-100 pt-3">
                                 <p class="font-extrabold text-slate-900">${formatPrice(listing.price_php)}<span class="ml-1 text-xs font-medium text-slate-500">/day</span></p>
                                 <p class="text-right text-xs text-slate-500">Deposit ${formatPrice(listing.deposit_php)}</p>
                             </div>
@@ -746,6 +747,7 @@
             }
             documentsAvailable = true;
             showDocumentsStatus('');
+            refreshProfileAvatar(data.find(row => row.kind === 'photo') || null);
             for (const kind of Object.keys(documentKinds)) {
                 const saved = data.find(row => row.kind === kind) || null;
                 documentState[kind].saved = saved;
@@ -756,6 +758,19 @@
                 }
             }
             renderDocuments();
+        }
+
+        // The name card shows the member's photo (unless a review rejected it), otherwise their initial.
+        async function refreshProfileAvatar(photoRow) {
+            const avatar = document.getElementById('profile-avatar');
+            const name = document.getElementById('profile-name').textContent;
+            window.rentHubAvatars.forget(currentUserId);
+            if (!photoRow || photoRow.status === 'rejected') {
+                avatar.textContent = window.rentHubAvatars.initialOf(name);
+                return;
+            }
+            await window.rentHubAvatars.loadProfilePhotos(supabaseClient, [currentUserId]);
+            window.rentHubAvatars.fillAvatar(avatar, name, window.rentHubAvatars.photoFor(currentUserId));
         }
 
         async function saveDocument(kind) {

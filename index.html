@@ -18,6 +18,7 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase-client.js"></script>
     <script src="renthub-photos.js"></script>
+    <script src="renthub-avatars.js"></script>
     <script src="renthub-dialog.js"></script>
     <script src="renthub-i18n.js" defer></script>
     <script>
@@ -594,7 +595,7 @@
                                 <div class="mt-3 grid grid-cols-2 gap-2">
                                     <a href="profile.html" class="flex min-h-10 items-center justify-center gap-2 rounded-lg bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-slate-200 hover:bg-slate-100">
                                         <i data-lucide="user-round" class="h-4 w-4"></i>
-                                        View Profile
+                                        Profile
                                     </a>
                                     <a href="profile.html?view=listings" class="flex min-h-10 items-center justify-center gap-2 rounded-lg bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-slate-200 hover:bg-slate-100">
                                         <i data-lucide="package" class="h-4 w-4"></i>
@@ -1457,6 +1458,15 @@
             document.getElementById('profile-menu-email').textContent = currentUser?.email || '';
             document.getElementById('profile-menu-avatar').textContent = initial;
             document.getElementById('profile-button-avatar').textContent = initial;
+            if (!currentUser) return;
+            // Swap the initial for the member's uploaded profile photo, when they have one.
+            const userId = currentUser.id;
+            window.rentHubAvatars.loadProfilePhotos(window.rentHubSupabase, [userId]).then(() => {
+                const photo = window.rentHubAvatars.photoFor(userId);
+                if (!photo || currentUser?.id !== userId) return;
+                window.rentHubAvatars.fillAvatar(document.getElementById('profile-menu-avatar'), name, photo);
+                window.rentHubAvatars.fillAvatar(document.getElementById('profile-button-avatar'), name, photo);
+            });
         }
 
         function openSettingsModal() {
@@ -1726,6 +1736,9 @@
             }
             renderCatalog();
             renderCartDrawer();
+            // Owners' profile photos arrive a moment later; redraw the cards once they do.
+            window.rentHubAvatars.loadProfilePhotos(window.rentHubSupabase, sharedListings.map(listing => listing.ownerId))
+                .then(found => { if (found) renderCatalog(); });
         }
 
         async function refreshCurrentlyRentedListings() {
@@ -2672,40 +2685,6 @@
         }
 
         // Owner deletes one of their listings from the marketplace (bookings, reviews and chats cascade).
-        async function deleteOwnListing(itemId) {
-            if (!requireSignIn('delete a listing')) return;
-            const item = rentalItems.find(listing => listing.id === itemId);
-            if (!item?.backendListingId || item.ownerId !== currentUser.id) return;
-            const booked = currentlyRentedListingIds.has(String(item.backendListingId));
-            const confirmed = await showConfirmDialog({
-                title: 'Delete this listing?',
-                message: booked
-                    ? `"${item.name}" is currently booked. Deleting it also removes that booking and its chats. This can't be undone.`
-                    : `"${item.name}" will be deleted permanently, along with its bookings, reviews and chats.`,
-                confirmText: 'Delete listing',
-                tone: 'danger'
-            });
-            if (!confirmed) return;
-            try {
-                const { error } = await window.rentHubSupabase
-                    .from('listings')
-                    .delete()
-                    .eq('id', item.backendListingId)
-                    .eq('owner_id', currentUser.id);
-                if (error) throw error;
-                const imagePaths = (item.images || [item.image])
-                    .map(url => window.rentHubPhotos.ownedPhotoPath(url, currentUser.id))
-                    .filter(Boolean);
-                const imageError = await window.rentHubPhotos.removeListingPhotos(window.rentHubSupabase, imagePaths);
-                if (imageError) showAppStatus(`Listing deleted, but its photos could not be removed: ${imageError}`, 'error');
-                compareIds = compareIds.filter(id => id !== item.id);
-                updateCompareUI();
-                await loadSharedListings();
-            } catch (error) {
-                showAppStatus(`Unable to delete this listing: ${error.message}`, 'error');
-            }
-        }
-
         // Finds (or creates) the renter's conversation with an owner about one listing, then opens it.
         // Returns true when the conversation is open.
         async function openConversationWithOwner(listingId, ownerId) {
@@ -2986,7 +2965,7 @@
 
                                 <!-- Owner with Verified Badge -->
                                 <div class="mt-3 flex items-center gap-2 text-xs">
-                                    <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-100 text-[11px] font-bold text-brand-700" aria-hidden="true">${escapeHTML((Array.from(item.owner.trim())[0] || 'R').toUpperCase())}</span>
+                                    <span class="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand-100 text-[11px] font-bold text-brand-700" aria-hidden="true">${window.rentHubAvatars.avatarContent(item.owner, window.rentHubAvatars.photoFor(item.ownerId))}</span>
                                     <span class="min-w-0 truncate font-semibold text-slate-700">${escapeHTML(item.owner)}</span>
                                     ${item.verified && !item.isSample ? `
                                         <span class="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[10px] font-bold text-sky-700" title="Identity & Equipment Verified">
@@ -3009,6 +2988,13 @@
                                     ${formatPrice(item.depositPHP)} deposit
                                 </span>
                             </div>
+                            ${isOwnListing ? `
+                            <a href="profile.html?view=listings" class="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border-2 border-brand-200 bg-brand-50 px-4 text-sm font-bold text-brand-700 transition-colors hover:border-brand-300 hover:bg-brand-100">
+                                <i data-lucide="package" class="h-4 w-4"></i>
+                                <span>Your listing</span>
+                                <i data-lucide="arrow-right" class="h-4 w-4"></i>
+                            </a>
+                            ` : `
                             <button
                                 onclick="openBookingModal('${escapeHTML(item.id)}')"
                                 ${canRequestRental ? '' : 'disabled'}
@@ -3018,19 +3004,10 @@
                                     : 'cursor-not-allowed border border-slate-200 bg-slate-100 text-slate-500'
                                 }"
                             >
-                                <span>${item.isSample ? 'Example' : isOwnListing ? 'Your listing' : availableNow ? 'Request to rent' : escapeHTML(unavailableLabel(item))}</span>
-                                <i data-lucide="${canRequestRental ? 'arrow-right' : isOwnListing ? 'user-round' : 'clock'}" class="h-4 w-4"></i>
+                                <span>${item.isSample ? 'Example' : availableNow ? 'Request to rent' : escapeHTML(unavailableLabel(item))}</span>
+                                <i data-lucide="${canRequestRental ? 'arrow-right' : 'clock'}" class="h-4 w-4"></i>
                             </button>
-                            ${isOwnListing ? `
-                            <div class="grid grid-cols-2 gap-2">
-                                <a href="profile.html?view=listings" class="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100">
-                                    <i data-lucide="pencil" class="h-3.5 w-3.5"></i>Edit
-                                </a>
-                                <button type="button" onclick="deleteOwnListing('${escapeHTML(item.id)}')" class="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-white px-2 text-xs font-semibold text-rose-600 transition-colors hover:bg-rose-50">
-                                    <i data-lucide="trash-2" class="h-3.5 w-3.5"></i>Delete
-                                </button>
-                            </div>
-                            ` : `
+
                             <div class="grid grid-cols-2 gap-2">
                                 <button type="button" onclick="toggleCartItem('${escapeHTML(item.backendListingId || '')}')" ${canAddToCart ? '' : 'disabled'} class="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border px-2 text-xs font-semibold transition-colors ${canAddToCart ? inCart ? 'border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100' : 'border-slate-300 bg-white text-slate-700 hover:border-brand-300 hover:bg-slate-50' : 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400'}">
                                     <i data-lucide="${inCart ? 'check' : 'shopping-cart'}" class="h-3.5 w-3.5"></i>${inCart ? 'In Cart' : 'Add to Cart'}
@@ -4373,7 +4350,7 @@
                     </div>
 
                     <div class="flex items-center gap-3 rounded-2xl border border-slate-200 p-3.5">
-                        <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-100 text-base font-bold text-brand-700" aria-hidden="true">${escapeHTML((Array.from(item.owner.trim())[0] || 'R').toUpperCase())}</span>
+                        <span class="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand-100 text-base font-bold text-brand-700" aria-hidden="true">${window.rentHubAvatars.avatarContent(item.owner, window.rentHubAvatars.photoFor(item.ownerId))}</span>
                         <div class="min-w-0 flex-1">
                             <p class="text-xs text-slate-500">${isOwnListing ? 'Your listing' : 'Listed by'}</p>
                             <p class="flex items-center gap-1.5 truncate text-sm font-bold text-slate-900">${escapeHTML(item.owner)}
@@ -4406,10 +4383,10 @@
 
                 <div class="sticky bottom-0 space-y-2 border-t border-slate-200 bg-white p-4 sm:px-7">
                     ${isOwnListing ? `
-                        <div class="grid grid-cols-2 gap-2">
-                            <a href="profile.html?view=listings" class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-700 hover:bg-slate-100"><i data-lucide="pencil" class="h-4 w-4"></i>Edit listing</a>
-                            <button type="button" onclick="const id = detailItemId; closeListingDetail(); deleteOwnListing(id)" class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-white text-sm font-semibold text-rose-600 hover:bg-rose-50"><i data-lucide="trash-2" class="h-4 w-4"></i>Delete</button>
-                        </div>
+                        <a href="profile.html?view=listings" class="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border-2 border-brand-200 bg-brand-50 px-4 text-sm font-bold text-brand-700 transition-colors hover:border-brand-300 hover:bg-brand-100 min-h-12">
+                            <i data-lucide="package" class="h-4 w-4"></i>Your listing
+                            <i data-lucide="arrow-right" class="h-4 w-4"></i>
+                        </a>
                     ` : `
                         <button type="button" ${canRequest ? '' : 'disabled'} onclick="const id = detailItemId; closeListingDetail(); openBookingModal(id)"
                             class="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-sm font-bold transition ${canRequest ? 'bg-brand-600 text-white shadow-md shadow-brand-600/25 hover:bg-brand-700' : 'cursor-not-allowed border border-slate-200 bg-slate-100 text-slate-500'}">
