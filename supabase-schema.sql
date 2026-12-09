@@ -121,7 +121,8 @@ create index if not exists booking_requests_owner_status_idx on public.booking_r
 create index if not exists booking_requests_renter_created_idx on public.booking_requests (renter_id, created_at desc);
 create index if not exists messages_conversation_created_idx on public.messages (conversation_id, created_at);
 
--- A listing counts as rented from the moment the owner accepts a request until its return date.
+-- A listing is booked from the moment someone sends a request (pending) or it is accepted,
+-- until its return date. Declined or cancelled requests free it again.
 -- The return type changed (rented_until added), so the old version must be dropped first.
 drop function if exists public.get_currently_rented_listing_ids();
 create function public.get_currently_rented_listing_ids()
@@ -133,7 +134,7 @@ set search_path = ''
 as $$
     select requests.listing_id, max(requests.end_date) as rented_until
     from public.booking_requests as requests
-    where requests.status = 'accepted'
+    where requests.status in ('pending', 'accepted')
         and requests.end_date > current_date
     group by requests.listing_id;
 $$;
@@ -156,13 +157,13 @@ as $$
             where id = p_listing_id
                 and available
         )
+        -- While booked (pending or accepted, not yet returned) nobody else can book it.
         and not exists (
             select 1
             from public.booking_requests
             where listing_id = p_listing_id
-                and status = 'accepted'
-                and start_date < p_end_date
-                and end_date > p_start_date
+                and status in ('pending', 'accepted')
+                and end_date > current_date
         );
 $$;
 
@@ -180,6 +181,18 @@ begin
 
     perform pg_advisory_xact_lock(hashtextextended(new.listing_id::text, 0));
 
+    -- New requests: the listing must not already be booked by anyone until its return date.
+    if tg_op = 'INSERT' and exists (
+        select 1
+        from public.booking_requests as existing
+        where existing.listing_id = new.listing_id
+            and existing.status in ('pending', 'accepted')
+            and existing.end_date > current_date
+    ) then
+        raise exception 'This listing is already booked. It becomes available again after the current rental ends.';
+    end if;
+
+    -- Accepting: never allow two accepted rentals with overlapping dates.
     if exists (
         select 1
         from public.booking_requests as existing

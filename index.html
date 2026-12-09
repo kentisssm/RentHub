@@ -430,7 +430,7 @@
                     <div id="profile-menu-container" class="relative hidden">
                         <button id="nav-profile" type="button" onclick="toggleProfileMenu()" aria-label="Open account menu" aria-haspopup="true" aria-expanded="false" aria-controls="profile-menu" class="relative flex h-10 w-10 items-center justify-center rounded-full bg-white p-0 transition-colors hover:bg-slate-100">
                             <span id="profile-button-avatar" class="flex h-9 w-9 items-center justify-center rounded-full bg-brand-100 text-sm font-bold text-brand-700">R</span>
-                            <span id="profile-rentals-badge" class="absolute -right-1 -top-1 hidden min-h-4 min-w-4 items-center justify-center rounded-full border border-white bg-emerald-600 px-1 text-[9px] font-bold leading-none text-white" title="Active rentals">0</span>
+                            <span id="profile-rentals-badge" class="absolute -right-1 -top-1 hidden min-h-4 min-w-4 items-center justify-center rounded-full border border-white bg-rose-600 px-1 text-[9px] font-bold leading-none text-white" title="Active rentals">0</span>
                             <span aria-hidden="true" class="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full border border-white bg-slate-100 text-slate-600 shadow-sm">
                                 <i data-lucide="chevron-down" class="h-3 w-3"></i>
                             </span>
@@ -458,7 +458,7 @@
                             <button id="nav-owner-requests" type="button" onclick="closeProfileMenu(); openOwnerRequestsDrawer()" class="hidden min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50">
                                 <i data-lucide="inbox" class="h-5 w-5 text-slate-500"></i>
                                 <span class="flex-1">Rental Requests</span>
-                                <span id="owner-requests-badge" class="inline-flex min-w-5 items-center justify-center rounded-full bg-amber-100 px-1.5 py-0.5 text-xs font-bold leading-none text-amber-700">0</span>
+                                <span id="owner-requests-badge" class="hidden min-w-5 items-center justify-center rounded-full bg-amber-100 px-1.5 py-0.5 text-xs font-bold leading-none text-amber-700">0</span>
                             </button>
                             <button type="button" onclick="closeProfileMenu(); openListModal()" class="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50">
                                 <i data-lucide="plus" class="h-5 w-5 text-slate-500"></i>
@@ -1104,174 +1104,8 @@
             { name: 'Medical & Mobility Aids', icon: 'heart-pulse' }
         ];
 
-        // Rich, realistic initial dataset tailored to the Group Activity No. 1 concept
-        let rentalItems = [
-            {
-                id: 1,
-                name: 'Sony Alpha a7 III Full-Frame Camera + 28-70mm Lens',
-                category: 'Electronics & Tech',
-                pricePHP: 1500,
-                depositPHP: 3000,
-                owner: 'LensCraft Studio PH',
-                ownerType: 'Small Business',
-                verified: true,
-                rating: 4.9,
-                reviewCount: 48,
-                available: true,
-                location: 'Quezon City / Metro Manila',
-                specs: '24.2MP Full-Frame, 4K HDR Video, 2 Batteries, 64GB SD Card & Camera Bag',
-                description: 'Ideal for weddings, school film projects, and portraits. Includes two NP-FZ100 batteries, dual charger, strap, and protective hard case.',
-                image: 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=800&q=80',
-                reviews: [
-                    { user: 'Camille S.', rating: 5, comment: 'Super crisp sensor and batteries lasted our entire thesis shoot!' },
-                    { user: 'Mark D.', rating: 5, comment: 'Very accommodating shop owner, smooth pickup and return.' }
-                ]
-            },
-            {
-                id: 2,
-                name: 'Bosch GSB 18V-50 Cordless Brushless Impact Drill Set',
-                category: 'Tools & Heavy Equipment',
-                pricePHP: 450,
-                depositPHP: 1000,
-                owner: 'Kuya Ben Hardware & Rentals',
-                ownerType: 'Small Business',
-                verified: true,
-                rating: 4.8,
-                reviewCount: 34,
-                available: true,
-                location: 'San Jose del Monte, Bulacan',
-                specs: '18V Brushless Motor, 2x 2.0Ah Li-Ion Batteries, 25-pc Masonry/Wood Bit Set',
-                description: 'Heavy-duty cordless hammer drill for home repairs, shelving installation, and woodworking. Save thousands instead of buying for a weekend project.',
-                image: 'https://images.unsplash.com/photo-1504148455328-c376907d081c?auto=format&fit=crop&w=800&q=80',
-                reviews: [
-                    { user: 'Rodel M.', rating: 5, comment: 'Drilled through concrete walls effortlessly. Fully charged on pickup.' }
-                ]
-            },
-            {
-                id: 3,
-                name: 'JBL PartyBox 310 Portable PA Speaker + 2 Wireless Mics',
-                category: 'Event & Party Supplies',
-                pricePHP: 1200,
-                depositPHP: 2500,
-                owner: 'SoundWave Events & Lights',
-                ownerType: 'Small Business',
-                verified: true,
-                rating: 4.9,
-                reviewCount: 62,
-                available: true,
-                location: 'Fairview / North Caloocan',
-                specs: '240W Pro Sound, 18-Hr Battery, Dynamic Light Show, 2 UHF Wireless Microphones',
-                description: 'Complete portable sound system for birthdays, seminars, barangay events, and outdoor parties. Built-in wheels and telescopic handle for easy transport.',
-                image: 'https://images.unsplash.com/photo-1545454675-3531b543be5d?auto=format&fit=crop&w=800&q=80',
-                reviews: [
-                    { user: 'Angela R.', rating: 5, comment: 'Bass was amazing for our 60-guest birthday party! Mics had zero static.' },
-                    { user: 'Jerome T.', rating: 4.5, comment: 'Easy Bluetooth pairing and great battery life.' }
-                ]
-            },
-            {
-                id: 4,
-                name: 'Casio fx-991EX ClassWiz Scientific Calculator (Board Exam Ready)',
-                category: 'Electronics & Tech',
-                pricePHP: 120,
-                depositPHP: 300,
-                owner: 'Alyssa Mendoza (CE Student)',
-                ownerType: 'Verified Individual',
-                verified: true,
-                rating: 5.0,
-                reviewCount: 29,
-                available: true,
-                location: 'University Belt / Sampaloc',
-                specs: '552 Functions, High-Res Natural Textbook Display, PRC Approved Model',
-                description: 'Affordable daily or exam-week rental for engineering, architecture, and accounting students. Fresh battery installed with protective slide case.',
-                image: 'https://images.unsplash.com/photo-1587145820266-a5951ee6f620?auto=format&fit=crop&w=800&q=80',
-                reviews: [
-                    { user: 'Paolo G.', rating: 5, comment: 'Lifesaver for our hydraulics midterm exam! Very affordable.' }
-                ]
-            },
-            {
-                id: 5,
-                name: 'Kärcher K2 Compact High-Pressure Washer',
-                category: 'Home & Appliances',
-                pricePHP: 550,
-                depositPHP: 1200,
-                owner: 'HomeEase Appliance Share',
-                ownerType: 'Verified Individual',
-                verified: true,
-                rating: 4.7,
-                reviewCount: 19,
-                available: true,
-                location: 'Marikina City',
-                specs: '110 Bar Max Pressure, 360 L/h Flow Rate, Dirt Blaster Lance & Foam Nozzle',
-                description: 'Deep-clean mossy driveways, roofs, aircon outdoor units, and vehicles in half the time. Compact and easy to connect to any standard garden hose.',
-                image: 'https://images.unsplash.com/photo-1558317374-067fb5f30001?auto=format&fit=crop&w=800&q=80',
-                reviews: [
-                    { user: 'Dennis L.', rating: 5, comment: 'Cleaned our entire garage floor in 40 minutes. Owner taught me how to set it up.' }
-                ]
-            },
-            {
-                id: 6,
-                name: 'Epson EB-X51 XGA 3800-Lumen Projector + 100" Tripod Screen',
-                category: 'Event & Party Supplies',
-                pricePHP: 950,
-                depositPHP: 2000,
-                owner: 'Apex AV Solutions',
-                ownerType: 'Small Business',
-                verified: true,
-                rating: 4.8,
-                reviewCount: 41,
-                available: false,
-                location: 'Makati / Taguig',
-                specs: '3800 Lumens Bright Display, HDMI/VGA/USB, Includes 100-inch Foldable Screen',
-                description: 'Crystal clear projection even in well-lit rooms. Perfect for thesis defenses, corporate presentations, church fellowships, and movie nights.',
-                image: 'https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?auto=format&fit=crop&w=800&q=80',
-                reviews: [
-                    { user: 'Trisha V.', rating: 5, comment: 'Used this for our capstone defense. Very bright and sharp text!' }
-                ]
-            },
-            {
-                id: 7,
-                name: 'DJI Osmo Mobile 6 Smartphone Gimbal Stabilizer',
-                category: 'Electronics & Tech',
-                pricePHP: 350,
-                depositPHP: 800,
-                owner: 'Carlo Santos',
-                ownerType: 'Verified Individual',
-                verified: true,
-                rating: 4.9,
-                reviewCount: 23,
-                available: true,
-                location: 'Pasig City',
-                specs: '3-Axis Stabilization, Built-In Extension Rod, ActiveTrack 6.0, Magnetic Clamp',
-                description: 'Capture buttery-smooth vlogs, travel reels, and event coverage on your iPhone or Android phone. Lightweight foldable design.',
-                image: 'https://images.unsplash.com/photo-1589254065878-42c9da997008?auto=format&fit=crop&w=800&q=80',
-                reviews: [
-                    { user: 'Bianca K.', rating: 5, comment: 'So easy to balance and use. Made our school documentary look cinematic.' }
-                ]
-            },
-            {
-                id: 8,
-                name: 'Heavy-Duty Portable Carpet & Upholstery Spot Cleaner',
-                category: 'Home & Appliances',
-                pricePHP: 600,
-                depositPHP: 1500,
-                owner: 'CleanSpace Rentals',
-                ownerType: 'Small Business',
-                verified: true,
-                rating: 4.8,
-                reviewCount: 15,
-                available: true,
-                location: 'San Jose del Monte, Bulacan',
-                specs: '750W Strong Suction, Dual Water Tanks, Stain Trapper Tool + Cleaning Solution',
-                description: 'Refresh stained sofas, mattresses, car seats, and area rugs without paying expensive professional cleaning fees. Includes starter cleaning solution.',
-                image: 'https://images.unsplash.com/photo-1527515637462-cff94eecc1ac?auto=format&fit=crop&w=800&q=80',
-                reviews: [
-                    { user: 'Grace P.', rating: 5, comment: 'Removed coffee stains from our fabric sofa right away!' }
-                ]
-            }
-        ];
-
-        const sampleRentalItems = rentalItems.map(item => ({ ...item, id: String(item.id), isSample: true }));
-        rentalItems = [...sampleRentalItems];
+        // Listings come only from Supabase (loadSharedListings).
+        let rentalItems = [];
         let userBookings = [];
         let ownerRequests = [];
         let currentUser = null;
@@ -1321,10 +1155,10 @@
             return new Date(year, month - 1, day).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
         }
 
-        // "Rented until Dec 12" for rented listings, otherwise "Unavailable".
+        // "Booked until Dec 12" for booked listings (request sent or accepted), otherwise "Unavailable".
         function unavailableLabel(item) {
             const until = item.backendListingId && currentlyRentedListingIds.get(String(item.backendListingId));
-            return until ? `Rented until ${formatShortDate(until)}` : 'Unavailable';
+            return until ? `Booked until ${formatShortDate(until)}` : 'Unavailable';
         }
 
         function listingAvailableNow(item) {
@@ -1661,7 +1495,7 @@
                 isSample: false
             }));
 
-            rentalItems = [...sharedListings, ...sampleRentalItems];
+            rentalItems = sharedListings;
             const existingListingIds = new Set(sharedListings.map(listing => String(listing.backendListingId)));
             const savedCart = cartIds.filter(id => existingListingIds.has(id));
             if (savedCart.length !== cartIds.length) {
@@ -1700,20 +1534,42 @@
             return booking.status === 'accepted' && booking.startDate <= today && booking.endDate > today;
         }
 
-        // My Rentals badge: one per item you are renting today (accepted, between start and return date).
+        // An accepted rental counts until its return date, whether it has started yet or not.
+        function isUnreturnedRental(booking, today = toDateInputValue(new Date())) {
+            return booking.status === 'accepted' && booking.endDate > today;
+        }
+
+        let pendingOwnerRequestCount = 0;
+
+        function setMenuBadge(id, count) {
+            const badge = document.getElementById(id);
+            if (!badge) return;
+            badge.textContent = String(count);
+            badge.classList.toggle('hidden', count === 0);
+            badge.classList.toggle('inline-flex', count > 0);
+        }
+
+        // My Rentals: one per item you are renting and haven't returned yet.
+        // The profile button shows that plus pending requests on your own listings.
         function updateActiveRentalsBadge() {
             const today = toDateInputValue(new Date());
-            const count = currentUser ? userBookings.filter(booking => isActiveRentalToday(booking, today)).length : 0;
-            ['bookings-badge', 'profile-rentals-badge'].forEach(id => {
-                const badge = document.getElementById(id);
-                if (!badge) return;
-                badge.textContent = String(count);
-                badge.classList.toggle('hidden', count === 0);
-                badge.classList.toggle(id === 'bookings-badge' ? 'inline-flex' : 'flex', count > 0);
-            });
+            const rentals = currentUser ? userBookings.filter(booking => isUnreturnedRental(booking, today)).length : 0;
+            const requests = currentUser ? pendingOwnerRequestCount : 0;
+            setMenuBadge('bookings-badge', rentals);
+            setMenuBadge('owner-requests-badge', requests);
+            const total = rentals + requests;
+            const profileBadge = document.getElementById('profile-rentals-badge');
+            if (profileBadge) {
+                profileBadge.textContent = String(total);
+                profileBadge.classList.toggle('hidden', total === 0);
+                profileBadge.classList.toggle('flex', total > 0);
+                profileBadge.title = `${rentals} active rental${rentals === 1 ? '' : 's'}, ${requests} pending request${requests === 1 ? '' : 's'}`;
+            }
             const profileButton = document.getElementById('nav-profile');
             if (profileButton) {
-                profileButton.setAttribute('aria-label', count ? `Open account menu, ${count} active rental${count === 1 ? '' : 's'}` : 'Open account menu');
+                profileButton.setAttribute('aria-label', total
+                    ? `Open account menu, ${rentals} active rental${rentals === 1 ? '' : 's'}, ${requests} pending request${requests === 1 ? '' : 's'}`
+                    : 'Open account menu');
             }
         }
 
@@ -1766,7 +1622,8 @@
                 .eq('owner_id', currentUser.id)
                 .eq('status', 'pending');
             if (error) throw error;
-            document.getElementById('owner-requests-badge').textContent = String(count || 0);
+            pendingOwnerRequestCount = count || 0;
+            updateActiveRentalsBadge();
         }
 
         function subscribeToOwnerRequests() {
@@ -1828,6 +1685,32 @@
                 });
         }
 
+        // Re-checks chats, rentals and owner requests. Realtime normally does this instantly;
+        // this keeps badges correct even if realtime events are missed or not enabled.
+        let notificationRefreshRunning = false;
+        async function refreshNotifications() {
+            if (!currentUser || notificationRefreshRunning) return;
+            notificationRefreshRunning = true;
+            try {
+                const activeBefore = conversations.find(conversation => conversation.id === activeConversationId)?.updated_at;
+                // Don't redraw My Rentals while it's open (it could wipe a review being typed).
+                const bookingsOpen = !document.getElementById('bookings-drawer').classList.contains('hidden');
+                const results = await Promise.allSettled([
+                    loadConversations(),
+                    bookingsOpen ? Promise.resolve() : loadMyBookings(),
+                    updateOwnerRequestCount()
+                ]);
+                const activeAfter = conversations.find(conversation => conversation.id === activeConversationId)?.updated_at;
+                if (activeConversationId && isChatThreadVisible() && activeAfter !== activeBefore) {
+                    await loadChatMessages(activeConversationId);
+                }
+                const failed = results.find(result => result.status === 'rejected');
+                if (failed) console.warn('Notification refresh failed:', failed.reason);
+            } finally {
+                notificationRefreshRunning = false;
+            }
+        }
+
         async function initializeMarketplace() {
             try {
                 const savedCart = JSON.parse(localStorage.getItem('renthub-cart') || '[]');
@@ -1838,6 +1721,12 @@
             }
             persistCart();
             window.addEventListener('focus', refreshCurrentlyRentedListings);
+            window.addEventListener('focus', refreshNotifications);
+            window.setInterval(() => {
+                if (document.visibilityState !== 'visible') return;
+                refreshCurrentlyRentedListings();
+                refreshNotifications();
+            }, 20000);
             window.setInterval(() => {
                 if (lastAvailabilityRefreshDate !== toDateInputValue(new Date())) {
                     updateActiveRentalsBadge();
@@ -2153,8 +2042,28 @@
                 ({ data, error } = await fetchConversations('id, listing_id, renter_id, owner_id, last_message, updated_at'));
             }
             if (error) throw error;
+            data = data || [];
 
-            const memberIds = [...new Set((data || []).flatMap(conversation => [conversation.renter_id, conversation.owner_id]))];
+            // Without the last_sender_id column, look up who sent each conversation's latest message.
+            const missingSender = data.filter(conversation => !('last_sender_id' in conversation));
+            if (missingSender.length) {
+                const { data: recent, error: recentError } = await window.rentHubSupabase
+                    .from('messages')
+                    .select('conversation_id, sender_id, created_at')
+                    .in('conversation_id', missingSender.map(conversation => conversation.id))
+                    .order('created_at', { ascending: false })
+                    .limit(1000);
+                if (recentError) throw recentError;
+                const lastSender = new Map();
+                (recent || []).forEach(message => {
+                    if (!lastSender.has(message.conversation_id)) lastSender.set(message.conversation_id, message.sender_id);
+                });
+                missingSender.forEach(conversation => {
+                    conversation.last_sender_id = lastSender.get(conversation.id) || null;
+                });
+            }
+
+            const memberIds = [...new Set(data.flatMap(conversation => [conversation.renter_id, conversation.owner_id]))];
             const listingIds = [...new Set((data || []).map(conversation => conversation.listing_id))];
             const [profilesResult, listingsResult] = await Promise.all([
                 memberIds.length
@@ -2368,32 +2277,61 @@
                 });
         }
 
+        // Finds (or creates) the renter's conversation with an owner about one listing, then opens it.
+        // Returns true when the conversation is open.
+        async function openConversationWithOwner(listingId, ownerId) {
+            let { data, error } = await window.rentHubSupabase
+                .from('conversations')
+                .select('id')
+                .eq('listing_id', listingId)
+                .eq('renter_id', currentUser.id)
+                .eq('owner_id', ownerId)
+                .maybeSingle();
+            if (error) throw error;
+            if (!data) {
+                const created = await window.rentHubSupabase
+                    .from('conversations')
+                    .insert({ listing_id: listingId, renter_id: currentUser.id, owner_id: ownerId })
+                    .select('id')
+                    .single();
+                if (created.error) throw created.error;
+                data = created.data;
+            }
+            activeConversationId = data.id;
+            await openChatDrawer(data.id);
+            return activeConversationId === data.id;
+        }
+
         async function startConversation(itemId) {
             if (!requireSignIn('message a listing owner')) return;
             const item = rentalItems.find(listing => listing.id === itemId);
             if (!item?.backendListingId || !item.ownerId || item.ownerId === currentUser.id) return;
             try {
-                let { data, error } = await window.rentHubSupabase
-                    .from('conversations')
-                    .select('id')
-                    .eq('listing_id', item.backendListingId)
-                    .eq('renter_id', currentUser.id)
-                    .eq('owner_id', item.ownerId)
-                    .maybeSingle();
-                if (error) throw error;
-                if (!data) {
-                    const created = await window.rentHubSupabase
-                        .from('conversations')
-                        .insert({ listing_id: item.backendListingId, renter_id: currentUser.id, owner_id: item.ownerId })
-                        .select('id')
-                        .single();
-                    if (created.error) throw created.error;
-                    data = created.data;
-                }
-                activeConversationId = data.id;
-                await openChatDrawer(data.id);
+                await openConversationWithOwner(item.backendListingId, item.ownerId);
             } catch (error) {
                 showAppStatus(`Unable to start a chat with this owner: ${error.message}`, 'error');
+            }
+        }
+
+        // From My Rentals: open a chat with the owner with a draft message about cancelling or changing a booking.
+        async function contactOwnerAboutBooking(bookingId, purpose) {
+            if (!requireSignIn('contact the owner')) return;
+            const booking = userBookings.find(item => item.bookingId === bookingId);
+            if (!booking?.itemId || !booking.ownerId) return;
+            const reference = `#${booking.bookingId.slice(0, 8)} (${booking.itemName}, ${booking.startDate} → ${booking.endDate})`;
+            const draft = purpose === 'cancel'
+                ? `Hi ${booking.owner}, I'd like to cancel my rental ${reference}. Could you please cancel it on your side?`
+                : `Hi ${booking.owner}, I'd like to change my rental ${reference}. Could we update it to: `;
+            closeBookingsDrawer();
+            try {
+                const opened = await openConversationWithOwner(booking.itemId, booking.ownerId);
+                if (!opened) return;
+                const input = document.getElementById('chat-message-input');
+                input.value = draft;
+                input.focus();
+                input.setSelectionRange(draft.length, draft.length);
+            } catch (error) {
+                showAppStatus(`Unable to contact the owner: ${error.message}`, 'error');
             }
         }
 
@@ -2453,7 +2391,7 @@
             document.getElementById('results-count').textContent = `${filtered.length} ${filtered.length === 1 ? 'item' : 'items'}`;
             document.getElementById('catalog-subtitle').textContent = searchQuery.trim()
                 ? `Results for "${searchQuery.trim()}"`
-                : 'Member-posted listings are requestable. Example cards are for browsing only.';
+                : 'Listings posted by RentHub members.';
             const hasActiveFilters = selectedCategory !== 'All' || searchQuery.trim().length > 0 || onlyAvailable;
             document.getElementById('clear-filters-btn').classList.toggle('hidden', !hasActiveFilters);
             updateClearSearchButtons();
@@ -2808,7 +2746,7 @@
             if (!item) return;
             if (!requireSignIn('book this rental')) return;
             if (!item.backendListingId) {
-                showAppStatus('Example listings are previews only. Choose a listing posted by a signed-in RentHub member.', 'error');
+                showAppStatus('This listing is no longer available. Refresh the page and try again.', 'error');
                 return;
             }
             if (item.ownerId === currentUser.id) {
@@ -2837,7 +2775,8 @@
                 </div>
             `;
 
-            // Set default dates (Tomorrow -> +2 days)
+            // Default dates: start today, return in 3 days. Today is the earliest allowed start.
+            const today = new Date();
             const tomorrow = new Date();
             tomorrow.setDate(tomorrow.getDate() + 1);
             const returnDay = new Date();
@@ -2845,8 +2784,8 @@
 
             const startInput = document.getElementById('booking-start-date');
             const endInput = document.getElementById('booking-end-date');
-            startInput.min = toDateInputValue(tomorrow);
-            startInput.value = toDateInputValue(tomorrow);
+            startInput.min = toDateInputValue(today);
+            startInput.value = toDateInputValue(today);
             endInput.min = toDateInputValue(tomorrow);
             endInput.value = toDateInputValue(returnDay);
 
@@ -2952,7 +2891,7 @@
                     });
                 if (availabilityError) throw availabilityError;
                 if (!availableForDates) {
-                    statusMessage.textContent = 'This listing is already booked for some or all of those dates. Choose a different date range.';
+                    statusMessage.textContent = 'Someone already booked this listing. It becomes available again after their rental ends.';
                     statusMessage.className = 'rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900';
                     return;
                 }
@@ -2971,6 +2910,7 @@
 
                 closeModal('booking-modal');
                 document.getElementById('booking-form').reset();
+                await refreshCurrentlyRentedListings();
                 showAppStatus('Rental request sent. The owner must confirm it before the booking is accepted.', 'success');
 
                 try {
@@ -3219,6 +3159,18 @@
                             </button>
                         ` : ''}
                     </div>
+                    ${(b.status === 'pending' || b.status === 'accepted') && b.endDate > today ? `
+                        <div class="grid ${b.status === 'accepted' ? 'grid-cols-2' : 'grid-cols-1'} gap-2">
+                            <button type="button" onclick="contactOwnerAboutBooking('${escapeHTML(b.bookingId)}', 'modify')" class="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 hover:bg-slate-100">
+                                <i data-lucide="calendar-cog" class="h-3.5 w-3.5"></i>Request changes
+                            </button>
+                            ${b.status === 'accepted' ? `
+                            <button type="button" onclick="contactOwnerAboutBooking('${escapeHTML(b.bookingId)}', 'cancel')" class="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-rose-200 bg-white px-2 text-xs font-semibold text-rose-600 hover:bg-rose-50">
+                                <i data-lucide="message-circle-x" class="h-3.5 w-3.5"></i>Request cancellation
+                            </button>
+                            ` : ''}
+                        </div>
+                    ` : ''}
                     ${isActiveRental ? '<p class="rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">This listing is unavailable to other renters until the return date.</p>' : ''}
                     ${rentalHasEnded && b.review ? `
                         <div class="rounded-xl border border-amber-100 bg-white p-3">

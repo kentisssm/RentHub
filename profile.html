@@ -296,7 +296,7 @@
                 const rentedUntil = rentedUntilByListing.get(String(listing.id));
                 const availableNow = listing.available && !rentedUntil;
                 const availabilityLabel = rentedUntil
-                    ? `Rented until ${formatShortDate(rentedUntil)}`
+                    ? `Booked until ${formatShortDate(rentedUntil)}`
                     : listing.available ? 'Available' : 'Unavailable';
                 const availabilityClasses = availableNow
                     ? 'bg-emerald-100 text-emerald-800'
