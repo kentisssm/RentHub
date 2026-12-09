@@ -3407,7 +3407,7 @@
                                 ` : ''}
                                 <div class="mt-3 flex justify-end">
                                     <button type="button" onclick="confirmRentalReturn('${escapeHTML(request.id)}')" class="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-emerald-600 px-4 text-xs font-bold text-white hover:bg-emerald-700">
-                                        <i data-lucide="package-check" class="h-4 w-4"></i>Complete · item returned
+                                        <i data-lucide="package-check" class="h-4 w-4"></i>Complete Refund &amp; Item Returned
                                     </button>
                                 </div>
                             </div>
@@ -3880,7 +3880,7 @@
         // Owner: confirm the item came back. Completes the rental and publishes the renter's review.
         async function confirmRentalReturn(bookingId) {
             if (!requireSignIn('confirm this return')) return;
-            if (!window.confirm('Confirm that the item was returned to you? This completes the rental.')) return;
+            if (!window.confirm('Confirm that the item was returned and the security deposit has been refunded? This completes the rental.')) return;
             try {
                 const { error } = await window.rentHubSupabase.rpc('confirm_rental_completion', { p_booking_id: bookingId });
                 if (error) throw error;
