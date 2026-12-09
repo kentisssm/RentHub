@@ -3789,7 +3789,7 @@
                         <form onsubmit="submitCompletionApplication(event, '${escapeHTML(b.bookingId)}')" class="space-y-2.5 rounded-xl border border-brand-100 bg-white p-3">
                             <div>
                                 <p class="text-xs font-bold text-slate-800">Apply for completion</p>
-                                <p class="mt-0.5 text-[11px] text-slate-500">The rental period is over. Rate your rental, then the owner confirms the item was returned.</p>
+                                <p class="mt-0.5 text-[11px] text-slate-500">The rental period is over. Rate your rental, then the owner confirms the item was returned and your security deposit is refunded.</p>
                             </div>
                             <input type="hidden" id="completion-rating-${escapeHTML(b.bookingId)}" value="0">
                             <div class="flex items-center gap-1" role="radiogroup" aria-label="Rating">
@@ -3799,8 +3799,9 @@
                                 <span id="completion-rating-label-${escapeHTML(b.bookingId)}" class="ml-1 text-xs text-slate-500">Choose 1–5 stars</span>
                             </div>
                             <label class="sr-only" for="completion-comment-${escapeHTML(b.bookingId)}">Review</label>
-                            <textarea id="completion-comment-${escapeHTML(b.bookingId)}" required maxlength="1000" rows="3" placeholder="How was the item and the owner?" class="w-full resize-y rounded-lg border border-slate-200 px-3 py-2 text-sm"></textarea>
-                            <button type="submit" class="min-h-10 w-full rounded-lg bg-brand-600 px-3 text-xs font-bold text-white hover:bg-brand-700">Apply for completion</button>
+                            <textarea id="completion-comment-${escapeHTML(b.bookingId)}" required maxlength="1000" rows="3" placeholder="How was the item and the owner? (required)" oninput="updateCompletionButton('${escapeHTML(b.bookingId)}')" class="w-full resize-y rounded-lg border border-slate-200 px-3 py-2 text-sm"></textarea>
+                            <p id="completion-hint-${escapeHTML(b.bookingId)}" class="text-[11px] text-slate-500">Choose a star rating and write a comment to continue.</p>
+                            <button id="completion-submit-${escapeHTML(b.bookingId)}" type="submit" disabled class="min-h-10 w-full rounded-lg bg-brand-600 px-3 text-xs font-bold text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500">Complete and Security Deposit Refund</button>
                         </form>
                     ` : ''}
                 </div>
@@ -3819,6 +3820,25 @@
                 button.setAttribute('aria-checked', String(Number(button.dataset.star) === rating));
             });
             document.getElementById(`completion-rating-label-${bookingId}`).textContent = `${rating} star${rating === 1 ? '' : 's'} · ${completionRatingLabels[rating]}`;
+            updateCompletionButton(bookingId);
+        }
+
+        // The completion button stays disabled until a star rating and a comment are both given.
+        function updateCompletionButton(bookingId) {
+            const rating = Number(document.getElementById(`completion-rating-${bookingId}`)?.value || 0);
+            const comment = (document.getElementById(`completion-comment-${bookingId}`)?.value || '').trim();
+            const button = document.getElementById(`completion-submit-${bookingId}`);
+            const hint = document.getElementById(`completion-hint-${bookingId}`);
+            if (!button) return;
+            const ready = rating >= 1 && comment.length > 0;
+            button.disabled = !ready;
+            if (hint) {
+                hint.textContent = ready
+                    ? 'Ready to submit.'
+                    : rating < 1 && !comment ? 'Choose a star rating and write a comment to continue.'
+                    : rating < 1 ? 'Choose a star rating to continue.'
+                    : 'Write a comment to continue.';
+            }
         }
 
         // Renter: apply for completion with a 1-5 star review (only after the return date and time).
@@ -3853,7 +3873,7 @@
                 renderBookingsDrawer();
             } catch (error) {
                 showAppStatus(`Unable to apply for completion: ${error.message}`, 'error');
-                if (submit) submit.disabled = false;
+                if (submit) updateCompletionButton(bookingId);
             }
         }
 
