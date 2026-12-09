@@ -55,141 +55,137 @@
                 min-width: 44px;
             }
         }
+        .login-label { display: block; margin-bottom: 0.375rem; font-size: 0.8125rem; font-weight: 600; color: #334155; }
+        .login-input { display: block; width: 100%; min-height: 2.875rem; border-radius: 0.75rem; border: 1px solid #cbd5e1; background: #ffffff; padding: 0.625rem 0.875rem; font-size: 0.9375rem; color: #0f172a; outline: none; transition: border-color .15s, box-shadow .15s; }
+        .login-input.pl-10 { padding-left: 2.5rem; }
+        .login-input.pr-12 { padding-right: 3rem; }
+        .login-input::placeholder { color: #94a3b8; }
+        .login-input:focus { border-color: #3b82f6; box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.12); }
+        /* Keep browser autofill from painting the fields blue. */
+        .login-input:-webkit-autofill { -webkit-box-shadow: 0 0 0 1000px #ffffff inset; -webkit-text-fill-color: #0f172a; caret-color: #0f172a; }
+        .login-input:-webkit-autofill:focus { -webkit-box-shadow: 0 0 0 1000px #ffffff inset, 0 0 0 4px rgba(59, 130, 246, 0.12); }
+        .mode-tab { min-height: 2.5rem; border-radius: 0.5rem; font-size: 0.875rem; font-weight: 600; color: #64748b; transition: background-color .15s, color .15s; }
+        .mode-tab:hover { color: #0f172a; }
+        .mode-tab[aria-selected="true"] { background: #ffffff; color: #1d4ed8; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12); }
+        html.dark .login-label { color: #cbd5e1; }
+        html.dark .login-input { background: #0f172a; border-color: #334155; color: #f1f5f9; }
+        html.dark .login-input::placeholder { color: #64748b; }
+        html.dark .login-input:-webkit-autofill { -webkit-box-shadow: 0 0 0 1000px #0f172a inset; -webkit-text-fill-color: #f1f5f9; caret-color: #f1f5f9; }
+        html.dark .mode-tab { color: #94a3b8; }
+        html.dark .mode-tab:hover { color: #f1f5f9; }
+        html.dark .mode-tab[aria-selected="true"] { background: #334155; color: #ffffff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4); }
     </style>
 </head>
 <body class="min-h-screen bg-slate-100 text-slate-900 font-sans antialiased">
-    <div class="min-h-screen flex flex-col bg-[radial-gradient(ellipse_at_top_right,_rgba(37,99,235,0.18),_transparent_38%)]">
-        <header class="w-full">
-            <div class="w-full mx-auto px-4 sm:px-6 lg:px-10 2xl:px-16 h-20 flex items-center justify-between gap-4">
-                <a href="index.html" class="inline-flex items-center gap-2.5 rounded-xl" aria-label="RentHub home">
-                    <span class="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-600 to-indigo-700 text-white flex items-center justify-center shadow-lg shadow-brand-600/20">
-                        <i data-lucide="layers" class="w-5 h-5"></i>
+    <div class="min-h-screen flex flex-col">
+        <header class="border-b border-slate-200 bg-white">
+            <div class="w-full mx-auto px-4 sm:px-6 lg:px-10 2xl:px-16 h-16 flex items-center justify-between gap-4">
+                <a href="index.html" class="flex shrink-0 items-center gap-2.5" aria-label="RentHub - back to the marketplace">
+                    <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-600 text-white shadow-md shadow-brand-600/20">
+                        <i data-lucide="boxes" class="h-5 w-5"></i>
                     </span>
-                    <span class="text-xl font-extrabold tracking-tight">Rent<span class="text-brand-600">Hub</span></span>
+                    <span class="text-left">
+                        <span class="block text-xl font-extrabold tracking-tight text-slate-900">Rent<span class="text-brand-600">Hub</span></span>
+                        <span class="hidden sm:block text-[10px] font-semibold uppercase tracking-wider text-slate-400 -mt-1">Centralized Marketplace</span>
+                    </span>
                 </a>
                 <div class="flex items-center gap-2">
-                    <button type="button" data-theme-toggle aria-label="Switch to dark mode" title="Switch to dark mode" class="flex h-11 w-11 min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-slate-50 text-slate-700 transition-colors hover:bg-slate-100">
+                    <button type="button" data-theme-toggle aria-label="Switch to dark mode" title="Switch to dark mode" class="hdr-btn h-11 w-11 min-h-11 min-w-11 shrink-0">
                         <span class="theme-icon-light" aria-hidden="true"><i data-lucide="moon" class="h-4 w-4"></i></span>
                         <span class="theme-icon-dark" aria-hidden="true"><i data-lucide="sun" class="h-4 w-4"></i></span>
                     </button>
-                <a href="index.html" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold text-slate-600 hover:bg-slate-200 hover:text-slate-900 transition-colors">
-                    <i data-lucide="arrow-left" class="w-4 h-4"></i>
-                    <span class="hidden sm:inline">Back to marketplace</span>
-                    <span class="sm:hidden">Browse</span>
-                </a>
+                    <a href="index.html" class="hdr-btn h-11 min-h-11 min-w-11 gap-2 px-3 text-sm font-semibold">
+                        <i data-lucide="store" class="hdr-accent h-4 w-4"></i>
+                        <span class="hidden sm:inline">Marketplace</span>
+                    </a>
                 </div>
             </div>
         </header>
 
         <main class="flex-1 w-full flex items-center">
-            <div class="max-w-7xl 2xl:max-w-screen-2xl w-full mx-auto px-4 sm:px-6 lg:px-10 py-8 sm:py-12">
-                <div class="grid lg:grid-cols-2 gap-6 lg:gap-10 items-stretch">
-                    <section class="relative overflow-hidden rounded-3xl border border-white/10 text-white bg-gradient-to-br from-slate-900 via-brand-900 to-slate-900 p-6 sm:p-9 lg:p-10 flex flex-col justify-between min-h-[280px] lg:min-h-[590px]">
-                        <div class="absolute inset-0 opacity-10 bg-[radial-gradient(#ffffff_1px,transparent_1px)] [background-size:20px_20px]"></div>
+            <div class="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-10 py-8 sm:py-12">
+                <div class="grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl shadow-slate-900/[0.06]">
+                    <!-- Brand panel (stays dark in both themes) -->
+                    <section class="relative hidden lg:flex flex-col overflow-hidden bg-[#0f172a] p-10 text-white">
+                        <div aria-hidden="true" class="absolute -right-24 -top-24 h-72 w-72 rounded-full bg-[#2563eb] opacity-30 blur-3xl"></div>
+                        <div aria-hidden="true" class="absolute -bottom-28 -left-20 h-72 w-72 rounded-full bg-[#1e3a8a] opacity-40 blur-3xl"></div>
                         <div class="relative">
-                            <span class="inline-flex items-center gap-2 rounded-full border border-blue-300/20 bg-blue-400/10 px-3 py-1.5 text-xs font-semibold text-blue-100">
-                                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                            <span class="inline-flex items-center gap-2 rounded-full border border-[#ffffff26] bg-[#ffffff12] px-3 py-1.5 text-xs font-semibold text-[#dbeafe]">
+                                <i data-lucide="map-pin" class="h-3.5 w-3.5"></i>
                                 Your local rental marketplace
                             </span>
-                            <h1 class="mt-6 text-3xl sm:text-4xl font-extrabold leading-tight tracking-tight">
-                                Good to have you <span class="text-transparent bg-clip-text bg-gradient-to-r from-sky-400 to-emerald-300">back.</span>
-                            </h1>
-                            <p class="mt-4 max-w-lg text-sm sm:text-base leading-relaxed text-slate-300">
-                                Sign in to keep track of your rentals, compare useful gear, and manage your listings in one place.
-                            </p>
+                            <h1 id="hero-title" class="mt-6 text-4xl font-extrabold leading-tight tracking-tight text-white">Good to have you <span class="text-[#93c5fd]">back.</span></h1>
+                            <p id="hero-text" class="mt-4 max-w-md text-[15px] leading-relaxed text-[#cbd5e1]">Sign in to keep track of your rentals, compare gear and manage your listings in one place.</p>
                         </div>
-                        <div class="relative mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
-                            <div class="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 p-4">
-                                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-400/10 text-emerald-300">
-                                    <i data-lucide="calendar-check" class="w-5 h-5"></i>
-                                </span>
-                                <span>
-                                    <span class="block text-sm font-semibold text-white">Manage reservations</span>
-                                    <span class="mt-0.5 block text-xs text-slate-300">Keep your rental plans organized.</span>
-                                </span>
-                            </div>
-                            <div class="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 p-4">
-                                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-400/10 text-sky-300">
-                                    <i data-lucide="shield-check" class="w-5 h-5"></i>
-                                </span>
-                                <span>
-                                    <span class="block text-sm font-semibold text-white">A simpler way to share</span>
-                                    <span class="mt-0.5 block text-xs text-slate-300">Find and list equipment locally.</span>
-                                </span>
-                            </div>
-                        </div>
+                        <ul class="relative mt-10 space-y-5">
+                            <li class="flex gap-4">
+                                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#ffffff14] text-[#93c5fd]"><i data-lucide="search" class="h-5 w-5"></i></span>
+                                <span><span class="block text-sm font-semibold text-white">Find what you need nearby</span><span class="mt-0.5 block text-sm text-[#94a3b8]">Cameras, tools, spaces and more from people around you.</span></span>
+                            </li>
+                            <li class="flex gap-4">
+                                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#ffffff14] text-[#93c5fd]"><i data-lucide="calendar-check" class="h-5 w-5"></i></span>
+                                <span><span class="block text-sm font-semibold text-white">Keep rentals organized</span><span class="mt-0.5 block text-sm text-[#94a3b8]">Requests, dates and chats stay in one place.</span></span>
+                            </li>
+                            <li class="flex gap-4">
+                                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#ffffff14] text-[#93c5fd]"><i data-lucide="badge-check" class="h-5 w-5"></i></span>
+                                <span><span class="block text-sm font-semibold text-white">Rent from verified members</span><span class="mt-0.5 block text-sm text-[#94a3b8]">A blue check means their ID was reviewed.</span></span>
+                            </li>
+                        </ul>
+                        <p class="relative mt-auto pt-10 text-xs text-[#64748b]">&copy; 2026 RentHub Marketplace</p>
                     </section>
 
-                    <section class="rounded-3xl bg-white p-6 sm:p-9 lg:p-10 text-slate-800 shadow-2xl shadow-black/20">
-                        <div class="mb-7">
-                            <p class="text-sm font-bold uppercase tracking-wider text-brand-600">Welcome to RentHub</p>
-                            <h2 class="mt-2 text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">Sign in to your account</h2>
-                            <p class="mt-2 text-sm text-slate-500">Sign in or create an account to rent and list items.</p>
+                    <!-- Account form -->
+                    <section class="p-6 sm:p-10">
+                        <div class="mb-6">
+                            <h2 id="form-title" class="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">Sign in to your account</h2>
+                            <p id="form-subtitle" class="mt-1.5 text-sm text-slate-500">Welcome back. Enter your details to continue.</p>
                         </div>
 
-                        <div id="account-mode-tabs" class="mb-5 grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1" role="tablist" aria-label="Account access">
-                            <button id="mode-sign-in" type="button" role="tab" aria-selected="true" class="min-h-11 rounded-lg bg-white px-3 text-sm font-bold text-slate-900 shadow-sm">
-                                Sign in
-                            </button>
-                            <button id="mode-sign-up" type="button" role="tab" aria-selected="false" class="min-h-11 rounded-lg bg-slate-200/70 px-3 text-sm font-semibold text-slate-600 hover:bg-slate-200 hover:text-slate-800">
-                                Create account
-                            </button>
+                        <div id="account-mode-tabs" class="mb-6 grid grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1" role="tablist" aria-label="Account access">
+                            <button id="mode-sign-in" type="button" role="tab" aria-selected="true" class="mode-tab">Sign in</button>
+                            <button id="mode-sign-up" type="button" role="tab" aria-selected="false" class="mode-tab">Create account</button>
                         </div>
 
-                        <form id="login-form" class="space-y-5">
-                            <div id="display-name-container" class="hidden">
-                                <label for="display-name" class="mb-2 block text-sm font-semibold text-slate-700">Your name</label>
-                                <input
-                                    id="display-name"
-                                    name="display-name"
-                                    type="text"
-                                    autocomplete="name"
-                                    maxlength="80"
-                                    placeholder="e.g., Ken Santos"
-                                    class="w-full min-h-12 rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10"
-                                >
+                        <form id="login-form" class="space-y-4">
+                            <div id="name-fields" class="hidden grid gap-4 sm:grid-cols-3">
+                                <div>
+                                    <label for="first-name" class="login-label">First name</label>
+                                    <input id="first-name" name="first-name" type="text" autocomplete="given-name" maxlength="40" placeholder="Juan" class="login-input">
+                                </div>
+                                <div>
+                                    <label for="middle-name" class="login-label">Middle name <span class="font-normal text-slate-400">(optional)</span></label>
+                                    <input id="middle-name" name="middle-name" type="text" autocomplete="additional-name" maxlength="40" placeholder="Santos" class="login-input">
+                                </div>
+                                <div>
+                                    <label for="last-name" class="login-label">Last name</label>
+                                    <input id="last-name" name="last-name" type="text" autocomplete="family-name" maxlength="40" placeholder="Dela Cruz" class="login-input">
+                                </div>
                             </div>
 
                             <div>
-                                <label for="email" class="mb-2 block text-sm font-semibold text-slate-700">Email address</label>
-                                <input
-                                    id="email"
-                                    name="email"
-                                    type="email"
-                                    autocomplete="email"
-                                    autocapitalize="none"
-                                    spellcheck="false"
-                                    placeholder="you@example.com"
-                                    required
-                                    class="w-full min-h-12 rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10"
-                                >
+                                <label for="email" class="login-label">Email address</label>
+                                <div class="relative">
+                                    <i data-lucide="mail" class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
+                                    <input id="email" name="email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="you@example.com" required class="login-input pl-10">
+                                </div>
                             </div>
 
                             <div>
-                                <div class="mb-2 flex items-center justify-between gap-3">
-                                    <label for="password" class="block text-sm font-semibold text-slate-700">Password</label>
-                                    <button id="forgot-password" type="button" class="min-h-11 rounded-lg px-2 text-sm font-semibold text-brand-700 hover:bg-brand-50">
-                                        Forgot password?
-                                    </button>
+                                <div class="mb-1.5 flex items-center justify-between gap-3">
+                                    <label for="password" class="login-label mb-0">Password</label>
+                                    <button id="forgot-password" type="button" class="min-h-0 rounded-md px-1 text-xs font-semibold text-brand-700 hover:underline">Forgot password?</button>
                                 </div>
                                 <div class="relative">
-                                    <input
-                                        id="password"
-                                        name="password"
-                                        type="password"
-                                        autocomplete="current-password"
-                                        minlength="8"
-                                        placeholder="At least 8 characters"
-                                        required
-                                        class="w-full min-h-12 rounded-xl border border-slate-300 bg-white py-3 pl-4 pr-14 text-base text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10"
-                                    >
-                                    <button id="toggle-password" type="button" aria-label="Show password" aria-pressed="false" class="absolute right-1 top-1/2 flex h-11 w-11 min-h-0 -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800">
-                                        <i data-lucide="eye" class="w-5 h-5"></i>
+                                    <i data-lucide="lock" class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
+                                    <input id="password" name="password" type="password" autocomplete="current-password" minlength="8" placeholder="At least 8 characters" required class="login-input pl-10 pr-12">
+                                    <button id="toggle-password" type="button" aria-label="Show password" aria-pressed="false" class="absolute right-1 top-1/2 flex h-10 w-10 min-h-0 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+                                        <i data-lucide="eye" class="w-[18px] h-[18px]"></i>
                                     </button>
                                 </div>
+                                <p id="password-hint" class="mt-1.5 hidden text-xs text-slate-500">Use at least 8 characters.</p>
                             </div>
 
-                            <button id="submit-account" type="submit" class="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-brand-600/20 transition hover:bg-brand-700 focus-visible:outline-offset-2">
+                            <button id="submit-account" type="submit" class="!mt-6 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-5 py-3 text-sm font-bold text-white shadow-md shadow-brand-600/20 transition hover:bg-brand-700 disabled:opacity-70 focus-visible:outline-offset-2">
                                 <span id="submit-account-label">Sign in</span>
                                 <i data-lucide="arrow-right" class="w-4 h-4"></i>
                             </button>
@@ -198,32 +194,26 @@
                         <p id="login-status" class="mt-4 hidden rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-relaxed text-amber-900" role="status" aria-live="polite"></p>
                         <form id="recovery-form" class="hidden mt-5 space-y-4">
                             <div>
-                                <label for="recovery-password" class="mb-2 block text-sm font-semibold text-slate-700">New password</label>
-                                <input id="recovery-password" type="password" minlength="8" autocomplete="new-password" required class="w-full min-h-12 rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-slate-900 outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10">
+                                <label for="recovery-password" class="login-label">New password</label>
+                                <input id="recovery-password" type="password" minlength="8" autocomplete="new-password" required class="login-input">
                             </div>
                             <button type="submit" class="min-h-12 w-full rounded-xl bg-brand-600 px-5 py-3 text-sm font-bold text-white hover:bg-brand-700">
                                 Update password
                             </button>
                         </form>
-                        <div class="mt-7 border-t border-slate-100 pt-6 text-center">
-                            <p class="text-sm text-slate-500">Just browsing?</p>
-                            <a href="index.html#catalog-section" class="mt-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold text-brand-700 hover:bg-brand-50 transition-colors">
+
+                        <div class="mt-8 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 border-t border-slate-100 pt-6 text-sm">
+                            <span class="text-slate-500">Just browsing?</span>
+                            <a href="index.html#catalog-section" class="inline-flex min-h-0 items-center gap-1 font-semibold text-brand-700 hover:underline">
                                 Explore rentals as a guest
                                 <i data-lucide="arrow-up-right" class="w-4 h-4"></i>
                             </a>
                         </div>
-
-                        <p class="mt-5 text-center text-xs leading-relaxed text-slate-400">
-                            Accounts are managed by Supabase. Use an email address you can access.
-                        </p>
                     </section>
                 </div>
+                <p class="mt-6 text-center text-xs text-slate-400 lg:hidden">&copy; 2026 RentHub Marketplace</p>
             </div>
         </main>
-
-        <footer class="py-5 text-center text-xs text-slate-500">
-            &copy; 2026 RentHub Marketplace
-        </footer>
     </div>
 
     <script>
@@ -231,8 +221,10 @@
         const passwordInput = document.getElementById('password');
         const passwordToggle = document.getElementById('toggle-password');
         const statusMessage = document.getElementById('login-status');
-        const displayNameContainer = document.getElementById('display-name-container');
-        const displayNameInput = document.getElementById('display-name');
+        const nameFields = document.getElementById('name-fields');
+        const firstNameInput = document.getElementById('first-name');
+        const middleNameInput = document.getElementById('middle-name');
+        const lastNameInput = document.getElementById('last-name');
         const emailInput = document.getElementById('email');
         const forgotPasswordButton = document.getElementById('forgot-password');
         const submitAccountButton = document.getElementById('submit-account');
@@ -260,20 +252,26 @@
         function setAccountMode(mode) {
             accountMode = mode;
             const isSignUp = mode === 'sign-up';
-            displayNameContainer.classList.toggle('hidden', !isSignUp);
-            displayNameInput.required = isSignUp;
-            displayNameInput.disabled = !isSignUp;
+            nameFields.classList.toggle('hidden', !isSignUp);
+            for (const input of [firstNameInput, middleNameInput, lastNameInput]) input.disabled = !isSignUp;
+            firstNameInput.required = isSignUp;
+            lastNameInput.required = isSignUp;
             forgotPasswordButton.classList.toggle('hidden', isSignUp);
+            document.getElementById('password-hint').classList.toggle('hidden', !isSignUp);
             submitAccountLabel.textContent = isSignUp ? 'Create account' : 'Sign in';
             passwordInput.autocomplete = isSignUp ? 'new-password' : 'current-password';
+            document.getElementById('form-title').textContent = isSignUp ? 'Create your account' : 'Sign in to your account';
+            document.getElementById('form-subtitle').textContent = isSignUp
+                ? 'It only takes a minute. Use your legal name so you can get verified later.'
+                : 'Welcome back. Enter your details to continue.';
+            document.getElementById('hero-title').innerHTML = isSignUp
+                ? 'Join <span class="text-[#93c5fd]">RentHub.</span>'
+                : 'Good to have you <span class="text-[#93c5fd]">back.</span>';
+            document.getElementById('hero-text').textContent = isSignUp
+                ? 'Rent what you need from people nearby, or earn from the things you already own.'
+                : 'Sign in to keep track of your rentals, compare gear and manage your listings in one place.';
             document.getElementById('mode-sign-in').setAttribute('aria-selected', String(!isSignUp));
             document.getElementById('mode-sign-up').setAttribute('aria-selected', String(isSignUp));
-            document.getElementById('mode-sign-in').className = isSignUp
-                ? 'min-h-11 rounded-lg bg-slate-200/70 px-3 text-sm font-semibold text-slate-600 hover:bg-slate-200 hover:text-slate-800'
-                : 'min-h-11 rounded-lg bg-white px-3 text-sm font-bold text-slate-900 shadow-sm';
-            document.getElementById('mode-sign-up').className = isSignUp
-                ? 'min-h-11 rounded-lg bg-white px-3 text-sm font-bold text-slate-900 shadow-sm'
-                : 'min-h-11 rounded-lg bg-slate-200/70 px-3 text-sm font-semibold text-slate-600 hover:bg-slate-200 hover:text-slate-800';
             statusMessage.classList.add('hidden');
         }
 
@@ -322,11 +320,20 @@
                 let result;
 
                 if (accountMode === 'sign-up') {
+                    const clean = value => value.trim().replace(/\s+/g, ' ');
+                    const firstName = clean(firstNameInput.value);
+                    const middleName = clean(middleNameInput.value);
+                    const lastName = clean(lastNameInput.value);
                     result = await supabaseClient.auth.signUp({
                         email,
                         password,
                         options: {
-                            data: { display_name: displayNameInput.value.trim() },
+                            data: {
+                                display_name: `${firstName} ${lastName}`.trim(),
+                                first_name: firstName,
+                                middle_name: middleName,
+                                last_name: lastName
+                            },
                             emailRedirectTo: `${window.location.origin}/index.html`
                         }
                     });

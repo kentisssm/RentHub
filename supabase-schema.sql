@@ -1103,6 +1103,178 @@ using (
     and (storage.foldername(name))[1] = (select auth.uid())::text
 );
 
+-- Identity verification. A member submits their legal information and photos of one valid ID.
+-- A reviewer compares them and sets status to 'verified' (blue check) or 'rejected' with a note.
+-- Members can read and change only their own submission, and any change sends it back to 'pending'.
+-- ID photos live privately in the identity-documents bucket under <user id>/.
+create table if not exists public.identity_verifications (
+    user_id uuid primary key references public.profiles (id) on delete cascade,
+    first_name text not null check (char_length(btrim(first_name)) between 1 and 80),
+    middle_name text not null default '' check (char_length(middle_name) <= 80),
+    last_name text not null check (char_length(btrim(last_name)) between 1 and 80),
+    suffix text not null default '' check (char_length(suffix) <= 10),
+    birth_date date not null,
+    sex text not null check (sex in ('female', 'male')),
+    nationality text not null check (char_length(btrim(nationality)) between 2 and 60),
+    phone text not null check (phone ~ '^(\+639|09)[0-9]{9}$'),
+    address_line text not null check (char_length(btrim(address_line)) between 3 and 160),
+    barangay text not null check (char_length(btrim(barangay)) between 2 and 80),
+    city text not null check (char_length(btrim(city)) between 2 and 80),
+    province text not null check (char_length(btrim(province)) between 2 and 80),
+    postal_code text not null check (postal_code ~ '^[0-9]{4}$'),
+    id_type text not null check (id_type in (
+        'PhilSys National ID',
+        'Passport',
+        'Driver''s License',
+        'UMID',
+        'SSS ID',
+        'PRC ID',
+        'Postal ID',
+        'Voter''s ID',
+        'PhilHealth ID',
+        'TIN ID',
+        'Senior Citizen ID'
+    )),
+    id_number text not null check (char_length(btrim(id_number)) between 3 and 40),
+    id_expiry date,
+    id_front_path text not null,
+    id_back_path text,
+    status text not null default 'pending' check (status in ('pending', 'verified', 'rejected')),
+    review_note text not null default '' check (char_length(review_note) <= 500),
+    submitted_at timestamptz not null default now(),
+    reviewed_at timestamptz,
+    check (id_front_path like user_id::text || '/id-front.%'),
+    check (id_back_path is null or id_back_path like user_id::text || '/id-back.%')
+);
+
+create or replace function public.prepare_identity_verification()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+    if current_user in ('authenticated', 'anon') then
+        -- A member's own change: always back to review, and the details must be valid.
+        if new.birth_date > current_date - interval '18 years' then
+            raise exception 'You must be at least 18 years old to verify your identity.';
+        end if;
+        if new.birth_date < date '1900-01-01' then
+            raise exception 'Enter your real date of birth.';
+        end if;
+        if new.id_expiry is not null and new.id_expiry < current_date then
+            raise exception 'This ID has expired. Please use a valid, unexpired ID.';
+        end if;
+        new.status := 'pending';
+        new.review_note := '';
+        new.reviewed_at := null;
+        new.submitted_at := now();
+    elsif tg_op = 'UPDATE' and new.status is distinct from old.status then
+        -- A reviewer's decision.
+        new.reviewed_at := case when new.status = 'pending' then null else now() end;
+    end if;
+    return new;
+end;
+$$;
+
+drop trigger if exists prepare_identity_verification_before_write on public.identity_verifications;
+create trigger prepare_identity_verification_before_write
+before insert or update on public.identity_verifications
+for each row execute function public.prepare_identity_verification();
+
+alter table public.identity_verifications enable row level security;
+
+drop policy if exists "Members can view their own verification" on public.identity_verifications;
+create policy "Members can view their own verification"
+on public.identity_verifications for select to authenticated
+using (user_id = (select auth.uid()));
+
+drop policy if exists "Members can submit their own verification" on public.identity_verifications;
+create policy "Members can submit their own verification"
+on public.identity_verifications for insert to authenticated
+with check (user_id = (select auth.uid()));
+
+drop policy if exists "Members can update their own verification" on public.identity_verifications;
+create policy "Members can update their own verification"
+on public.identity_verifications for update to authenticated
+using (user_id = (select auth.uid()))
+with check (user_id = (select auth.uid()));
+
+revoke all on public.identity_verifications from anon, authenticated;
+grant select on public.identity_verifications to authenticated;
+grant insert (user_id, first_name, middle_name, last_name, suffix, birth_date, sex, nationality, phone,
+    address_line, barangay, city, province, postal_code, id_type, id_number, id_expiry, id_front_path, id_back_path)
+    on public.identity_verifications to authenticated;
+grant update (user_id, first_name, middle_name, last_name, suffix, birth_date, sex, nationality, phone,
+    address_line, barangay, city, province, postal_code, id_type, id_number, id_expiry, id_front_path, id_back_path)
+    on public.identity_verifications to authenticated;
+
+-- The only thing anyone else learns: which of the given members are verified.
+create or replace function public.get_verified_member_ids(p_user_ids uuid[])
+returns table (user_id uuid)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+    select verifications.user_id
+    from public.identity_verifications as verifications
+    where verifications.user_id = any (p_user_ids)
+        and verifications.status = 'verified';
+$$;
+
+revoke all on function public.get_verified_member_ids(uuid[]) from public;
+grant execute on function public.get_verified_member_ids(uuid[]) to anon, authenticated;
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+    'identity-documents',
+    'identity-documents',
+    false,
+    5242880,
+    array['image/jpeg', 'image/png', 'image/webp']
+)
+on conflict (id) do update
+set
+    public = excluded.public,
+    file_size_limit = excluded.file_size_limit,
+    allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "Members can upload their own ID photos" on storage.objects;
+create policy "Members can upload their own ID photos"
+on storage.objects for insert to authenticated
+with check (
+    bucket_id = 'identity-documents'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+);
+
+drop policy if exists "Members can view their own ID photos" on storage.objects;
+create policy "Members can view their own ID photos"
+on storage.objects for select to authenticated
+using (
+    bucket_id = 'identity-documents'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+);
+
+drop policy if exists "Members can replace their own ID photos" on storage.objects;
+create policy "Members can replace their own ID photos"
+on storage.objects for update to authenticated
+using (
+    bucket_id = 'identity-documents'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+)
+with check (
+    bucket_id = 'identity-documents'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+);
+
+drop policy if exists "Members can remove their own ID photos" on storage.objects;
+create policy "Members can remove their own ID photos"
+on storage.objects for delete to authenticated
+using (
+    bucket_id = 'identity-documents'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+);
+
 do $$
 declare
     realtime_table text;

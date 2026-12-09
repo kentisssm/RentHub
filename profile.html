@@ -42,37 +42,94 @@
         *, *::before, *::after { box-sizing: border-box; }
         html, body { max-width: 100%; overflow-x: hidden; }
         img, svg { max-width: 100%; }
+        .kyc-label { display: block; margin-bottom: 0.375rem; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: #334155; }
+        .kyc-input { display: block; width: 100%; min-height: 2.75rem; border-radius: 0.75rem; border: 1px solid #cbd5e1; background: #ffffff; padding: 0.625rem 0.875rem; font-size: 0.875rem; color: #0f172a; }
+        .kyc-input:focus { outline: none; border-color: #3b82f6; box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.12); }
         :focus-visible { outline: 3px solid rgba(59, 130, 246, 0.45); outline-offset: 3px; }
         @media (max-width: 639px) {
             a, button { min-width: 44px; }
-        }
-        @media (max-width: 380px) {
-            #sign-out-button span { display: none; }
         }
     </style>
 </head>
 <body class="min-h-screen bg-slate-100 font-sans text-slate-900">
     <header class="border-b border-slate-200 bg-white">
         <div class="page-wrap mx-auto flex w-full items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-10 2xl:px-16">
-            <a href="index.html" class="inline-flex min-h-11 items-center gap-2 text-lg font-extrabold tracking-tight text-slate-900">
-                <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-600 text-white">
+            <a href="index.html" class="flex shrink-0 items-center gap-2.5" aria-label="RentHub - back to the marketplace">
+                <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-600 text-white shadow-md shadow-brand-600/20">
                     <i data-lucide="boxes" class="h-5 w-5"></i>
                 </span>
-                RentHub
+                <span class="hidden text-left min-[440px]:block">
+                    <span class="block text-xl font-extrabold tracking-tight text-slate-900">Rent<span class="text-brand-600">Hub</span></span>
+                    <span class="hidden sm:block text-[10px] font-semibold uppercase tracking-wider text-slate-400 -mt-1">Centralized Marketplace</span>
+                </span>
             </a>
             <div class="flex items-center gap-2">
-                <button type="button" data-theme-toggle aria-label="Switch to dark mode" title="Switch to dark mode" class="flex h-11 w-11 min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-slate-50 text-slate-700 transition-colors hover:bg-slate-100">
+                <button type="button" data-theme-toggle aria-label="Switch to dark mode" title="Switch to dark mode" class="hdr-btn h-11 w-11 min-h-11 min-w-11 shrink-0">
                     <span class="theme-icon-light" aria-hidden="true"><i data-lucide="moon" class="h-4 w-4"></i></span>
                     <span class="theme-icon-dark" aria-hidden="true"><i data-lucide="sun" class="h-4 w-4"></i></span>
                 </button>
-                <a href="index.html" aria-label="Marketplace" class="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100">
-                    <i data-lucide="store" class="h-4 w-4"></i>
+                <a href="index.html" aria-label="Marketplace" title="Marketplace" class="hdr-btn h-11 min-h-11 min-w-11 gap-2 px-3 text-sm font-semibold">
+                    <i data-lucide="store" class="hdr-accent h-4 w-4"></i>
                     <span class="hidden sm:inline">Marketplace</span>
                 </a>
-                <button id="sign-out-button" type="button" aria-label="Sign out" class="hidden min-h-11 items-center gap-2 rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 bg-slate-50 hover:bg-slate-100">
-                    <i data-lucide="log-out" class="h-4 w-4"></i>
-                    <span>Sign out</span>
-                </button>
+                <a href="index.html?open=chat" aria-label="Open chats" title="Chats" class="hdr-btn h-11 w-11 min-h-11 min-w-11">
+                    <i data-lucide="message-square-text" class="h-5 w-5"></i>
+                </a>
+                <a href="index.html?open=cart" aria-label="Open cart" title="Cart" class="group relative flex h-11 w-11 min-h-11 min-w-11 items-center justify-center rounded-xl">
+                    <span class="hdr-btn h-11 w-11" aria-hidden="true"><i data-lucide="shopping-cart" class="h-5 w-5"></i></span>
+                    <span id="cart-badge" class="absolute -right-1.5 -top-1.5 hidden min-h-4 min-w-4 items-center justify-center rounded-full border-2 border-white bg-rose-600 px-1 text-[9px] font-bold leading-none text-white">0</span>
+                </a>
+                <div id="profile-menu-container" class="relative hidden">
+                    <button id="nav-profile" type="button" aria-label="Open account menu" aria-haspopup="true" aria-expanded="false" aria-controls="profile-menu" class="group relative flex h-11 w-11 min-h-11 min-w-11 items-center justify-center rounded-xl p-0">
+                        <span id="profile-button-avatar" class="hdr-avatar h-11 w-11 text-base font-bold">R</span>
+                        <span aria-hidden="true" class="hdr-chevron absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full">
+                            <i data-lucide="chevron-down" class="h-3 w-3"></i>
+                        </span>
+                    </button>
+                    <div id="profile-menu" class="hidden absolute right-0 top-full z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-200 bg-white p-2 shadow-xl shadow-slate-900/10" aria-label="Account menu">
+                        <div class="rounded-xl border border-slate-100 bg-slate-50 p-3">
+                            <div class="flex items-center gap-3">
+                                <span id="profile-menu-avatar" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-100 text-lg font-bold text-brand-700">R</span>
+                                <div class="min-w-0">
+                                    <p class="flex min-w-0 items-center gap-1"><span id="profile-menu-name" class="truncate text-sm font-bold text-slate-900">RentHub member</span><span id="profile-menu-verified" class="hidden"></span></p>
+                                    <p id="profile-menu-email" class="truncate text-xs text-slate-500"></p>
+                                </div>
+                            </div>
+                            <div class="mt-3 grid grid-cols-2 gap-2">
+                                <a href="profile.html" class="flex min-h-10 items-center justify-center gap-2 rounded-lg bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-slate-200 hover:bg-slate-100">
+                                    <i data-lucide="user-round" class="h-4 w-4"></i>
+                                    Profile
+                                </a>
+                                <a href="profile.html?view=listings" class="flex min-h-10 items-center justify-center gap-2 rounded-lg bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-slate-200 hover:bg-slate-100">
+                                    <i data-lucide="package" class="h-4 w-4"></i>
+                                    Listing
+                                </a>
+                            </div>
+                        </div>
+                        <div class="my-2 border-t border-slate-100"></div>
+                        <a href="index.html?open=rentals" class="flex min-h-11 w-full items-center gap-3 my-0.5 rounded-lg bg-slate-50 px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-slate-100">
+                            <i data-lucide="calendar-check" class="h-5 w-5 text-slate-500"></i>
+                            My Rentals
+                        </a>
+                        <a href="index.html?open=requests" class="flex min-h-11 w-full items-center gap-3 my-0.5 rounded-lg bg-slate-50 px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-slate-100">
+                            <i data-lucide="inbox" class="h-5 w-5 text-slate-500"></i>
+                            Rental Requests
+                        </a>
+                        <a href="index.html?list=1" class="flex min-h-11 w-full items-center gap-3 my-0.5 rounded-lg bg-slate-50 px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-slate-100">
+                            <i data-lucide="plus" class="h-5 w-5 text-slate-500"></i>
+                            List an item
+                        </a>
+                        <div class="my-2 border-t border-slate-100"></div>
+                        <a href="index.html?open=settings" class="flex min-h-11 w-full items-center gap-3 my-0.5 rounded-lg bg-slate-50 px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-slate-100">
+                            <i data-lucide="settings" class="h-5 w-5 text-slate-500"></i>
+                            Settings
+                        </a>
+                        <button id="sign-out-button" type="button" class="flex min-h-11 w-full items-center gap-3 my-0.5 rounded-lg bg-rose-50/60 px-3 py-2 text-left text-sm font-semibold text-rose-700 hover:bg-rose-100">
+                            <i data-lucide="log-out" class="h-5 w-5"></i>
+                            Sign out
+                        </button>
+                    </div>
+                </div>
             </div>
         </div>
     </header>
@@ -109,10 +166,98 @@
                     <div id="profile-avatar" class="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-brand-100 text-2xl font-extrabold text-brand-700" aria-hidden="true"></div>
                     <div class="min-w-0 flex-1">
                         <p class="text-xs font-bold uppercase tracking-[0.16em] text-brand-700">RentHub member</p>
-                        <h1 id="profile-name" class="mt-1 break-words text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl"></h1>
+                        <div class="mt-1 flex items-center gap-2">
+                            <h1 id="profile-name" class="min-w-0 break-words text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl"></h1>
+                            <span id="profile-verified-badge" class="hidden shrink-0"></span>
+                        </div>
                         <p id="profile-email" class="mt-1 break-all text-sm text-slate-500"></p>
                     </div>
                 </div>
+            </section>
+
+            <section id="identity-verification" class="mt-8 scroll-mt-6" aria-labelledby="identity-heading">
+                <div class="mb-5">
+                    <h2 id="identity-heading" class="text-xl font-extrabold tracking-tight sm:text-2xl">Identity verification</h2>
+                    <p class="mt-1 text-sm text-slate-600">Add your legal information and a valid ID. When a reviewer confirms they match, a blue check appears beside your name. Only you and the reviewer can see these details.</p>
+                </div>
+                <div id="kyc-unavailable" class="mb-5 hidden rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800" role="status"></div>
+                <div id="kyc-status-card"></div>
+
+                <form id="kyc-form" class="hidden rounded-2xl border border-slate-300/80 border-t-4 border-t-brand-600 bg-white p-5 shadow-md shadow-slate-900/[0.06] sm:p-7" novalidate>
+                    <p class="rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800">
+                        Type everything exactly as it appears on your ID, including your full middle name, so the reviewer can match them.
+                    </p>
+                    <p id="kyc-reverify-warning" class="mt-3 hidden rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800">
+                        You are verified now. Saving changes removes your blue check until the new details are reviewed.
+                    </p>
+
+                    <fieldset class="mt-6">
+                        <legend class="text-sm font-bold uppercase tracking-wider text-slate-900">Legal name</legend>
+                        <div class="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                            <div><label for="kyc-first-name" class="kyc-label">First name *</label><input id="kyc-first-name" required maxlength="80" autocomplete="given-name" class="kyc-input"></div>
+                            <div><label for="kyc-middle-name" class="kyc-label">Middle name</label><input id="kyc-middle-name" maxlength="80" autocomplete="additional-name" class="kyc-input"></div>
+                            <div><label for="kyc-last-name" class="kyc-label">Last name *</label><input id="kyc-last-name" required maxlength="80" autocomplete="family-name" class="kyc-input"></div>
+                            <div><label for="kyc-suffix" class="kyc-label">Suffix</label><input id="kyc-suffix" maxlength="10" placeholder="e.g., Jr., III" autocomplete="honorific-suffix" class="kyc-input"></div>
+                        </div>
+                    </fieldset>
+
+                    <fieldset class="mt-6">
+                        <legend class="text-sm font-bold uppercase tracking-wider text-slate-900">Personal details</legend>
+                        <div class="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                            <div><label for="kyc-birth-date" class="kyc-label">Date of birth *</label><input id="kyc-birth-date" type="date" required autocomplete="bday" class="kyc-input"></div>
+                            <div><label for="kyc-sex" class="kyc-label">Sex (as on ID) *</label>
+                                <select id="kyc-sex" required class="kyc-input"><option value="">Choose…</option><option value="female">Female</option><option value="male">Male</option></select></div>
+                            <div><label for="kyc-nationality" class="kyc-label">Nationality *</label><input id="kyc-nationality" required maxlength="60" value="Filipino" class="kyc-input"></div>
+                            <div><label for="kyc-phone" class="kyc-label">Mobile number *</label><input id="kyc-phone" type="tel" required inputmode="tel" autocomplete="tel" placeholder="09XX XXX XXXX" class="kyc-input"></div>
+                        </div>
+                    </fieldset>
+
+                    <fieldset class="mt-6">
+                        <legend class="text-sm font-bold uppercase tracking-wider text-slate-900">Address on your ID</legend>
+                        <div class="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                            <div class="sm:col-span-2"><label for="kyc-address-line" class="kyc-label">House no., street, subdivision *</label><input id="kyc-address-line" required maxlength="160" autocomplete="address-line1" class="kyc-input"></div>
+                            <div class="sm:col-span-2"><label for="kyc-barangay" class="kyc-label">Barangay *</label><input id="kyc-barangay" required maxlength="80" class="kyc-input"></div>
+                            <div><label for="kyc-city" class="kyc-label">City / Municipality *</label><input id="kyc-city" required maxlength="80" autocomplete="address-level2" class="kyc-input"></div>
+                            <div><label for="kyc-province" class="kyc-label">Province *</label><input id="kyc-province" required maxlength="80" autocomplete="address-level1" class="kyc-input"></div>
+                            <div><label for="kyc-postal-code" class="kyc-label">ZIP code *</label><input id="kyc-postal-code" required inputmode="numeric" maxlength="4" autocomplete="postal-code" placeholder="e.g., 3004" class="kyc-input"></div>
+                        </div>
+                    </fieldset>
+
+                    <fieldset class="mt-6">
+                        <legend class="text-sm font-bold uppercase tracking-wider text-slate-900">Valid ID</legend>
+                        <div class="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                            <div class="sm:col-span-2"><label for="kyc-id-type" class="kyc-label">ID type *</label>
+                                <select id="kyc-id-type" required class="kyc-input">
+                                    <option value="">Choose your ID…</option>
+                                    <option>PhilSys National ID</option><option>Passport</option><option>Driver's License</option><option>UMID</option>
+                                    <option>SSS ID</option><option>PRC ID</option><option>Postal ID</option><option>Voter's ID</option>
+                                    <option>PhilHealth ID</option><option>TIN ID</option><option>Senior Citizen ID</option>
+                                </select></div>
+                            <div><label for="kyc-id-number" class="kyc-label">ID number *</label><input id="kyc-id-number" required maxlength="40" autocomplete="off" class="kyc-input"></div>
+                            <div><label for="kyc-id-expiry" class="kyc-label">Expiry date <span class="font-normal normal-case tracking-normal text-slate-500">(if any)</span></label><input id="kyc-id-expiry" type="date" class="kyc-input"></div>
+                        </div>
+                        <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <div data-kyc-side="front"></div>
+                            <div data-kyc-side="back"></div>
+                        </div>
+                        <p class="mt-2 text-xs text-slate-500">JPEG, PNG or WebP up to 5 MB each. Make sure all four corners are visible and the text is sharp, with no glare.</p>
+                    </fieldset>
+
+                    <label class="mt-6 flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
+                        <input id="kyc-consent" type="checkbox" required class="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-brand-600 focus:ring-brand-500">
+                        <span>I confirm this information is true and belongs to me, and I agree to RentHub checking it against my ID.</span>
+                    </label>
+
+                    <p id="kyc-form-error" class="mt-4 hidden rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert"></p>
+
+                    <div class="mt-6 flex flex-col-reverse gap-2 border-t border-slate-200 pt-5 sm:flex-row sm:justify-end">
+                        <button id="kyc-cancel" type="button" class="hidden min-h-11 rounded-xl border border-slate-300 bg-slate-50 px-5 text-sm font-semibold text-slate-700 hover:bg-slate-100">Cancel</button>
+                        <button id="kyc-submit" type="submit" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-600 px-6 text-sm font-bold text-white shadow-md shadow-brand-600/25 hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60">
+                            <i data-lucide="shield-check" class="h-4 w-4"></i>
+                            <span>Submit for verification</span>
+                        </button>
+                    </div>
+                </form>
             </section>
 
             <section id="profile-documents" class="mt-8 scroll-mt-6" aria-labelledby="profile-documents-heading">
@@ -235,6 +380,7 @@
     <script>
         const supabaseClient = window.rentHubSupabase;
         let currentUserId = null;
+        let currentUserMeta = {};
         let myListings = [];
         let listingBeingEdited = null;
         let editListingPhotos = null;
@@ -766,11 +912,16 @@
             const name = document.getElementById('profile-name').textContent;
             window.rentHubAvatars.forget(currentUserId);
             if (!photoRow || photoRow.status === 'rejected') {
-                avatar.textContent = window.rentHubAvatars.initialOf(name);
+                for (const id of ['profile-avatar', 'profile-menu-avatar', 'profile-button-avatar']) {
+                    document.getElementById(id).textContent = window.rentHubAvatars.initialOf(name);
+                }
                 return;
             }
             await window.rentHubAvatars.loadProfilePhotos(supabaseClient, [currentUserId]);
-            window.rentHubAvatars.fillAvatar(avatar, name, window.rentHubAvatars.photoFor(currentUserId));
+            const photo = window.rentHubAvatars.photoFor(currentUserId);
+            for (const id of ['profile-avatar', 'profile-menu-avatar', 'profile-button-avatar']) {
+                window.rentHubAvatars.fillAvatar(document.getElementById(id), name, photo);
+            }
         }
 
         async function saveDocument(kind) {
@@ -872,6 +1023,266 @@
             }
         }
 
+        // --- Identity verification: legal information + valid ID, checked by a reviewer ---
+        const kycBucket = 'identity-documents';
+        const kycMaxBytes = 5 * 1024 * 1024;
+        const kycExtensionByType = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+        const kycFields = {
+            first_name: 'kyc-first-name', middle_name: 'kyc-middle-name', last_name: 'kyc-last-name', suffix: 'kyc-suffix',
+            birth_date: 'kyc-birth-date', sex: 'kyc-sex', nationality: 'kyc-nationality', phone: 'kyc-phone',
+            address_line: 'kyc-address-line', barangay: 'kyc-barangay', city: 'kyc-city', province: 'kyc-province',
+            postal_code: 'kyc-postal-code', id_type: 'kyc-id-type', id_number: 'kyc-id-number', id_expiry: 'kyc-id-expiry'
+        };
+        let kycRecord = null;
+        let kycSavedUrls = { front: null, back: null };
+        const kycChosen = { front: null, back: null }; // { file, previewUrl }
+
+        function kycDateValue(date) {
+            const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+            return local.toISOString().slice(0, 10);
+        }
+
+        function kycFormatDate(value, withTime = false) {
+            const date = new Date(withTime ? value : `${value}T00:00:00`);
+            if (Number.isNaN(date.getTime())) return '';
+            const locale = window.rentHubI18n.getLanguage() === 'fil' ? 'fil-PH' : 'en-PH';
+            return new Intl.DateTimeFormat(locale, withTime ? { dateStyle: 'medium', timeStyle: 'short' } : { dateStyle: 'long' }).format(date);
+        }
+
+        function kycLegalName(record) {
+            return [record.first_name, record.middle_name, record.last_name, record.suffix].filter(Boolean).join(' ');
+        }
+
+        function kycMaskedNumber(value) {
+            const clean = String(value || '');
+            return clean.length <= 4 ? clean : `${'•'.repeat(Math.min(clean.length - 4, 8))}${clean.slice(-4)}`;
+        }
+
+        function showKycError(message) {
+            const box = document.getElementById('kyc-form-error');
+            box.textContent = message;
+            box.classList.toggle('hidden', !message);
+        }
+
+        // Blue check beside the member's name once a reviewer has verified them.
+        function updateVerifiedBadge() {
+            const badge = document.getElementById('profile-verified-badge');
+            const verified = kycRecord?.status === 'verified';
+            badge.innerHTML = verified ? window.rentHubAvatars.verifiedBadge('h-7 w-7') : '';
+            badge.classList.toggle('hidden', !verified);
+        }
+
+        function renderKycUploads() {
+            for (const side of ['front', 'back']) {
+                const box = document.querySelector(`[data-kyc-side="${side}"]`);
+                const chosen = kycChosen[side];
+                const preview = chosen?.previewUrl || kycSavedUrls[side];
+                const required = side === 'front' && !kycSavedUrls.front;
+                box.innerHTML = `
+                    <p class="kyc-label">${side === 'front' ? 'Front of ID' : 'Back of ID'}${required ? ' *' : side === 'back' ? ' <span class="font-normal normal-case tracking-normal text-slate-500">(if it has details)</span>' : ''}</p>
+                    <label class="group relative flex aspect-[16/10] cursor-pointer items-center justify-center overflow-hidden rounded-xl border-2 border-dashed ${preview ? 'border-slate-300' : 'border-slate-300 bg-slate-50 hover:border-brand-300 hover:bg-brand-50'} transition-colors">
+                        ${preview
+                            ? `<img src="${escapeHTML(preview)}" alt="${side === 'front' ? 'Front' : 'Back'} of your ID" class="h-full w-full object-contain bg-slate-100">
+                               <span class="absolute bottom-2 right-2 rounded-lg bg-[#0f172a]/75 px-2.5 py-1 text-xs font-bold text-white">${chosen ? 'New photo, change' : 'Replace photo'}</span>`
+                            : `<span class="flex flex-col items-center gap-1.5 text-center text-slate-500 group-hover:text-brand-700">
+                                   <i data-lucide="id-card" class="h-8 w-8"></i>
+                                   <span class="text-sm font-bold">Upload ${side} photo</span>
+                                   <span class="text-xs">Tap to choose a file</span>
+                               </span>`}
+                        <input type="file" accept="image/jpeg,image/png,image/webp" data-kyc-file="${side}" class="sr-only">
+                    </label>
+                    ${chosen || (side === 'back' && kycSavedUrls.back) ? `<button type="button" data-kyc-clear="${side}" class="mt-2 text-xs font-semibold text-rose-600 hover:text-rose-700">${chosen ? 'Undo new photo' : 'Remove back photo'}</button>` : ''}`;
+            }
+            lucide.createIcons({ root: document.getElementById('kyc-form') });
+        }
+
+        function chooseKycFile(side, file) {
+            if (!file) return;
+            if (!kycExtensionByType[file.type] || file.size > kycMaxBytes) {
+                showKycError('ID photos must be JPEG, PNG or WebP files up to 5 MB.');
+                return;
+            }
+            if (kycChosen[side]?.previewUrl) URL.revokeObjectURL(kycChosen[side].previewUrl);
+            kycChosen[side] = { file, previewUrl: URL.createObjectURL(file) };
+            showKycError('');
+            renderKycUploads();
+        }
+
+        function clearKycFile(side) {
+            if (kycChosen[side]) {
+                URL.revokeObjectURL(kycChosen[side].previewUrl);
+                kycChosen[side] = null;
+            } else if (side === 'back') {
+                kycSavedUrls.back = null; // the saved back photo is dropped when the form is submitted
+            }
+            renderKycUploads();
+        }
+
+        function renderKycStatus() {
+            const card = document.getElementById('kyc-status-card');
+            if (!kycRecord) {
+                card.innerHTML = '';
+                return;
+            }
+            const styles = {
+                pending: { box: 'border-amber-200 bg-amber-50', icon: 'clock', iconBox: 'bg-amber-100 text-amber-700', title: 'Under review', text: 'We are checking your information against your ID. The blue check appears beside your name once it matches.' },
+                verified: { box: 'border-brand-200 bg-brand-50', icon: 'badge-check', iconBox: 'bg-brand-600 text-white', title: 'Verified', text: 'Your legal information matches your ID. Renters and owners see a blue check beside your name.' },
+                rejected: { box: 'border-rose-200 bg-rose-50', icon: 'circle-x', iconBox: 'bg-rose-100 text-rose-700', title: 'Not verified', text: 'Your information did not match your ID. Please check the note below, then update and resubmit.' }
+            };
+            const style = styles[kycRecord.status] || styles.pending;
+            const address = [kycRecord.address_line, kycRecord.barangay, kycRecord.city, kycRecord.province, kycRecord.postal_code].filter(Boolean).join(', ');
+            const row = (label, value) => `<div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-500">${label}</dt><dd class="mt-0.5 break-words text-sm font-semibold text-slate-900">${escapeHTML(value || '—')}</dd></div>`;
+            card.innerHTML = `
+                <article class="overflow-hidden rounded-2xl border border-slate-300/80 bg-white shadow-md shadow-slate-900/[0.06]">
+                    <div class="flex flex-col gap-4 border-b p-5 sm:flex-row sm:items-center sm:p-6 ${style.box}">
+                        <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${style.iconBox}"><i data-lucide="${style.icon}" class="h-6 w-6"></i></span>
+                        <div class="min-w-0 flex-1">
+                            <h3 class="text-lg font-extrabold text-slate-900">${style.title}</h3>
+                            <p class="mt-0.5 text-sm text-slate-600">${style.text}</p>
+                            ${kycRecord.status === 'rejected' && kycRecord.review_note ? `<p class="mt-2 rounded-lg bg-white/70 px-3 py-2 text-sm font-medium text-rose-800">Reviewer note: ${escapeHTML(kycRecord.review_note)}</p>` : ''}
+                        </div>
+                        <button type="button" id="kyc-edit" class="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                            <i data-lucide="pencil" class="h-4 w-4"></i>${kycRecord.status === 'rejected' ? 'Fix and resubmit' : 'Update information'}
+                        </button>
+                    </div>
+                    <dl class="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 sm:p-6 xl:grid-cols-4">
+                        ${row('Legal name', kycLegalName(kycRecord))}
+                        ${row('Date of birth', kycFormatDate(kycRecord.birth_date))}
+                        ${row('Valid ID', `${kycRecord.id_type} · ${kycMaskedNumber(kycRecord.id_number)}`)}
+                        ${row('Submitted', kycFormatDate(kycRecord.submitted_at, true))}
+                        <div class="sm:col-span-2 xl:col-span-4">${row('Address', address)}</div>
+                    </dl>
+                </article>`;
+            lucide.createIcons({ root: card });
+        }
+
+        function openKycForm() {
+            const form = document.getElementById('kyc-form');
+            for (const [column, id] of Object.entries(kycFields)) {
+                const input = document.getElementById(id);
+                if (kycRecord) input.value = kycRecord[column] ?? '';
+                else if (['first_name', 'middle_name', 'last_name'].includes(column) && !input.value) {
+                    // Start from the name given when the account was created.
+                    input.value = typeof currentUserMeta[column] === 'string' ? currentUserMeta[column] : '';
+                }
+            }
+            document.getElementById('kyc-birth-date').max = kycDateValue(new Date(new Date().setFullYear(new Date().getFullYear() - 18)));
+            document.getElementById('kyc-id-expiry').min = kycDateValue(new Date());
+            document.getElementById('kyc-consent').checked = false;
+            document.getElementById('kyc-cancel').classList.toggle('hidden', !kycRecord);
+            document.getElementById('kyc-reverify-warning').classList.toggle('hidden', kycRecord?.status !== 'verified');
+            document.getElementById('kyc-submit').querySelector('span').textContent = kycRecord ? 'Resubmit for verification' : 'Submit for verification';
+            showKycError('');
+            renderKycUploads();
+            form.classList.remove('hidden');
+            document.getElementById('kyc-status-card').classList.add('hidden');
+        }
+
+        function closeKycForm() {
+            for (const side of ['front', 'back']) {
+                if (kycChosen[side]) URL.revokeObjectURL(kycChosen[side].previewUrl);
+                kycChosen[side] = null;
+            }
+            document.getElementById('kyc-form').classList.add('hidden');
+            document.getElementById('kyc-status-card').classList.remove('hidden');
+        }
+
+        async function loadIdentityVerification() {
+            const { data, error } = await supabaseClient
+                .from('identity_verifications')
+                .select('*')
+                .eq('user_id', currentUserId)
+                .maybeSingle();
+            const unavailable = document.getElementById('kyc-unavailable');
+            if (error) {
+                unavailable.textContent = error.code === '42P01' || error.code === 'PGRST205'
+                    ? 'Identity verification is not set up yet. Run the latest supabase-schema.sql in Supabase to turn it on.'
+                    : `Your verification details could not be loaded: ${error.message}`;
+                unavailable.classList.remove('hidden');
+                return;
+            }
+            unavailable.classList.add('hidden');
+            kycRecord = data;
+            kycSavedUrls = { front: null, back: null };
+            if (kycRecord) {
+                const paths = [kycRecord.id_front_path, kycRecord.id_back_path].filter(Boolean);
+                const { data: links } = await supabaseClient.storage.from(kycBucket).createSignedUrls(paths, 3600);
+                kycSavedUrls.front = links?.find(link => link.path === kycRecord.id_front_path)?.signedUrl || null;
+                kycSavedUrls.back = kycRecord.id_back_path ? links?.find(link => link.path === kycRecord.id_back_path)?.signedUrl || null : null;
+            }
+            updateVerifiedBadge();
+            renderKycStatus();
+            if (kycRecord) closeKycForm();
+            else openKycForm();
+        }
+
+        async function submitKyc(event) {
+            event.preventDefault();
+            const form = document.getElementById('kyc-form');
+            if (!form.checkValidity()) {
+                form.reportValidity();
+                return;
+            }
+            const values = {};
+            for (const [column, id] of Object.entries(kycFields)) values[column] = document.getElementById(id).value.trim();
+            values.phone = values.phone.replace(/[\s-]/g, '');
+            values.id_expiry = values.id_expiry || null;
+            if (!/^(\+639|09)\d{9}$/.test(values.phone)) return showKycError('Enter a Philippine mobile number like 09171234567.');
+            if (!/^\d{4}$/.test(values.postal_code)) return showKycError('Enter your 4-digit ZIP code.');
+            if (!kycChosen.front && !kycSavedUrls.front) return showKycError('Upload a photo of the front of your ID.');
+
+            const submit = document.getElementById('kyc-submit');
+            submit.disabled = true;
+            showKycError('');
+            const uploaded = [];
+            const oldPaths = [kycRecord?.id_front_path, kycRecord?.id_back_path].filter(Boolean);
+            try {
+                const paths = { front: kycRecord?.id_front_path || null, back: kycSavedUrls.back ? kycRecord?.id_back_path || null : null };
+                for (const side of ['front', 'back']) {
+                    const chosen = kycChosen[side];
+                    if (!chosen) continue;
+                    const path = `${currentUserId}/id-${side}.${kycExtensionByType[chosen.file.type]}`;
+                    const { error } = await supabaseClient.storage.from(kycBucket).upload(path, chosen.file, {
+                        upsert: true, contentType: chosen.file.type, cacheControl: '0'
+                    });
+                    if (error) throw new Error(`The ${side} photo could not be uploaded: ${error.message}`);
+                    uploaded.push(path);
+                    paths[side] = path;
+                }
+                const { error } = await supabaseClient
+                    .from('identity_verifications')
+                    .upsert({ user_id: currentUserId, ...values, id_front_path: paths.front, id_back_path: paths.back }, { onConflict: 'user_id' });
+                if (error) throw error;
+                // Old ID photos that are no longer used (another file type, or a removed back photo).
+                const stale = oldPaths.filter(path => path !== paths.front && path !== paths.back);
+                if (stale.length) await supabaseClient.storage.from(kycBucket).remove(stale);
+                for (const side of ['front', 'back']) {
+                    if (kycChosen[side]) URL.revokeObjectURL(kycChosen[side].previewUrl);
+                    kycChosen[side] = null;
+                }
+                await loadIdentityVerification();
+                document.getElementById('identity-verification').scrollIntoView({ behavior: 'smooth', block: 'start' });
+            } catch (error) {
+                showKycError(`Your verification could not be submitted: ${error.message}`);
+            } finally {
+                submit.disabled = false;
+            }
+        }
+
+        document.getElementById('kyc-form').addEventListener('submit', submitKyc);
+        document.getElementById('kyc-form').addEventListener('change', event => {
+            const side = event.target.dataset?.kycFile;
+            if (side) chooseKycFile(side, event.target.files?.[0]);
+        });
+        document.getElementById('kyc-form').addEventListener('click', event => {
+            const clear = event.target.closest('[data-kyc-clear]');
+            if (clear) clearKycFile(clear.dataset.kycClear);
+        });
+        document.getElementById('kyc-cancel').addEventListener('click', closeKycForm);
+        document.getElementById('kyc-status-card').addEventListener('click', event => {
+            if (event.target.closest('#kyc-edit')) openKycForm();
+        });
+
         async function initializeProfile() {
             applyPageView();
             try {
@@ -888,8 +1299,7 @@
                 }
 
                 document.getElementById('profile-content').classList.remove('hidden');
-                document.getElementById('sign-out-button').classList.remove('hidden');
-                document.getElementById('sign-out-button').classList.add('inline-flex');
+                document.getElementById('profile-menu-container').classList.remove('hidden');
                 const { data: profile, error: profileError } = await supabaseClient
                     .from('profiles')
                     .select('display_name')
@@ -905,10 +1315,15 @@
                 document.getElementById('profile-email').textContent = user.email || '';
                 document.getElementById('profile-avatar').textContent = Array.from(displayName.trim())[0]?.toUpperCase() || 'R';
                 currentUserId = user.id;
+                currentUserMeta = user.user_metadata || {};
+                fillHeaderAccount(user, displayName);
                 if (pageView === 'listings') {
                     await loadMyListings();
                 } else {
-                    await loadProfileDocuments().catch(error => showDocumentsStatus(`Your photo and signature could not be loaded: ${error.message}`));
+                    await Promise.all([
+                        loadIdentityVerification().catch(error => showKycError(`Your verification details could not be loaded: ${error.message}`)),
+                        loadProfileDocuments().catch(error => showDocumentsStatus(`Your photo and signature could not be loaded: ${error.message}`))
+                    ]);
                 }
             } catch (error) {
                 document.getElementById('listing-loading').classList.add('hidden');
@@ -921,6 +1336,60 @@
             onError: showEditStatus
         });
         document.getElementById('sign-out-button').addEventListener('click', signOut);
+
+        // Header account menu (same items as the marketplace's). Panels that live on the marketplace open there.
+        function closeProfileMenu(restoreFocus = false) {
+            const button = document.getElementById('nav-profile');
+            button.setAttribute('aria-expanded', 'false');
+            document.getElementById('profile-menu').classList.add('hidden');
+            if (restoreFocus) button.focus();
+        }
+        document.getElementById('nav-profile').addEventListener('click', () => {
+            const button = document.getElementById('nav-profile');
+            const isOpen = button.getAttribute('aria-expanded') === 'true';
+            button.setAttribute('aria-expanded', String(!isOpen));
+            document.getElementById('profile-menu').classList.toggle('hidden', isOpen);
+        });
+        document.addEventListener('click', event => {
+            if (!event.target.closest('#profile-menu-container')) closeProfileMenu();
+        });
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && document.getElementById('nav-profile').getAttribute('aria-expanded') === 'true') {
+                closeProfileMenu(true);
+            }
+        });
+
+        function fillHeaderAccount(user, name) {
+            const initial = window.rentHubAvatars.initialOf(name);
+            document.getElementById('profile-menu-name').textContent = name;
+            document.getElementById('profile-menu-email').textContent = user.email || '';
+            document.getElementById('profile-menu-avatar').textContent = initial;
+            document.getElementById('profile-button-avatar').textContent = initial;
+            window.rentHubAvatars.loadVerified(supabaseClient, [user.id]).then(() => {
+                const badge = document.getElementById('profile-menu-verified');
+                const verified = window.rentHubAvatars.isVerified(user.id);
+                badge.innerHTML = verified ? window.rentHubAvatars.verifiedBadge('h-4 w-4') : '';
+                badge.classList.toggle('hidden', !verified);
+            });
+            window.rentHubAvatars.loadProfilePhotos(supabaseClient, [user.id]).then(() => {
+                const photo = window.rentHubAvatars.photoFor(user.id);
+                if (!photo) return;
+                window.rentHubAvatars.fillAvatar(document.getElementById('profile-menu-avatar'), name, photo);
+                window.rentHubAvatars.fillAvatar(document.getElementById('profile-button-avatar'), name, photo);
+            });
+        }
+
+        // Cart count comes from the marketplace's saved cart.
+        function updateHeaderCartBadge() {
+            let count = 0;
+            try { count = JSON.parse(localStorage.getItem('renthub-cart') || '[]').length || 0; } catch { count = 0; }
+            const badge = document.getElementById('cart-badge');
+            badge.textContent = count > 99 ? '99+' : String(count);
+            badge.classList.toggle('hidden', count === 0);
+            badge.classList.toggle('flex', count > 0);
+        }
+        updateHeaderCartBadge();
+        window.addEventListener('storage', event => { if (event.key === 'renthub-cart') updateHeaderCartBadge(); });
         document.addEventListener('keydown', event => {
             if (event.key === 'Escape' && !document.getElementById('edit-listing-modal').classList.contains('hidden')) {
                 closeEditListing();

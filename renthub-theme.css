@@ -133,6 +133,8 @@ html.dark #chat-drawer input { color: #f1f5f9; }
 html.dark #chat-drawer input::placeholder { color: #64748b; }
 html.dark #chat-messages { background: #0b1120; }
 html.dark #chat-send-button:disabled { color: #475569; }
+html.dark .kyc-label { color: #cbd5e1; }
+html.dark .kyc-input { background: #0f172a; border-color: #3a4a61; color: #f1f5f9; }
 html.dark .sort-option { color: #cbd5e1; }
 html.dark .sort-option:hover, html.dark .sort-option:focus-visible { background: #1e293b; }
 html.dark .sort-option[aria-checked="true"] { background: #2563eb; color: #ffffff; }
@@ -148,3 +150,31 @@ html.dark .chat-filter-tab.active { background: rgba(59, 130, 246, 0.18); border
 .theme-icon-dark { display: none; }
 html.dark .theme-icon-light { display: none; }
 html.dark .theme-icon-dark { display: inline-flex; }
+
+/* Header controls: one calm, outlined style for theme, currency, chat, cart and profile. */
+.hdr-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    border-radius: 12px; border: 1px solid #e2e8f0; background: #ffffff; color: #475569;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+    transition: background-color .15s, border-color .15s, color .15s;
+}
+.hdr-btn .hdr-accent { color: #2563eb; }
+.hdr-btn:hover, .group:hover > .hdr-btn, [aria-expanded="true"] > .hdr-btn {
+    background: #eff6ff; border-color: #bfdbfe; color: #1d4ed8;
+}
+.hdr-avatar {
+    display: inline-flex; align-items: center; justify-content: center;
+    border-radius: 9999px; background: #eff6ff; color: #1d4ed8;
+    box-shadow: 0 0 0 2px #ffffff, 0 0 0 3px #e2e8f0;
+    transition: box-shadow .15s;
+}
+.group:hover > .hdr-avatar, [aria-expanded="true"] > .hdr-avatar { box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #93c5fd; }
+.hdr-chevron { background: #ffffff; color: #475569; border: 1px solid #e2e8f0; }
+html.dark .hdr-btn { background: #1e293b; border-color: #334155; color: #cbd5e1; box-shadow: none; }
+html.dark .hdr-btn .hdr-accent { color: #60a5fa; }
+html.dark .hdr-btn:hover, html.dark .group:hover > .hdr-btn, html.dark [aria-expanded="true"] > .hdr-btn {
+    background: rgba(37, 99, 235, 0.16); border-color: #1d4ed8; color: #bfdbfe;
+}
+html.dark .hdr-avatar { background: rgba(37, 99, 235, 0.18); color: #bfdbfe; box-shadow: 0 0 0 2px #0f172a, 0 0 0 3px #334155; }
+html.dark .group:hover > .hdr-avatar, html.dark [aria-expanded="true"] > .hdr-avatar { box-shadow: 0 0 0 2px #0f172a, 0 0 0 4px #3b82f6; }
+html.dark .hdr-chevron { background: #1e293b; color: #cbd5e1; border-color: #334155; }

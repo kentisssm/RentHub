@@ -1,4 +1,5 @@
-// Member avatars: the profile photo a member uploaded on their profile page, or their initial when
+// Member identity on screen: avatars and the blue "verified" check.
+// Avatars: the profile photo a member uploaded on their profile page, or their initial when
 // there is none. Photos live privately in the profile-documents bucket; anyone may view a photo that a
 // review has not rejected, through short-lived signed links fetched in one batch per page.
 (function () {
@@ -74,5 +75,30 @@
         element.classList.add('overflow-hidden');
     }
 
-    window.rentHubAvatars = { loadProfilePhotos, photoFor, forget, avatarContent, fillAvatar, initialOf };
+    // Which members passed identity verification (legal information matched their valid ID).
+    const verified = new Map(); // user id -> boolean
+    async function loadVerified(client, userIds) {
+        const ids = [...new Set(userIds.filter(Boolean).map(String))].filter(id => !verified.has(id));
+        if (!ids.length) return false;
+        try {
+            const { data, error } = await client.rpc('get_verified_member_ids', { p_user_ids: ids });
+            if (error) return false;
+            ids.forEach(id => verified.set(id, false));
+            (data || []).forEach(row => verified.set(String(row.user_id), true));
+            return (data || []).length > 0;
+        } catch {
+            return false;
+        }
+    }
+
+    function isVerified(userId) {
+        return verified.get(String(userId)) === true;
+    }
+
+    // The blue check shown beside a verified member's name.
+    function verifiedBadge(sizeClass = 'h-4 w-4') {
+        return `<span class="inline-flex shrink-0" title="Verified identity"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="${sizeClass}" role="img" aria-label="Verified identity"><path fill="#2563eb" d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z"/><path fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="m9 12 2 2 4-4"/></svg></span>`;
+    }
+
+    window.rentHubAvatars = { loadProfilePhotos, photoFor, forget, avatarContent, fillAvatar, initialOf, loadVerified, isVerified, verifiedBadge };
 })();

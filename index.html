@@ -436,7 +436,7 @@
                 <!-- Right Action Controls -->
                 <div class="flex items-center gap-2 sm:gap-3">
                     <!-- Light / dark theme -->
-                    <button type="button" data-theme-toggle aria-label="Switch to dark mode" title="Switch to dark mode" class="flex h-10 w-10 min-h-10 min-w-10 shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-slate-50 text-slate-700 transition-colors hover:bg-slate-100">
+                    <button type="button" data-theme-toggle aria-label="Switch to dark mode" title="Switch to dark mode" class="hdr-btn h-10 w-10 min-h-10 min-w-10 shrink-0">
                         <span class="theme-icon-light" aria-hidden="true"><i data-lucide="moon" class="h-4 w-4"></i></span>
                         <span class="theme-icon-dark" aria-hidden="true"><i data-lucide="sun" class="h-4 w-4"></i></span>
                     </button>
@@ -445,9 +445,9 @@
                         id="currency-toggle"
                         onclick="toggleCurrency()"
                         title="Switch Currency (PHP / USD)"
-                        class="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-slate-700 flex items-center gap-1 transition-colors"
+                        class="hdr-btn h-10 min-h-10 min-w-10 gap-1.5 px-3 text-xs font-bold"
                     >
-                        <i data-lucide="coins" class="w-3.5 h-3.5 text-brand-600"></i>
+                        <i data-lucide="coins" class="hdr-accent w-4 h-4"></i>
                         <span id="currency-label">PHP (₱)</span>
                     </button>
 
@@ -458,11 +458,11 @@
                             id="nav-chat-btn"
                             aria-haspopup="dialog"
                             aria-expanded="false"
-                            class="group relative flex h-10 w-10 min-h-10 min-w-10 items-center justify-center rounded-xl p-0 transition-transform hover:-translate-y-px"
+                            class="group relative flex h-10 w-10 min-h-10 min-w-10 items-center justify-center rounded-xl p-0"
                             aria-label="Open chats"
                             title="Chats"
                         >
-                            <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-600 text-white shadow-md shadow-brand-600/20 transition-colors group-hover:bg-brand-700" aria-hidden="true">
+                            <span class="hdr-btn h-10 w-10" aria-hidden="true">
                                 <i data-lucide="message-square-text" class="h-5 w-5"></i>
                             </span>
                             <span id="chat-badge" class="absolute -right-1.5 -top-1.5 hidden min-h-4 min-w-4 items-center justify-center rounded-full border-2 border-white bg-rose-600 px-1 text-[9px] font-bold leading-none text-white">0</span>
@@ -542,11 +542,11 @@
                             id="nav-cart-btn"
                             aria-haspopup="dialog"
                             aria-expanded="false"
-                            class="group relative flex h-10 w-10 min-h-10 min-w-10 items-center justify-center rounded-xl p-0 transition-transform hover:-translate-y-px"
+                            class="group relative flex h-10 w-10 min-h-10 min-w-10 items-center justify-center rounded-xl p-0"
                             aria-label="Open cart"
                             title="Cart"
                         >
-                            <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-600 text-white shadow-md shadow-brand-600/20 transition-colors group-hover:bg-brand-700" aria-hidden="true">
+                            <span class="hdr-btn h-10 w-10" aria-hidden="true">
                                 <i data-lucide="shopping-cart" class="h-5 w-5"></i>
                             </span>
                             <span id="cart-badge" class="absolute -right-1.5 -top-1.5 hidden min-h-4 min-w-4 items-center justify-center rounded-full border-2 border-white bg-rose-600 px-1 text-[9px] font-bold leading-none text-white">0</span>
@@ -570,16 +570,16 @@
                         </div>
                     </div>
 
-                    <a id="nav-login" href="login.html" aria-label="Sign in" class="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors">
-                        <i data-lucide="user-round" class="w-4 h-4 text-brand-600"></i>
+                    <a id="nav-login" href="login.html" aria-label="Sign in" class="hdr-btn h-10 min-h-10 min-w-10 gap-2 px-3 text-sm font-semibold">
+                        <i data-lucide="user-round" class="hdr-accent w-4 h-4"></i>
                         <span class="hidden sm:inline">Sign in</span>
                     </a>
 
                     <div id="profile-menu-container" class="relative hidden">
-                        <button id="nav-profile" type="button" onclick="toggleProfileMenu()" aria-label="Open account menu" aria-haspopup="true" aria-expanded="false" aria-controls="profile-menu" class="group relative flex h-10 w-10 items-center justify-center rounded-xl p-0 transition-transform hover:-translate-y-px">
-                            <span id="profile-button-avatar" class="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-600 text-base font-bold text-white shadow-md shadow-brand-600/20 transition-colors group-hover:bg-brand-700">R</span>
+                        <button id="nav-profile" type="button" onclick="toggleProfileMenu()" aria-label="Open account menu" aria-haspopup="true" aria-expanded="false" aria-controls="profile-menu" class="group relative flex h-10 w-10 items-center justify-center rounded-xl p-0">
+                            <span id="profile-button-avatar" class="hdr-avatar h-10 w-10 text-base font-bold">R</span>
                             <span id="profile-rentals-badge" class="absolute -right-1.5 -top-1.5 hidden min-h-4 min-w-4 items-center justify-center rounded-full border-2 border-white bg-rose-600 px-1 text-[9px] font-bold leading-none text-white" title="Active rentals">0</span>
-                            <span aria-hidden="true" class="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full border-2 border-white bg-white text-brand-700 shadow-sm">
+                            <span aria-hidden="true" class="hdr-chevron absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full">
                                 <i data-lucide="chevron-down" class="h-3 w-3"></i>
                             </span>
                         </button>
@@ -588,7 +588,7 @@
                                 <div class="flex items-center gap-3">
                                     <span id="profile-menu-avatar" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-100 text-lg font-bold text-brand-700">R</span>
                                     <div class="min-w-0">
-                                        <p id="profile-menu-name" class="truncate text-sm font-bold text-slate-900">RentHub member</p>
+                                        <p class="flex min-w-0 items-center gap-1"><span id="profile-menu-name" class="truncate text-sm font-bold text-slate-900">RentHub member</span><span id="profile-menu-verified" class="hidden"></span></p>
                                         <p id="profile-menu-email" class="truncate text-xs text-slate-500"></p>
                                     </div>
                                 </div>
@@ -1461,6 +1461,12 @@
             if (!currentUser) return;
             // Swap the initial for the member's uploaded profile photo, when they have one.
             const userId = currentUser.id;
+            window.rentHubAvatars.loadVerified(window.rentHubSupabase, [userId]).then(() => {
+                const badge = document.getElementById('profile-menu-verified');
+                const verified = currentUser?.id === userId && window.rentHubAvatars.isVerified(userId);
+                badge.innerHTML = verified ? window.rentHubAvatars.verifiedBadge('h-4 w-4') : '';
+                badge.classList.toggle('hidden', !verified);
+            });
             window.rentHubAvatars.loadProfilePhotos(window.rentHubSupabase, [userId]).then(() => {
                 const photo = window.rentHubAvatars.photoFor(userId);
                 if (!photo || currentUser?.id !== userId) return;
@@ -1736,9 +1742,20 @@
             }
             renderCatalog();
             renderCartDrawer();
-            // Owners' profile photos arrive a moment later; redraw the cards once they do.
-            window.rentHubAvatars.loadProfilePhotos(window.rentHubSupabase, sharedListings.map(listing => listing.ownerId))
-                .then(found => { if (found) renderCatalog(); });
+            // Owners' profile photos and verified checks arrive a moment later; redraw the cards once they do.
+            const ownerIds = sharedListings.map(listing => listing.ownerId);
+            Promise.all([
+                window.rentHubAvatars.loadProfilePhotos(window.rentHubSupabase, ownerIds),
+                window.rentHubAvatars.loadVerified(window.rentHubSupabase, ownerIds)
+            ]).then(([photosFound]) => {
+                let verifiedChanged = false;
+                rentalItems.forEach(item => {
+                    const verified = window.rentHubAvatars.isVerified(item.ownerId);
+                    if (item.verified !== verified) verifiedChanged = true;
+                    item.verified = verified;
+                });
+                if (photosFound || verifiedChanged) renderCatalog();
+            });
         }
 
         async function refreshCurrentlyRentedListings() {
@@ -2113,6 +2130,19 @@
             renderCatalog();
             updateCompareUI();
             lucide.createIcons();
+            openPanelFromLink(pageParams);
+        }
+
+        // profile.html links here with ?open=chat|cart|rentals|requests|settings to open that panel.
+        function openPanelFromLink(params) {
+            const panel = params.get('open');
+            if (!panel) return;
+            params.delete('open');
+            const remaining = params.toString();
+            history.replaceState(null, '', `${location.pathname}${remaining ? `?${remaining}` : ''}${location.hash}`);
+            const signedInPanels = { chat: () => openChatDrawer(), rentals: openBookingsDrawer, requests: openOwnerRequestsDrawer, settings: openSettingsModal };
+            if (panel === 'cart') openCartDrawer();
+            else if (signedInPanels[panel] && currentUser) signedInPanels[panel]();
         }
 
         function toggleCurrency() {
@@ -2967,12 +2997,7 @@
                                 <div class="mt-3 flex items-center gap-2 text-xs">
                                     <span class="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand-100 text-[11px] font-bold text-brand-700" aria-hidden="true">${window.rentHubAvatars.avatarContent(item.owner, window.rentHubAvatars.photoFor(item.ownerId))}</span>
                                     <span class="min-w-0 truncate font-semibold text-slate-700">${escapeHTML(item.owner)}</span>
-                                    ${item.verified && !item.isSample ? `
-                                        <span class="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[10px] font-bold text-sky-700" title="Identity & Equipment Verified">
-                                            <i data-lucide="badge-check" class="h-3 w-3 text-sky-600"></i>
-                                            Verified
-                                        </span>
-                                    ` : ''}
+                                    ${item.verified && !item.isSample ? window.rentHubAvatars.verifiedBadge('h-4 w-4') : ''}
                                 </div>
                             </div>
                         </div>
@@ -4354,7 +4379,7 @@
                         <div class="min-w-0 flex-1">
                             <p class="text-xs text-slate-500">${isOwnListing ? 'Your listing' : 'Listed by'}</p>
                             <p class="flex items-center gap-1.5 truncate text-sm font-bold text-slate-900">${escapeHTML(item.owner)}
-                                ${item.verified && !item.isSample ? '<span class="inline-flex items-center gap-0.5 rounded-md border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[10px] font-bold text-sky-700"><i data-lucide="badge-check" class="h-3 w-3"></i>Verified</span>' : ''}
+                                ${item.verified && !item.isSample ? `${window.rentHubAvatars.verifiedBadge('h-5 w-5')}<span class="text-xs font-semibold text-brand-700">Verified</span>` : ''}
                             </p>
                         </div>
                     </div>
