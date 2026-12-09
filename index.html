@@ -1664,7 +1664,14 @@
                 changeRequest: changesByBooking.get(request.id) || null
             }));
             updateActiveRentalsBadge();
-            if (!document.getElementById('bookings-drawer').classList.contains('hidden')) renderBookingsDrawer();
+            if (!document.getElementById('bookings-drawer').classList.contains('hidden')) {
+                const container = document.getElementById('bookings-list-container');
+                const focused = document.activeElement;
+                const typing = container.contains(focused) && ['TEXTAREA', 'INPUT', 'SELECT'].includes(focused.tagName);
+                const ratingChosen = [...container.querySelectorAll('input[id^="completion-rating-"]')].some(input => input.value !== '0');
+                // Skip the redraw while the renter is writing a review; the next refresh picks it up.
+                if (!typing && !ratingChosen) renderBookingsDrawer();
+            }
         }
 
         // Latest cancel/change request per booking, for the renter or owner side.
@@ -1712,61 +1719,89 @@
             updateActiveRentalsBadge();
         }
 
+        // Collapses bursts of realtime events (e.g. a booking update plus its availability row) into one refresh.
+        function debounce(fn, wait = 300) {
+            let timer = null;
+            return (...args) => {
+                clearTimeout(timer);
+                timer = setTimeout(() => fn(...args), wait);
+            };
+        }
+
+        const refreshOwnerInbox = debounce(async () => {
+            try {
+                await updateOwnerRequestCount();
+                if (!document.getElementById('owner-requests-drawer').classList.contains('hidden')) {
+                    await loadOwnerRequests();
+                }
+            } catch (error) {
+                showAppStatus(`Your rental requests could not refresh: ${error.message}`, 'error');
+            }
+        });
+
+        const refreshRenterRentals = debounce(async () => {
+            try {
+                await loadMyBookings();
+            } catch (error) {
+                showAppStatus(`Your rentals could not refresh: ${error.message}`, 'error');
+            }
+        });
+
+        // Owner: new requests, renter cancellations, change requests and completion applications.
         function subscribeToOwnerRequests() {
             if (!currentUser) return;
+            if (ownerRequestChannel) window.rentHubSupabase.removeChannel(ownerRequestChannel);
 
-            if (ownerRequestChannel) {
-                window.rentHubSupabase.removeChannel(ownerRequestChannel);
-            }
-
+            const filter = `owner_id=eq.${currentUser.id}`;
             ownerRequestChannel = window.rentHubSupabase
                 .channel(`owner-requests-${currentUser.id}`)
-                .on('postgres_changes', {
-                    event: '*',
-                    schema: 'public',
-                    table: 'booking_requests',
-                    filter: `owner_id=eq.${currentUser.id}`
-                }, async () => {
-                    try {
-                        await updateOwnerRequestCount();
-                        await refreshCurrentlyRentedListings();
-                        if (!document.getElementById('owner-requests-drawer').classList.contains('hidden')) {
-                            await loadOwnerRequests();
-                        }
-                    } catch (error) {
-                        showAppStatus(`A new request arrived, but the inbox could not refresh: ${error.message}`, 'error');
-                    }
-                })
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'booking_requests', filter }, refreshOwnerInbox)
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'booking_change_requests', filter }, refreshOwnerInbox)
                 .subscribe(status => {
                     if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-                        showAppStatus('Live owner alerts are unavailable. Your pending requests remain in the inbox and will appear after refresh.', 'error');
+                        console.warn('Live owner updates unavailable; falling back to periodic refresh.');
                     }
                 });
         }
 
+        // Renter: owner accepts/declines, changes dates, cancels, answers change requests or confirms a return.
         function subscribeToRenterRequests() {
             if (!currentUser) return;
+            if (renterRequestChannel) window.rentHubSupabase.removeChannel(renterRequestChannel);
 
+            const filter = `renter_id=eq.${currentUser.id}`;
             renterRequestChannel = window.rentHubSupabase
                 .channel(`renter-requests-${currentUser.id}`)
-                .on('postgres_changes', {
-                    event: 'UPDATE',
-                    schema: 'public',
-                    table: 'booking_requests',
-                    filter: `renter_id=eq.${currentUser.id}`
-                }, async payload => {
-                    if (payload.new.status === 'cancelled') return;
-                    try {
-                        await loadMyBookings();
-                        await refreshCurrentlyRentedListings();
-                        showAppStatus('The owner responded to one of your rental requests.', 'success');
-                    } catch (error) {
-                        showAppStatus(`The owner responded, but your reservation list could not refresh: ${error.message}`, 'error');
-                    }
-                })
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'booking_requests', filter }, refreshRenterRentals)
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'booking_change_requests', filter }, refreshRenterRentals)
                 .subscribe(status => {
                     if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-                        showAppStatus('Live renter updates are unavailable. Your reservation status will refresh when you reopen the list.', 'error');
+                        console.warn('Live renter updates unavailable; falling back to periodic refresh.');
+                    }
+                });
+        }
+
+        // Everyone (signed in or not): new/edited/deleted listings, availability and published reviews.
+        let marketplaceChannel = null;
+        const refreshListingsLive = debounce(async () => {
+            try {
+                await loadSharedListings();
+            } catch (error) {
+                console.warn('Listings could not refresh:', error.message);
+            }
+        });
+        const refreshAvailabilityLive = debounce(() => refreshCurrentlyRentedListings());
+
+        function subscribeToMarketplaceChanges() {
+            if (marketplaceChannel) return;
+            marketplaceChannel = window.rentHubSupabase
+                .channel('marketplace-live')
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'listings' }, refreshListingsLive)
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'rental_reviews' }, refreshListingsLive)
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'listing_availability' }, refreshAvailabilityLive)
+                .subscribe(status => {
+                    if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+                        console.warn('Live marketplace updates unavailable; falling back to periodic refresh.');
                     }
                 });
         }
@@ -1779,11 +1814,10 @@
             notificationRefreshRunning = true;
             try {
                 const activeBefore = conversations.find(conversation => conversation.id === activeConversationId)?.updated_at;
-                // Don't redraw My Rentals while it's open (it could wipe a review being typed).
-                const bookingsOpen = !document.getElementById('bookings-drawer').classList.contains('hidden');
+                // loadMyBookings() won't redraw My Rentals while a review is being written.
                 const results = await Promise.allSettled([
                     loadConversations(),
-                    bookingsOpen ? Promise.resolve() : loadMyBookings(),
+                    loadMyBookings(),
                     updateOwnerRequestCount()
                 ]);
                 const activeAfter = conversations.find(conversation => conversation.id === activeConversationId)?.updated_at;
@@ -1812,7 +1846,7 @@
                 if (document.visibilityState !== 'visible') return;
                 refreshCurrentlyRentedListings();
                 refreshNotifications();
-            }, 20000);
+            }, 60000); // backup only: realtime delivers changes instantly
             window.setInterval(() => {
                 if (lastAvailabilityRefreshDate !== toDateInputValue(new Date())) {
                     updateActiveRentalsBadge();
@@ -1841,6 +1875,7 @@
 
             try {
                 await loadSharedListings();
+                subscribeToMarketplaceChanges();
             } catch (error) {
                 const setupHint = error.code === 'PGRST205' || error.message.includes("Could not find the table")
                     ? ' Run supabase-schema.sql in your Supabase SQL Editor.'

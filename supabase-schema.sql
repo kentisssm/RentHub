@@ -537,6 +537,65 @@ begin
 end;
 $$;
 
+-- Public, booking-free summary of each listing's availability. Bookings are private (RLS), so other
+-- visitors can't receive their realtime events; this table changes whenever a listing's bookings do,
+-- letting every visitor see "Booked until ..." update live.
+create table if not exists public.listing_availability (
+    listing_id uuid primary key references public.listings (id) on delete cascade,
+    booked_until date,
+    updated_at timestamptz not null default now()
+);
+
+create or replace function public.refresh_listing_availability(p_listing_id uuid)
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+    insert into public.listing_availability (listing_id, booked_until, updated_at)
+    select listings.id,
+        (
+            select max(requests.end_date)
+            from public.booking_requests as requests
+            where requests.listing_id = listings.id
+                and requests.status in ('pending', 'accepted')
+                and requests.end_date >= current_date
+                and requests.completed_at is null
+        ),
+        now()
+    from public.listings
+    where listings.id = p_listing_id
+    on conflict (listing_id) do update
+    set booked_until = excluded.booked_until,
+        updated_at = excluded.updated_at;
+$$;
+
+create or replace function public.sync_listing_availability()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+    if tg_op = 'DELETE' then
+        perform public.refresh_listing_availability(old.listing_id);
+        return null;
+    end if;
+    perform public.refresh_listing_availability(new.listing_id);
+    if tg_op = 'UPDATE' and old.listing_id <> new.listing_id then
+        perform public.refresh_listing_availability(old.listing_id);
+    end if;
+    return null;
+end;
+$$;
+
+drop trigger if exists sync_listing_availability_after_change on public.booking_requests;
+create trigger sync_listing_availability_after_change
+after insert or update or delete on public.booking_requests
+for each row execute function public.sync_listing_availability();
+
+select public.refresh_listing_availability(id) from public.listings;
+
 create or replace function public.create_profile_for_new_user()
 returns trigger
 language plpgsql
@@ -611,6 +670,7 @@ alter table public.rental_reviews enable row level security;
 alter table public.conversations enable row level security;
 alter table public.messages enable row level security;
 alter table public.booking_change_requests enable row level security;
+alter table public.listing_availability enable row level security;
 
 drop policy if exists "Public can view profile names" on public.profiles;
 create policy "Public can view profile names"
@@ -733,6 +793,11 @@ with check (
     )
 );
 
+drop policy if exists "Anyone can view listing availability" on public.listing_availability;
+create policy "Anyone can view listing availability"
+on public.listing_availability for select to anon, authenticated
+using (true);
+
 drop policy if exists "Participants can view booking change requests" on public.booking_change_requests;
 create policy "Participants can view booking change requests"
 on public.booking_change_requests for select to authenticated
@@ -785,6 +850,11 @@ revoke all on function public.get_currently_rented_listing_ids() from public;
 grant execute on function public.get_currently_rented_listing_ids() to anon, authenticated;
 revoke all on function public.is_listing_available_for_dates(uuid, date, date) from public;
 grant execute on function public.is_listing_available_for_dates(uuid, date, date) to anon, authenticated;
+revoke all on public.listing_availability from anon, authenticated;
+grant select on public.listing_availability to anon, authenticated;
+revoke all on function public.refresh_listing_availability(uuid) from public, anon, authenticated;
+revoke all on function public.sync_listing_availability() from public, anon, authenticated;
+
 revoke all on public.booking_change_requests from anon, authenticated;
 grant select on public.booking_change_requests to authenticated;
 grant insert (booking_id, renter_id, owner_id, kind, new_start_date, new_end_date, note) on public.booking_change_requests to authenticated;
@@ -824,6 +894,8 @@ using (
 );
 
 do $$
+declare
+    realtime_table text;
 begin
     if exists (
         select 1
@@ -850,6 +922,23 @@ begin
             and tablename = 'messages'
     ) then
         alter publication supabase_realtime add table public.messages;
+    end if;
+
+    -- Live updates for listings, availability, reviews, change requests and conversations.
+    if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+        for realtime_table in
+            select unnest(array['listings', 'listing_availability', 'rental_reviews', 'booking_change_requests', 'conversations'])
+        loop
+            if not exists (
+                select 1
+                from pg_publication_tables
+                where pubname = 'supabase_realtime'
+                    and schemaname = 'public'
+                    and tablename = realtime_table
+            ) then
+                execute format('alter publication supabase_realtime add table public.%I', realtime_table);
+            end if;
+        end loop;
     end if;
 end;
 $$;
