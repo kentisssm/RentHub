@@ -512,11 +512,16 @@
                 <div>
                     <h4 class="text-xs font-bold uppercase tracking-wider text-slate-900 mb-3">Platform Categories</h4>
                     <ul class="space-y-2 text-sm text-slate-500">
-                        <li><button onclick="selectCategory('Cameras & Gear')" class="hover:text-brand-600">Cameras & Photography Gear</button></li>
-                        <li><button onclick="selectCategory('Power Tools')" class="hover:text-brand-600">Home & Construction Power Tools</button></li>
-                        <li><button onclick="selectCategory('Appliances')" class="hover:text-brand-600">Temporary Household Appliances</button></li>
-                        <li><button onclick="selectCategory('Event Equipment')" class="hover:text-brand-600">Event Sound, Lights & Tents</button></li>
-                        <li><button onclick="selectCategory('Student Supplies')" class="hover:text-brand-600">Student Lab & Project Supplies</button></li>
+                        <li><button onclick="selectCategory('Real Estate & Spaces')" class="hover:text-brand-600">Real Estate &amp; Spaces</button></li>
+                        <li><button onclick="selectCategory('Vehicles & Mobility')" class="hover:text-brand-600">Vehicles &amp; Mobility</button></li>
+                        <li><button onclick="selectCategory('Electronics & Tech')" class="hover:text-brand-600">Electronics &amp; Tech</button></li>
+                        <li><button onclick="selectCategory('Tools & Heavy Equipment')" class="hover:text-brand-600">Tools &amp; Heavy Equipment</button></li>
+                        <li><button onclick="selectCategory('Event & Party Supplies')" class="hover:text-brand-600">Event &amp; Party Supplies</button></li>
+                        <li><button onclick="selectCategory('Apparel & Accessories')" class="hover:text-brand-600">Apparel &amp; Accessories</button></li>
+                        <li><button onclick="selectCategory('Outdoor & Recreation')" class="hover:text-brand-600">Outdoor &amp; Recreation</button></li>
+                        <li><button onclick="selectCategory('Home & Appliances')" class="hover:text-brand-600">Home &amp; Appliances</button></li>
+                        <li><button onclick="selectCategory('Musical Instruments & Studio Gear')" class="hover:text-brand-600">Musical Instruments &amp; Studio Gear</button></li>
+                        <li><button onclick="selectCategory('Medical & Mobility Aids')" class="hover:text-brand-600">Medical &amp; Mobility Aids</button></li>
                     </ul>
                 </div>
                 <div>
@@ -700,11 +705,16 @@
                     <div>
                         <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Category *</label>
                         <select id="new-item-category" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-500 outline-none bg-white">
-                            <option value="Cameras & Gear">Cameras & Gear</option>
-                            <option value="Power Tools">Power Tools</option>
-                            <option value="Appliances">Appliances</option>
-                            <option value="Event Equipment">Event Equipment</option>
-                            <option value="Student Supplies">Student Supplies</option>
+                            <option value="Real Estate & Spaces">Real Estate &amp; Spaces</option>
+                            <option value="Vehicles & Mobility">Vehicles &amp; Mobility</option>
+                            <option value="Electronics & Tech">Electronics &amp; Tech</option>
+                            <option value="Tools & Heavy Equipment">Tools &amp; Heavy Equipment</option>
+                            <option value="Event & Party Supplies">Event &amp; Party Supplies</option>
+                            <option value="Apparel & Accessories">Apparel &amp; Accessories</option>
+                            <option value="Outdoor & Recreation">Outdoor &amp; Recreation</option>
+                            <option value="Home & Appliances">Home &amp; Appliances</option>
+                            <option value="Musical Instruments & Studio Gear">Musical Instruments &amp; Studio Gear</option>
+                            <option value="Medical & Mobility Aids">Medical &amp; Mobility Aids</option>
                         </select>
                     </div>
                     <div>
@@ -920,11 +930,16 @@
 
         const CATEGORIES = [
             { name: 'All', icon: 'layout-grid' },
-            { name: 'Cameras & Gear', icon: 'camera' },
-            { name: 'Power Tools', icon: 'hammer' },
-            { name: 'Appliances', icon: 'refrigerator' },
-            { name: 'Event Equipment', icon: 'speaker' },
-            { name: 'Student Supplies', icon: 'graduation-cap' }
+            { name: 'Real Estate & Spaces', icon: 'building-2' },
+            { name: 'Vehicles & Mobility', icon: 'car-front' },
+            { name: 'Electronics & Tech', icon: 'laptop' },
+            { name: 'Tools & Heavy Equipment', icon: 'hard-hat' },
+            { name: 'Event & Party Supplies', icon: 'party-popper' },
+            { name: 'Apparel & Accessories', icon: 'shirt' },
+            { name: 'Outdoor & Recreation', icon: 'tent-tree' },
+            { name: 'Home & Appliances', icon: 'house' },
+            { name: 'Musical Instruments & Studio Gear', icon: 'music-2' },
+            { name: 'Medical & Mobility Aids', icon: 'heart-pulse' }
         ];
 
         // Rich, realistic initial dataset tailored to the Group Activity No. 1 concept
@@ -932,7 +947,7 @@
             {
                 id: 1,
                 name: 'Sony Alpha a7 III Full-Frame Camera + 28-70mm Lens',
-                category: 'Cameras & Gear',
+                category: 'Electronics & Tech',
                 pricePHP: 1500,
                 depositPHP: 3000,
                 owner: 'LensCraft Studio PH',
@@ -953,7 +968,7 @@
             {
                 id: 2,
                 name: 'Bosch GSB 18V-50 Cordless Brushless Impact Drill Set',
-                category: 'Power Tools',
+                category: 'Tools & Heavy Equipment',
                 pricePHP: 450,
                 depositPHP: 1000,
                 owner: 'Kuya Ben Hardware & Rentals',
@@ -973,7 +988,7 @@
             {
                 id: 3,
                 name: 'JBL PartyBox 310 Portable PA Speaker + 2 Wireless Mics',
-                category: 'Event Equipment',
+                category: 'Event & Party Supplies',
                 pricePHP: 1200,
                 depositPHP: 2500,
                 owner: 'SoundWave Events & Lights',
@@ -994,7 +1009,7 @@
             {
                 id: 4,
                 name: 'Casio fx-991EX ClassWiz Scientific Calculator (Board Exam Ready)',
-                category: 'Student Supplies',
+                category: 'Electronics & Tech',
                 pricePHP: 120,
                 depositPHP: 300,
                 owner: 'Alyssa Mendoza (CE Student)',
@@ -1014,7 +1029,7 @@
             {
                 id: 5,
                 name: 'Kärcher K2 Compact High-Pressure Washer',
-                category: 'Appliances',
+                category: 'Home & Appliances',
                 pricePHP: 550,
                 depositPHP: 1200,
                 owner: 'HomeEase Appliance Share',
@@ -1034,7 +1049,7 @@
             {
                 id: 6,
                 name: 'Epson EB-X51 XGA 3800-Lumen Projector + 100" Tripod Screen',
-                category: 'Event Equipment',
+                category: 'Event & Party Supplies',
                 pricePHP: 950,
                 depositPHP: 2000,
                 owner: 'Apex AV Solutions',
@@ -1054,7 +1069,7 @@
             {
                 id: 7,
                 name: 'DJI Osmo Mobile 6 Smartphone Gimbal Stabilizer',
-                category: 'Cameras & Gear',
+                category: 'Electronics & Tech',
                 pricePHP: 350,
                 depositPHP: 800,
                 owner: 'Carlo Santos',
@@ -1074,7 +1089,7 @@
             {
                 id: 8,
                 name: 'Heavy-Duty Portable Carpet & Upholstery Spot Cleaner',
-                category: 'Appliances',
+                category: 'Home & Appliances',
                 pricePHP: 600,
                 depositPHP: 1500,
                 owner: 'CleanSpace Rentals',
@@ -1597,11 +1612,10 @@
 
         function getCategoryFallbackImage(category) {
             const map = {
-                'Cameras & Gear': 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=800&q=80',
-                'Power Tools': 'https://images.unsplash.com/photo-1504148455328-c376907d081c?auto=format&fit=crop&w=800&q=80',
-                'Appliances': 'https://images.unsplash.com/photo-1558317374-067fb5f30001?auto=format&fit=crop&w=800&q=80',
-                'Event Equipment': 'https://images.unsplash.com/photo-1545454675-3531b543be5d?auto=format&fit=crop&w=800&q=80',
-                'Student Supplies': 'https://images.unsplash.com/photo-1587145820266-a5951ee6f620?auto=format&fit=crop&w=800&q=80'
+                'Electronics & Tech': 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=800&q=80',
+                'Tools & Heavy Equipment': 'https://images.unsplash.com/photo-1504148455328-c376907d081c?auto=format&fit=crop&w=800&q=80',
+                'Home & Appliances': 'https://images.unsplash.com/photo-1558317374-067fb5f30001?auto=format&fit=crop&w=800&q=80',
+                'Event & Party Supplies': 'https://images.unsplash.com/photo-1545454675-3531b543be5d?auto=format&fit=crop&w=800&q=80'
             };
             return map[category] || 'https://placehold.co/800x600/e2e8f0/475569?text=Rental+Equipment';
         }

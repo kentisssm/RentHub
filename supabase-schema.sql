@@ -9,11 +9,16 @@ create table if not exists public.listings (
     owner_id uuid not null references public.profiles (id) on delete cascade,
     name text not null check (char_length(name) between 1 and 120),
     category text not null check (category in (
-        'Cameras & Gear',
-        'Power Tools',
-        'Appliances',
-        'Event Equipment',
-        'Student Supplies'
+        'Real Estate & Spaces',
+        'Vehicles & Mobility',
+        'Electronics & Tech',
+        'Tools & Heavy Equipment',
+        'Event & Party Supplies',
+        'Apparel & Accessories',
+        'Outdoor & Recreation',
+        'Home & Appliances',
+        'Musical Instruments & Studio Gear',
+        'Medical & Mobility Aids'
     )),
     price_php numeric(10, 2) not null check (price_php >= 50),
     deposit_php numeric(10, 2) not null default 0 check (deposit_php >= 0),
@@ -24,6 +29,39 @@ create table if not exists public.listings (
     image_url text check (image_url is null or image_url ~* '^https://'),
     created_at timestamptz not null default now()
 );
+
+alter table public.listings drop constraint if exists listings_category_check;
+
+update public.listings
+set category = case category
+    when 'Cameras & Gear' then 'Electronics & Tech'
+    when 'Power Tools' then 'Tools & Heavy Equipment'
+    when 'Appliances' then 'Home & Appliances'
+    when 'Event Equipment' then 'Event & Party Supplies'
+    when 'Student Supplies' then 'Electronics & Tech'
+    else category
+end
+where category in (
+    'Cameras & Gear',
+    'Power Tools',
+    'Appliances',
+    'Event Equipment',
+    'Student Supplies'
+);
+
+alter table public.listings
+    add constraint listings_category_check check (category in (
+        'Real Estate & Spaces',
+        'Vehicles & Mobility',
+        'Electronics & Tech',
+        'Tools & Heavy Equipment',
+        'Event & Party Supplies',
+        'Apparel & Accessories',
+        'Outdoor & Recreation',
+        'Home & Appliances',
+        'Musical Instruments & Studio Gear',
+        'Medical & Mobility Aids'
+    ));
 
 create table if not exists public.booking_requests (
     id uuid primary key default gen_random_uuid(),
