@@ -377,11 +377,24 @@
                                         </div>
                                     </header>
                                     <div id="chat-messages" class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3"></div>
-                                    <form id="chat-message-form" onsubmit="sendChatMessage(event)" class="flex gap-2 border-t border-slate-100 p-3">
-                                        <input id="chat-message-input" type="text" maxlength="2000" autocomplete="off" placeholder="Aa" class="min-w-0 flex-1 rounded-full border-0 bg-slate-100 px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-brand-500" disabled required>
+                                    <form id="chat-message-form" onsubmit="sendChatMessage(event)" class="border-t border-slate-100 p-3">
+                                        <div id="chat-photo-preview" class="mb-2 hidden items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2">
+                                            <img id="chat-photo-preview-image" alt="Selected photo" class="h-14 w-14 shrink-0 rounded-lg object-cover">
+                                            <span id="chat-photo-preview-name" class="min-w-0 flex-1 truncate text-xs text-slate-600"></span>
+                                            <button type="button" onclick="clearChatPhoto()" class="flex h-8 w-8 min-h-8 min-w-8 items-center justify-center rounded-full text-slate-500 hover:bg-slate-200 hover:text-slate-800" aria-label="Remove photo">
+                                                <i data-lucide="x" class="h-4 w-4"></i>
+                                            </button>
+                                        </div>
+                                        <div class="flex items-center gap-2">
+                                        <input id="chat-photo-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif" class="hidden" onchange="selectChatPhoto(this)">
+                                        <button id="chat-photo-button" type="button" onclick="document.getElementById('chat-photo-input').click()" class="flex h-10 w-10 min-h-10 min-w-10 items-center justify-center rounded-full text-brand-600 hover:bg-slate-100 disabled:text-slate-300" aria-label="Send a photo" title="Send a photo" disabled>
+                                            <i data-lucide="image-plus" class="h-5 w-5"></i>
+                                        </button>
+                                        <input id="chat-message-input" type="text" maxlength="2000" autocomplete="off" placeholder="Aa" class="min-w-0 flex-1 rounded-full border-0 bg-slate-100 px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-brand-500" disabled>
                                         <button id="chat-send-button" type="submit" class="flex h-10 w-10 min-h-10 min-w-10 items-center justify-center rounded-full text-brand-600 hover:bg-slate-100 disabled:text-slate-300" aria-label="Send message" disabled>
                                             <i data-lucide="send" class="h-5 w-5"></i>
                                         </button>
+                                        </div>
                                     </form>
                                 </section>
                             </section>
@@ -2334,6 +2347,8 @@
         function setChatComposerEnabled(enabled) {
             document.getElementById('chat-message-input').disabled = !enabled;
             document.getElementById('chat-send-button').disabled = !enabled;
+            document.getElementById('chat-photo-button').disabled = !enabled;
+            if (!enabled) clearChatPhoto();
         }
 
         async function openConversation(conversationId) {
@@ -2351,20 +2366,49 @@
 
         async function loadChatMessages(conversationId) {
             try {
-                const { data, error } = await window.rentHubSupabase
+                const fetchMessages = columns => window.rentHubSupabase
                     .from('messages')
-                    .select('id, sender_id, body, created_at')
+                    .select(columns)
                     .eq('conversation_id', conversationId)
                     .order('created_at', { ascending: true });
+                let { data, error } = await fetchMessages('id, sender_id, body, image_path, created_at');
+                if (error && error.code === '42703') {
+                    // image_path column missing: run the latest supabase-schema.sql to enable chat photos.
+                    ({ data, error } = await fetchMessages('id, sender_id, body, created_at'));
+                }
                 if (error) throw error;
                 if (conversationId !== activeConversationId) return;
+
+                const photoPaths = (data || []).map(message => message.image_path).filter(Boolean);
+                let photoUrls = new Map();
+                if (photoPaths.length) {
+                    try {
+                        photoUrls = await getChatPhotoUrls(photoPaths);
+                    } catch (photoError) {
+                        console.warn('Chat photos could not load:', photoError.message);
+                    }
+                    if (conversationId !== activeConversationId) return;
+                }
+
                 const container = document.getElementById('chat-messages');
-                container.innerHTML = (data || []).length ? data.map(message => `
-                    <div class="max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm ${message.sender_id === currentUser.id ? 'self-end bg-brand-600 text-white' : 'self-start border border-slate-200 bg-white text-slate-800'}">
-                        <p class="whitespace-pre-wrap break-words">${escapeHTML(message.body)}</p>
-                        <time class="mt-1 block text-right text-[10px] ${message.sender_id === currentUser.id ? 'text-brand-100' : 'text-slate-400'}">${new Date(message.created_at).toLocaleString()}</time>
+                container.innerHTML = (data || []).length ? data.map(message => {
+                    const mine = message.sender_id === currentUser.id;
+                    const photoUrl = message.image_path ? photoUrls.get(message.image_path) : null;
+                    const photo = message.image_path
+                        ? photoUrl
+                            ? `<a href="${escapeHTML(photoUrl)}" target="_blank" rel="noopener" class="block">
+                                   <img src="${escapeHTML(photoUrl)}" alt="Photo" loading="lazy" onload="const list = document.getElementById('chat-messages'); list.scrollTop = list.scrollHeight;" class="max-h-64 w-full rounded-xl object-cover">
+                               </a>`
+                            : `<p class="flex items-center gap-1.5 text-xs ${mine ? 'text-brand-100' : 'text-slate-500'}">📷 Photo unavailable</p>`
+                        : '';
+                    return `
+                    <div class="max-w-[85%] rounded-2xl ${message.image_path ? 'p-1.5' : 'px-3.5 py-2.5'} text-sm ${mine ? 'self-end bg-brand-600 text-white' : 'self-start border border-slate-200 bg-white text-slate-800'}">
+                        ${photo}
+                        ${message.body ? `<p class="whitespace-pre-wrap break-words ${message.image_path ? 'px-2 pt-1.5' : ''}">${escapeHTML(message.body)}</p>` : ''}
+                        <time class="mt-1 block text-right text-[10px] ${message.image_path ? 'px-2 pb-1' : ''} ${mine ? 'text-brand-100' : 'text-slate-400'}">${new Date(message.created_at).toLocaleString()}</time>
                     </div>
-                `).join('') : '<p class="m-auto text-center text-sm text-slate-500">Say hello to start the conversation.</p>';
+                `;
+                }).join('') : '<p class="m-auto text-center text-sm text-slate-500">Say hello to start the conversation.</p>';
                 container.scrollTop = container.scrollHeight;
             } catch (error) {
                 showAppStatus(`Unable to load this conversation: ${error.message}`, 'error');
@@ -2502,25 +2546,96 @@
             }
         }
 
+        // --- Chat photos (private bucket; shown via short-lived signed URLs) ---
+        const CHAT_PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+        const CHAT_PHOTO_MAX_BYTES = 5 * 1024 * 1024;
+        let selectedChatPhoto = null;
+        let chatPhotoPreviewUrl = null;
+        const chatPhotoUrlCache = new Map(); // image_path -> { url, expires }
+
+        function selectChatPhoto(input) {
+            const file = input.files?.[0];
+            input.value = '';
+            if (!file) return;
+            if (!CHAT_PHOTO_TYPES.includes(file.type)) {
+                showAppStatus('Choose a JPG, PNG, WebP or GIF photo.', 'error');
+                return;
+            }
+            if (file.size > CHAT_PHOTO_MAX_BYTES) {
+                showAppStatus('That photo is larger than 5 MB. Choose a smaller one.', 'error');
+                return;
+            }
+            clearChatPhoto();
+            selectedChatPhoto = file;
+            chatPhotoPreviewUrl = URL.createObjectURL(file);
+            document.getElementById('chat-photo-preview-image').src = chatPhotoPreviewUrl;
+            document.getElementById('chat-photo-preview-name').textContent = file.name;
+            const preview = document.getElementById('chat-photo-preview');
+            preview.classList.remove('hidden');
+            preview.classList.add('flex');
+            lucide.createIcons({ root: preview });
+            document.getElementById('chat-message-input').focus();
+        }
+
+        function clearChatPhoto() {
+            selectedChatPhoto = null;
+            if (chatPhotoPreviewUrl) URL.revokeObjectURL(chatPhotoPreviewUrl);
+            chatPhotoPreviewUrl = null;
+            const preview = document.getElementById('chat-photo-preview');
+            if (!preview) return;
+            preview.classList.add('hidden');
+            preview.classList.remove('flex');
+            document.getElementById('chat-photo-preview-image').removeAttribute('src');
+        }
+
+        // Returns image_path -> signed URL for the given paths (cached until shortly before expiry).
+        async function getChatPhotoUrls(paths) {
+            const now = Date.now();
+            const missing = [...new Set(paths)].filter(path => !(chatPhotoUrlCache.get(path)?.expires > now));
+            if (missing.length) {
+                const { data, error } = await window.rentHubSupabase.storage.from('chat-images').createSignedUrls(missing, 3600);
+                if (error) throw error;
+                (data || []).forEach(item => {
+                    if (item.signedUrl) chatPhotoUrlCache.set(item.path, { url: item.signedUrl, expires: now + 50 * 60 * 1000 });
+                });
+            }
+            return new Map(paths.map(path => [path, chatPhotoUrlCache.get(path)?.url || null]));
+        }
+
         async function sendChatMessage(event) {
             event.preventDefault();
             if (!requireSignIn('send a message') || !activeConversationId) return;
+            const conversationId = activeConversationId;
             const input = document.getElementById('chat-message-input');
             const body = input.value.trim();
-            if (!body) return;
+            const photo = selectedChatPhoto;
+            if (!body && !photo) return;
             const button = document.getElementById('chat-send-button');
+            const photoButton = document.getElementById('chat-photo-button');
             button.disabled = true;
+            photoButton.disabled = true;
+            let uploadedPath = null;
             try {
+                if (photo) {
+                    const extension = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' }[photo.type];
+                    uploadedPath = `${conversationId}/${crypto.randomUUID()}.${extension}`;
+                    const { error: uploadError } = await window.rentHubSupabase.storage
+                        .from('chat-images')
+                        .upload(uploadedPath, photo, { contentType: photo.type, upsert: false });
+                    if (uploadError) throw uploadError;
+                }
                 const { error } = await window.rentHubSupabase
                     .from('messages')
-                    .insert({ conversation_id: activeConversationId, sender_id: currentUser.id, body });
+                    .insert({ conversation_id: conversationId, sender_id: currentUser.id, body, image_path: uploadedPath });
                 if (error) throw error;
                 input.value = '';
-                await Promise.all([loadConversations(), loadChatMessages(activeConversationId)]);
+                clearChatPhoto();
+                await Promise.all([loadConversations(), loadChatMessages(conversationId)]);
             } catch (error) {
                 showAppStatus(`Unable to send your message: ${error.message}`, 'error');
             } finally {
                 button.disabled = false;
+                photoButton.disabled = false;
             }
         }
 

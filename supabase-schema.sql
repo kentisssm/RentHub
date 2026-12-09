@@ -184,9 +184,20 @@ create table if not exists public.messages (
     id uuid primary key default gen_random_uuid(),
     conversation_id uuid not null references public.conversations (id) on delete cascade,
     sender_id uuid not null references public.profiles (id) on delete cascade,
-    body text not null check (char_length(body) between 1 and 2000),
+    body text not null default '',
     created_at timestamptz not null default now()
 );
+
+-- Photos in chat: stored privately in the chat-images bucket under <conversation id>/...
+alter table public.messages
+    add column if not exists image_path text;
+alter table public.messages drop constraint if exists messages_body_check;
+alter table public.messages drop constraint if exists messages_content_check;
+alter table public.messages
+    add constraint messages_content_check check (
+        char_length(body) <= 2000
+        and (char_length(body) >= 1 or image_path is not null)
+    );
 
 create index if not exists listings_created_at_idx on public.listings (created_at desc);
 create index if not exists listings_owner_id_idx on public.listings (owner_id);
@@ -304,7 +315,7 @@ set search_path = ''
 as $$
 begin
     update public.conversations
-    set last_message = new.body,
+    set last_message = case when new.body = '' and new.image_path is not null then '📷 Photo' else new.body end,
         last_sender_id = new.sender_id,
         updated_at = new.created_at
     where id = new.conversation_id;
@@ -786,6 +797,7 @@ create policy "Conversation participants can send messages"
 on public.messages for insert to authenticated
 with check (
     sender_id = (select auth.uid())
+    and (image_path is null or image_path like messages.conversation_id::text || '/%')
     and exists (
         select 1 from public.conversations
         where conversations.id = messages.conversation_id
@@ -876,6 +888,46 @@ set
     public = excluded.public,
     file_size_limit = excluded.file_size_limit,
     allowed_mime_types = excluded.allowed_mime_types;
+
+-- Private bucket for chat photos. Files are stored as <conversation id>/<random>.<ext> and only the
+-- two people in that conversation can upload or view them (the page uses short-lived signed URLs).
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+    'chat-images',
+    'chat-images',
+    false,
+    5242880,
+    array['image/jpeg', 'image/png', 'image/webp', 'image/gif']
+)
+on conflict (id) do update
+set
+    public = excluded.public,
+    file_size_limit = excluded.file_size_limit,
+    allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "Chat participants can upload photos" on storage.objects;
+create policy "Chat participants can upload photos"
+on storage.objects for insert to authenticated
+with check (
+    bucket_id = 'chat-images'
+    and exists (
+        select 1 from public.conversations
+        where conversations.id::text = (storage.foldername(name))[1]
+            and (conversations.renter_id = (select auth.uid()) or conversations.owner_id = (select auth.uid()))
+    )
+);
+
+drop policy if exists "Chat participants can view photos" on storage.objects;
+create policy "Chat participants can view photos"
+on storage.objects for select to authenticated
+using (
+    bucket_id = 'chat-images'
+    and exists (
+        select 1 from public.conversations
+        where conversations.id::text = (storage.foldername(name))[1]
+            and (conversations.renter_id = (select auth.uid()) or conversations.owner_id = (select auth.uid()))
+    )
+);
 
 drop policy if exists "Listing owners can upload their own images" on storage.objects;
 create policy "Listing owners can upload their own images"
