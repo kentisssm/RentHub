@@ -12,6 +12,7 @@
     <script src="https://unpkg.com/lucide@latest"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase-client.js"></script>
+    <script src="renthub-dialog.js"></script>
     <script src="renthub-i18n.js" defer></script>
     <script>
         tailwind.config = {
@@ -274,10 +275,15 @@
             const listing = myListings.find(item => item.id === listingId);
             if (!listing) return;
             const booked = rentedUntilByListing.has(String(listing.id));
-            const warning = booked
-                ? `"${listing.name}" is currently booked. Deleting it also removes that booking and its chats.\n\nDelete it permanently?`
-                : `Delete "${listing.name}" permanently? Its bookings, reviews and chats will be removed too.`;
-            if (!window.confirm(warning)) return;
+            const confirmed = await showConfirmDialog({
+                title: 'Delete this listing?',
+                message: booked
+                    ? `"${listing.name}" is currently booked. Deleting it also removes that booking and its chats. This can't be undone.`
+                    : `"${listing.name}" will be deleted permanently, along with its bookings, reviews and chats.`,
+                confirmText: 'Delete listing',
+                tone: 'danger'
+            });
+            if (!confirmed) return;
             try {
                 const { error } = await supabaseClient
                     .from('listings')
