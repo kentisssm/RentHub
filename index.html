@@ -14,6 +14,7 @@
     <script src="https://unpkg.com/lucide@latest"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase-client.js"></script>
+    <script src="renthub-i18n.js" defer></script>
     <script>
         tailwind.config = {
             theme: {
@@ -193,7 +194,7 @@
                     <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-600 to-indigo-700 flex items-center justify-center text-white shadow-md shadow-brand-600/20">
                         <i data-lucide="layers" class="w-5 h-5"></i>
                     </div>
-                    <div>
+                    <div class="text-left">
                         <span class="text-xl font-extrabold tracking-tight text-slate-900">Rent<span class="text-brand-600">Hub</span></span>
                         <span class="hidden sm:block text-[10px] font-semibold uppercase tracking-wider text-slate-400 -mt-1">Centralized Marketplace</span>
                     </div>
@@ -238,41 +239,58 @@
                         <span id="compare-badge" class="inline-flex items-center justify-center px-1.5 py-0.5 text-xs font-bold leading-none text-white bg-brand-600 rounded-full">0</span>
                     </button>
 
-                    <!-- My Bookings Button -->
-                    <button
-                        onclick="openBookingsDrawer()"
-                        class="relative px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-medium flex items-center gap-1.5 transition-all"
-                    >
-                        <i data-lucide="calendar-check" class="w-4 h-4 text-emerald-600"></i>
-                        <span class="hidden lg:inline">My Bookings</span>
-                        <span id="bookings-badge" class="inline-flex items-center justify-center px-1.5 py-0.5 text-xs font-bold leading-none text-white bg-emerald-600 rounded-full">0</span>
-                    </button>
-
-                    <button id="nav-owner-requests" type="button" onclick="openOwnerRequestsDrawer()" class="hidden relative px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-medium items-center gap-1.5 transition-all">
-                        <i data-lucide="inbox" class="w-4 h-4 text-amber-600"></i>
-                        <span class="hidden lg:inline">Requests</span>
-                        <span id="owner-requests-badge" class="inline-flex items-center justify-center min-w-5 px-1.5 py-0.5 text-xs font-bold leading-none text-white bg-amber-600 rounded-full">0</span>
-                    </button>
-
-                    <a id="nav-profile" href="profile.html" aria-label="My profile and listings" class="hidden min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors">
-                        <i data-lucide="circle-user-round" class="w-4 h-4 text-brand-600"></i>
-                        <span class="hidden lg:inline">Profile</span>
-                    </a>
-
                     <a id="nav-login" href="login.html" aria-label="Sign in" class="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors">
                         <i data-lucide="user-round" class="w-4 h-4 text-brand-600"></i>
                         <span class="hidden sm:inline">Sign in</span>
                     </a>
 
-                    <!-- + List an Item Button -->
-                    <button
-                        onclick="openListModal()"
-                        aria-label="List an item"
-                        class="px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow-sm shadow-brand-600/20 flex items-center gap-1.5 transition-all active:scale-95"
-                    >
-                        <i data-lucide="plus" class="w-4 h-4"></i>
-                        <span class="hidden sm:inline">List an Item</span>
-                    </button>
+                    <div id="profile-menu-container" class="relative hidden">
+                        <button id="nav-profile" type="button" onclick="toggleProfileMenu()" aria-label="Open account menu" aria-haspopup="true" aria-expanded="false" aria-controls="profile-menu" class="relative flex h-10 w-10 items-center justify-center rounded-full bg-white p-0 transition-colors hover:bg-slate-100">
+                            <span id="profile-button-avatar" class="flex h-9 w-9 items-center justify-center rounded-full bg-brand-100 text-sm font-bold text-brand-700">R</span>
+                            <span aria-hidden="true" class="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full border border-white bg-slate-100 text-slate-600 shadow-sm">
+                                <i data-lucide="chevron-down" class="h-3 w-3"></i>
+                            </span>
+                        </button>
+                        <div id="profile-menu" class="hidden absolute right-0 top-full z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-200 bg-white p-2 shadow-xl shadow-slate-900/10" aria-label="Account menu">
+                            <div class="rounded-xl border border-slate-100 bg-slate-50 p-3">
+                                <div class="flex items-center gap-3">
+                                    <span id="profile-menu-avatar" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-100 text-lg font-bold text-brand-700">R</span>
+                                    <div class="min-w-0">
+                                        <p id="profile-menu-name" class="truncate text-sm font-bold text-slate-900">RentHub member</p>
+                                        <p id="profile-menu-email" class="truncate text-xs text-slate-500"></p>
+                                    </div>
+                                </div>
+                                <a href="profile.html" class="mt-3 flex min-h-10 items-center justify-center gap-2 rounded-lg bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-slate-200 hover:bg-slate-100">
+                                    <i data-lucide="user-round" class="h-4 w-4"></i>
+                                    View profile &amp; listings
+                                </a>
+                            </div>
+                            <div class="my-2 border-t border-slate-100"></div>
+                            <button type="button" onclick="closeProfileMenu(); openBookingsDrawer()" class="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                                <i data-lucide="calendar-check" class="h-5 w-5 text-slate-500"></i>
+                                <span class="flex-1">My Reservations</span>
+                                <span id="bookings-badge" class="inline-flex min-w-5 items-center justify-center rounded-full bg-emerald-100 px-1.5 py-0.5 text-xs font-bold leading-none text-emerald-700">0</span>
+                            </button>
+                            <button id="nav-owner-requests" type="button" onclick="closeProfileMenu(); openOwnerRequestsDrawer()" class="hidden min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                                <i data-lucide="inbox" class="h-5 w-5 text-slate-500"></i>
+                                <span class="flex-1">Rental Requests</span>
+                                <span id="owner-requests-badge" class="inline-flex min-w-5 items-center justify-center rounded-full bg-amber-100 px-1.5 py-0.5 text-xs font-bold leading-none text-amber-700">0</span>
+                            </button>
+                            <button type="button" onclick="closeProfileMenu(); openListModal()" class="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                                <i data-lucide="plus" class="h-5 w-5 text-slate-500"></i>
+                                List an item
+                            </button>
+                            <div class="my-2 border-t border-slate-100"></div>
+                            <button type="button" onclick="closeProfileMenu(); openSettingsModal()" class="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                                <i data-lucide="settings" class="h-5 w-5 text-slate-500"></i>
+                                Settings
+                            </button>
+                            <button type="button" onclick="closeProfileMenu(); signOut()" class="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-semibold text-rose-700 hover:bg-rose-50">
+                                <i data-lucide="log-out" class="h-5 w-5"></i>
+                                Sign out
+                            </button>
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -761,6 +779,78 @@
         </section>
     </div>
 
+    <div id="settings-modal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+        <section class="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+            <header class="flex items-center justify-between border-b border-slate-200 px-5 py-4 sm:px-6">
+                <div>
+                    <h2 id="settings-title" class="text-xl font-extrabold tracking-tight text-slate-900">Settings</h2>
+                    <p class="mt-1 text-sm text-slate-500">Manage your account and language preferences.</p>
+                </div>
+                <button type="button" onclick="closeSettingsModal()" class="flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100" aria-label="Close settings">
+                    <i data-lucide="x" class="h-5 w-5"></i>
+                </button>
+            </header>
+            <div class="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto sm:grid-cols-[12rem_minmax(0,1fr)] sm:overflow-hidden">
+                <nav class="flex gap-2 overflow-x-auto border-b border-slate-200 p-3 sm:flex-col sm:border-b-0 sm:border-r sm:p-4" role="tablist" aria-label="Settings sections">
+                    <button id="settings-tab-personal" type="button" role="tab" aria-selected="true" aria-controls="settings-panel-personal" onclick="setSettingsTab('personal')" class="min-h-10 shrink-0 rounded-lg bg-brand-50 px-3 text-left text-sm font-semibold text-brand-700 sm:w-full">Personal Details</button>
+                    <button id="settings-tab-security" type="button" role="tab" aria-selected="false" aria-controls="settings-panel-security" onclick="setSettingsTab('security')" class="min-h-10 shrink-0 rounded-lg px-3 text-left text-sm font-semibold text-slate-600 hover:bg-slate-50 sm:w-full">Password and Security</button>
+                    <button id="settings-tab-language" type="button" role="tab" aria-selected="false" aria-controls="settings-panel-language" onclick="setSettingsTab('language')" class="min-h-10 shrink-0 rounded-lg px-3 text-left text-sm font-semibold text-slate-600 hover:bg-slate-50 sm:w-full">Language</button>
+                </nav>
+                <div class="min-h-0 overflow-y-auto p-5 sm:p-6">
+                    <p id="settings-status" class="mb-5 hidden rounded-xl border px-4 py-3 text-sm" role="status" aria-live="polite"></p>
+
+                    <section id="settings-panel-personal" role="tabpanel" aria-labelledby="settings-tab-personal">
+                        <h3 class="text-lg font-bold text-slate-900">Personal Details</h3>
+                        <p class="mt-1 text-sm text-slate-500">Update the name and email used for your account.</p>
+                        <form id="settings-personal-form" class="mt-5 space-y-4" onsubmit="savePersonalDetails(event)">
+                            <div>
+                                <label for="settings-display-name" class="mb-1.5 block text-sm font-semibold text-slate-700">Display name</label>
+                                <input id="settings-display-name" type="text" required minlength="1" maxlength="80" autocomplete="name" class="min-h-11 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10">
+                            </div>
+                            <div>
+                                <label for="settings-email" class="mb-1.5 block text-sm font-semibold text-slate-700">Email address</label>
+                                <input id="settings-email" type="email" required autocomplete="email" class="min-h-11 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10">
+                                <p class="mt-1.5 text-xs text-slate-500">Email changes take effect after you confirm the message sent to the new address.</p>
+                            </div>
+                            <button id="save-personal-details" type="submit" class="min-h-11 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-brand-700">Save changes</button>
+                        </form>
+                    </section>
+
+                    <section id="settings-panel-security" class="hidden" role="tabpanel" aria-labelledby="settings-tab-security">
+                        <h3 class="text-lg font-bold text-slate-900">Password and Security</h3>
+                        <p class="mt-1 text-sm text-slate-500">Choose a new password with at least 8 characters.</p>
+                        <form id="settings-password-form" class="mt-5 space-y-4" onsubmit="saveAccountPassword(event)">
+                            <div>
+                                <label for="settings-new-password" class="mb-1.5 block text-sm font-semibold text-slate-700">New password</label>
+                                <input id="settings-new-password" type="password" required minlength="8" autocomplete="new-password" class="min-h-11 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10">
+                            </div>
+                            <div>
+                                <label for="settings-confirm-password" class="mb-1.5 block text-sm font-semibold text-slate-700">Confirm new password</label>
+                                <input id="settings-confirm-password" type="password" required minlength="8" autocomplete="new-password" class="min-h-11 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10">
+                            </div>
+                            <button id="save-account-password" type="submit" class="min-h-11 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-brand-700">Update password</button>
+                        </form>
+                    </section>
+
+                    <section id="settings-panel-language" class="hidden" role="tabpanel" aria-labelledby="settings-tab-language">
+                        <h3 class="text-lg font-bold text-slate-900">Language</h3>
+                        <p class="mt-1 text-sm text-slate-500">Choose the language used throughout RentHub.</p>
+                        <form id="settings-language-form" class="mt-5 space-y-4" onsubmit="saveLanguagePreference(event)">
+                            <div>
+                                <label for="settings-language" class="mb-1.5 block text-sm font-semibold text-slate-700">Interface language</label>
+                                <select id="settings-language" class="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10">
+                                    <option value="en">English</option>
+                                    <option value="fil">Filipino</option>
+                                </select>
+                            </div>
+                            <button id="save-language-preference" type="submit" class="min-h-11 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-brand-700">Save language</button>
+                        </form>
+                    </section>
+                </div>
+            </div>
+        </section>
+    </div>
+
     <div id="sign-in-prompt-modal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4" role="dialog" aria-modal="true" aria-labelledby="sign-in-prompt-title">
         <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
             <div class="flex items-start gap-4">
@@ -1068,38 +1158,202 @@
             }
         }
 
+        function closeProfileMenu(restoreFocus = false) {
+            const button = document.getElementById('nav-profile');
+            const menu = document.getElementById('profile-menu');
+            button.setAttribute('aria-expanded', 'false');
+            menu.classList.add('hidden');
+            if (restoreFocus) button.focus();
+        }
+
+        function toggleProfileMenu() {
+            const button = document.getElementById('nav-profile');
+            const menu = document.getElementById('profile-menu');
+            const isOpen = button.getAttribute('aria-expanded') === 'true';
+            button.setAttribute('aria-expanded', String(!isOpen));
+            menu.classList.toggle('hidden', isOpen);
+        }
+
+        function updateProfileMenuAccount() {
+            const name = currentProfile?.display_name || currentUser?.email?.split('@')[0] || 'RentHub member';
+            const initial = Array.from(name.trim())[0]?.toUpperCase() || 'R';
+            document.getElementById('profile-menu-name').textContent = name;
+            document.getElementById('profile-menu-email').textContent = currentUser?.email || '';
+            document.getElementById('profile-menu-avatar').textContent = initial;
+            document.getElementById('profile-button-avatar').textContent = initial;
+        }
+
+        function openSettingsModal() {
+            document.getElementById('settings-display-name').value = currentProfile?.display_name || '';
+            document.getElementById('settings-email').value = currentUser?.email || '';
+            document.getElementById('settings-language').value = window.rentHubI18n.getLanguage();
+            document.getElementById('settings-password-form').reset();
+            document.getElementById('settings-status').classList.add('hidden');
+            setSettingsTab(currentUser ? 'personal' : 'language');
+
+            const modal = document.getElementById('settings-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons({ root: modal });
+            document.getElementById('settings-display-name').focus();
+        }
+
+        function closeSettingsModal() {
+            const modal = document.getElementById('settings-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            document.getElementById(currentUser ? 'nav-profile' : 'nav-login').focus();
+        }
+
+        function setSettingsTab(activeSection) {
+            if (!currentUser && activeSection !== 'language') {
+                requireSignIn(activeSection === 'personal' ? 'edit your personal details' : 'change your password');
+                return;
+            }
+
+            const sections = ['personal', 'security', 'language'];
+            for (const section of sections) {
+                const isActive = section === activeSection;
+                const tab = document.getElementById(`settings-tab-${section}`);
+                tab.setAttribute('aria-selected', String(isActive));
+                tab.classList.toggle('bg-brand-50', isActive);
+                tab.classList.toggle('text-brand-700', isActive);
+                tab.classList.toggle('text-slate-600', !isActive);
+                document.getElementById(`settings-panel-${section}`).classList.toggle('hidden', !isActive);
+            }
+            document.getElementById('settings-status').classList.add('hidden');
+        }
+
+        function showSettingsStatus(message, isSuccess) {
+            const status = document.getElementById('settings-status');
+            status.textContent = message;
+            status.className = isSuccess
+                ? 'mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900'
+                : 'mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800';
+        }
+
+        async function savePersonalDetails(event) {
+            event.preventDefault();
+            if (!requireSignIn('update your personal details')) return;
+
+            const displayName = document.getElementById('settings-display-name').value.trim();
+            const email = document.getElementById('settings-email').value.trim();
+            if (!displayName || displayName.length > 80) {
+                showSettingsStatus('Enter a display name between 1 and 80 characters.', false);
+                return;
+            }
+
+            const saveButton = document.getElementById('save-personal-details');
+            const nameChanged = displayName !== currentProfile?.display_name;
+            const emailChanged = email.toLowerCase() !== (currentUser.email || '').toLowerCase();
+            saveButton.disabled = true;
+            saveButton.textContent = 'Saving...';
+            let nameSaved = false;
+
+            try {
+                if (nameChanged) {
+                    const { data, error } = await window.rentHubSupabase
+                        .from('profiles')
+                        .update({ display_name: displayName })
+                        .eq('id', currentUser.id)
+                        .select('id')
+                        .maybeSingle();
+                    if (error) {
+                        throw new Error(`Could not save your profile. Apply the latest supabase-schema.sql if profile updates are not enabled. Details: ${error.message}`);
+                    }
+                    if (!data) throw new Error('Your profile was not updated. Refresh the page and try again.');
+                    currentProfile = { ...(currentProfile || {}), id: currentUser.id, display_name: displayName };
+                    updateProfileMenuAccount();
+                    nameSaved = true;
+                }
+
+                if (emailChanged) {
+                    const { error } = await window.rentHubSupabase.auth.updateUser({ email });
+                    if (error) {
+                        const prefix = nameSaved ? 'Your name was saved, but the email change could not be started.' : 'The email change could not be started.';
+                        throw new Error(`${prefix} Details: ${error.message}`);
+                    }
+                    showSettingsStatus(
+                        nameSaved
+                            ? 'Your name was saved. Check the new email address to confirm the change.'
+                            : 'Check the new email address to confirm the change.',
+                        true
+                    );
+                    return;
+                }
+
+                showSettingsStatus(nameSaved ? 'Personal details saved.' : 'No changes to save.', true);
+            } catch (error) {
+                showSettingsStatus(error.message, false);
+            } finally {
+                saveButton.disabled = false;
+                saveButton.textContent = 'Save changes';
+            }
+        }
+
+        async function saveAccountPassword(event) {
+            event.preventDefault();
+            if (!requireSignIn('change your password')) return;
+
+            const password = document.getElementById('settings-new-password').value;
+            const confirmation = document.getElementById('settings-confirm-password').value;
+            if (password !== confirmation) {
+                showSettingsStatus('The passwords do not match.', false);
+                return;
+            }
+
+            const saveButton = document.getElementById('save-account-password');
+            saveButton.disabled = true;
+            saveButton.textContent = 'Updating...';
+            try {
+                const { error } = await window.rentHubSupabase.auth.updateUser({ password });
+                if (error) throw error;
+                document.getElementById('settings-password-form').reset();
+                showSettingsStatus('Password updated.', true);
+            } catch (error) {
+                showSettingsStatus(`Unable to update your password: ${error.message}`, false);
+            } finally {
+                saveButton.disabled = false;
+                saveButton.textContent = 'Update password';
+            }
+        }
+
+        function saveLanguagePreference(event) {
+            event.preventDefault();
+            try {
+                window.rentHubI18n.setLanguage(document.getElementById('settings-language').value);
+                showSettingsStatus('Language updated.', true);
+            } catch (error) {
+                showSettingsStatus(`Unable to save the language preference: ${error.message}`, false);
+            }
+        }
+
         function updateAuthNavigation() {
             const loginLink = document.getElementById('nav-login');
             const requestsButton = document.getElementById('nav-owner-requests');
-            const profileLink = document.getElementById('nav-profile');
+            const profileMenuContainer = document.getElementById('profile-menu-container');
 
             if (!currentUser) {
                 loginLink.href = 'login.html';
                 loginLink.setAttribute('aria-label', 'Sign in');
                 loginLink.onclick = null;
                 loginLink.innerHTML = '<i data-lucide="user-round" class="w-4 h-4 text-brand-600"></i><span class="hidden sm:inline">Sign in</span>';
+                loginLink.classList.remove('hidden');
                 requestsButton.classList.add('hidden');
                 requestsButton.classList.remove('flex');
-                profileLink.classList.add('hidden');
-                profileLink.classList.remove('inline-flex');
+                profileMenuContainer.classList.add('hidden');
+                closeProfileMenu();
                 lucide.createIcons({ root: loginLink });
                 return;
             }
 
-            loginLink.href = '#sign-out';
-            loginLink.setAttribute('aria-label', 'Sign out');
-            loginLink.innerHTML = '<i data-lucide="log-out" class="w-4 h-4 text-brand-600"></i><span class="hidden sm:inline">Sign out</span>';
-            loginLink.onclick = event => {
-                event.preventDefault();
-                signOut();
-            };
+            loginLink.classList.add('hidden');
             requestsButton.classList.remove('hidden');
             requestsButton.classList.add('flex');
-            profileLink.classList.remove('hidden');
-            profileLink.classList.add('inline-flex');
-            lucide.createIcons({ root: loginLink });
+            profileMenuContainer.classList.remove('hidden');
+            updateProfileMenuAccount();
+            lucide.createIcons({ root: profileMenuContainer });
             lucide.createIcons({ root: requestsButton });
-            lucide.createIcons({ root: profileLink });
         }
 
         async function loadCurrentProfile() {
@@ -1263,6 +1517,7 @@
             if (currentUser) {
                 try {
                     await loadCurrentProfile();
+                    updateProfileMenuAccount();
                 } catch (error) {
                     showAppStatus(`Unable to load your account profile: ${error.message}`, 'error');
                 }
@@ -2004,7 +2259,6 @@
                     return;
                 }
                 await Promise.all([loadOwnerRequests(), updateOwnerRequestCount()]);
-                showAppStatus(`Rental request ${status}.`, 'success');
             } catch (refreshError) {
                 showAppStatus(`Unable to update this rental request: ${refreshError.message}`, 'error');
             }
@@ -2284,6 +2538,25 @@
 
         document.getElementById('sign-in-prompt-modal').addEventListener('click', (e) => {
             if (e.target.id === 'sign-in-prompt-modal') closeSignInPrompt();
+        });
+
+        document.getElementById('settings-modal').addEventListener('click', event => {
+            if (event.target.id === 'settings-modal') closeSettingsModal();
+        });
+
+        document.addEventListener('click', event => {
+            const profileMenuContainer = document.getElementById('profile-menu-container');
+            if (!profileMenuContainer.contains(event.target)) closeProfileMenu();
+        });
+
+        document.addEventListener('keydown', event => {
+            const settingsModal = document.getElementById('settings-modal');
+            const profileButton = document.getElementById('nav-profile');
+            if (event.key === 'Escape' && !settingsModal.classList.contains('hidden')) {
+                closeSettingsModal();
+            } else if (event.key === 'Escape' && profileButton.getAttribute('aria-expanded') === 'true') {
+                closeProfileMenu(true);
+            }
         });
 
         // Initialize App on Load

@@ -123,6 +123,12 @@ create policy "Public can view profile names"
 on public.profiles for select to anon, authenticated
 using (true);
 
+drop policy if exists "Users can update their own profile" on public.profiles;
+create policy "Users can update their own profile"
+on public.profiles for update to authenticated
+using (id = (select auth.uid()))
+with check (id = (select auth.uid()));
+
 drop policy if exists "Anyone can view listings" on public.listings;
 create policy "Anyone can view listings"
 on public.listings for select to anon, authenticated
@@ -180,6 +186,7 @@ with check (owner_id = (select auth.uid()) and status in ('accepted', 'declined'
 
 revoke all on public.profiles from anon, authenticated;
 grant select on public.profiles to anon, authenticated;
+grant update (display_name) on public.profiles to authenticated;
 
 revoke all on public.listings from anon, authenticated;
 grant select on public.listings to anon, authenticated;

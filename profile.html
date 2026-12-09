@@ -12,6 +12,7 @@
     <script src="https://unpkg.com/lucide@latest"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase-client.js"></script>
+    <script src="renthub-i18n.js" defer></script>
     <script>
         tailwind.config = {
             theme: {
@@ -231,7 +232,8 @@
         }
 
         function formatPrice(value) {
-            return new Intl.NumberFormat('en-PH', {
+            const locale = window.rentHubI18n.getLanguage() === 'fil' ? 'fil-PH' : 'en-PH';
+            return new Intl.NumberFormat(locale, {
                 style: 'currency',
                 currency: 'PHP',
                 maximumFractionDigits: 0
@@ -240,9 +242,11 @@
 
         function formatDate(value) {
             const date = new Date(value);
+            const language = window.rentHubI18n.getLanguage();
+            const locale = language === 'fil' ? 'fil-PH' : 'en-PH';
             return Number.isNaN(date.getTime())
                 ? ''
-                : `Posted ${new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium' }).format(date)}`;
+                : `Posted ${new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(date)}`;
         }
 
         function getOwnedImagePath(imageUrl, userId) {
@@ -531,8 +535,15 @@
                 document.getElementById('profile-content').classList.remove('hidden');
                 document.getElementById('sign-out-button').classList.remove('hidden');
                 document.getElementById('sign-out-button').classList.add('inline-flex');
+                const { data: profile, error: profileError } = await supabaseClient
+                    .from('profiles')
+                    .select('display_name')
+                    .eq('id', user.id)
+                    .maybeSingle();
+                if (profileError) throw profileError;
                 const metadataName = user.user_metadata?.display_name;
-                const displayName = (typeof metadataName === 'string' && metadataName.trim())
+                const displayName = (typeof profile?.display_name === 'string' && profile.display_name.trim())
+                    || (typeof metadataName === 'string' && metadataName.trim())
                     || (typeof user.email === 'string' && user.email.split('@')[0])
                     || 'RentHub member';
                 document.getElementById('profile-name').textContent = displayName;
