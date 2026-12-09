@@ -144,6 +144,26 @@ create table if not exists public.rental_reviews (
     created_at timestamptz not null default now()
 );
 
+-- Completion flow: after the return date/time the renter applies for completion (with a review),
+-- then the owner confirms the item came back. The review is published on confirmation.
+alter table public.booking_requests
+    add column if not exists completion_requested_at timestamptz,
+    add column if not exists completed_at timestamptz;
+alter table public.rental_reviews
+    add column if not exists published_at timestamptz;
+
+-- Reviews written before this flow existed: treat those rentals as completed and publish them.
+update public.booking_requests as bookings
+set completion_requested_at = reviews.created_at,
+    completed_at = reviews.created_at
+from public.rental_reviews as reviews
+where reviews.booking_id = bookings.id
+    and bookings.completion_requested_at is null;
+update public.rental_reviews
+set published_at = created_at
+where published_at is null
+    and booking_id in (select id from public.booking_requests where completed_at is not null);
+
 create table if not exists public.conversations (
     id uuid primary key default gen_random_uuid(),
     listing_id uuid not null references public.listings (id) on delete cascade,
@@ -189,6 +209,7 @@ as $$
     from public.booking_requests as requests
     where requests.status in ('pending', 'accepted')
         and requests.end_date >= current_date
+        and requests.completed_at is null
     group by requests.listing_id;
 $$;
 
@@ -217,6 +238,7 @@ as $$
             where listing_id = p_listing_id
                 and status in ('pending', 'accepted')
                 and end_date >= current_date
+                and completed_at is null
         );
 $$;
 
@@ -241,6 +263,7 @@ begin
         where existing.listing_id = new.listing_id
             and existing.status in ('pending', 'accepted')
             and existing.end_date >= current_date
+            and existing.completed_at is null
     ) then
         raise exception 'This listing is already booked. It becomes available again after the current rental ends.';
     end if;
@@ -253,6 +276,7 @@ begin
             and existing.status = 'accepted'
             and existing.start_date <= new.end_date
             and existing.end_date >= new.start_date
+            and existing.completed_at is null
             and existing.id <> new.id
     ) then
         raise exception 'This listing is unavailable for the selected dates.';
@@ -430,6 +454,89 @@ begin
 end;
 $$;
 
+-- Renter applies for completion once the return date and time (Philippine time) have passed,
+-- submitting a 1-5 star review at the same time. The review stays private until the owner confirms.
+create or replace function public.request_rental_completion(p_booking_id uuid, p_rating integer, p_comment text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+    booking public.booking_requests%rowtype;
+begin
+    select * into booking
+    from public.booking_requests
+    where id = p_booking_id
+    for update;
+
+    if not found or booking.renter_id <> (select auth.uid()) then
+        raise exception 'This rental could not be found.';
+    end if;
+    if booking.status <> 'accepted' then
+        raise exception 'Only accepted rentals can be completed.';
+    end if;
+    if booking.completion_requested_at is not null then
+        raise exception 'You already applied for completion of this rental.';
+    end if;
+    if booking.end_date + coalesce(booking.return_time, time '23:59:59') > (now() at time zone 'Asia/Manila') then
+        raise exception 'You can apply for completion after the return date and time.';
+    end if;
+    if p_rating is null or p_rating not between 1 and 5 then
+        raise exception 'Choose a rating from 1 to 5 stars.';
+    end if;
+    if p_comment is null or char_length(btrim(p_comment)) not between 1 and 1000 then
+        raise exception 'Write a short review (up to 1000 characters).';
+    end if;
+
+    insert into public.rental_reviews (booking_id, listing_id, renter_id, owner_id, rating, comment)
+    values (booking.id, booking.listing_id, booking.renter_id, booking.owner_id, p_rating, btrim(p_comment))
+    on conflict (booking_id) do update
+    set rating = excluded.rating,
+        comment = excluded.comment;
+
+    update public.booking_requests
+    set completion_requested_at = now()
+    where id = booking.id;
+end;
+$$;
+
+-- Owner confirms the item was returned: the rental is completed and the review is published.
+create or replace function public.confirm_rental_completion(p_booking_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+    booking public.booking_requests%rowtype;
+begin
+    select * into booking
+    from public.booking_requests
+    where id = p_booking_id
+    for update;
+
+    if not found or booking.owner_id <> (select auth.uid()) then
+        raise exception 'This rental could not be found.';
+    end if;
+    if booking.completion_requested_at is null then
+        raise exception 'The renter has not applied for completion yet.';
+    end if;
+    if booking.completed_at is not null then
+        raise exception 'This rental is already completed.';
+    end if;
+
+    update public.booking_requests
+    set completed_at = now()
+    where id = booking.id;
+
+    update public.rental_reviews
+    set published_at = now()
+    where booking_id = booking.id
+        and published_at is null;
+end;
+$$;
+
 create or replace function public.create_profile_for_new_user()
 returns trigger
 language plpgsql
@@ -572,26 +679,17 @@ using (owner_id = (select auth.uid()) and status = 'pending')
 with check (owner_id = (select auth.uid()) and status in ('accepted', 'declined'));
 
 drop policy if exists "Anyone can view rental reviews" on public.rental_reviews;
-create policy "Anyone can view rental reviews"
+drop policy if exists "Anyone can view published rental reviews" on public.rental_reviews;
+create policy "Anyone can view published rental reviews"
 on public.rental_reviews for select to anon, authenticated
-using (true);
-
-drop policy if exists "Renters can review completed accepted bookings" on public.rental_reviews;
-create policy "Renters can review completed accepted bookings"
-on public.rental_reviews for insert to authenticated
-with check (
-    renter_id = (select auth.uid())
-    and exists (
-        select 1
-        from public.booking_requests
-        where booking_requests.id = rental_reviews.booking_id
-            and booking_requests.listing_id = rental_reviews.listing_id
-            and booking_requests.renter_id = rental_reviews.renter_id
-            and booking_requests.owner_id = rental_reviews.owner_id
-            and booking_requests.status = 'accepted'
-            and booking_requests.end_date < current_date
-    )
+using (
+    published_at is not null
+    or renter_id = (select auth.uid())
+    or owner_id = (select auth.uid())
 );
+
+-- Reviews are now written only through request_rental_completion().
+drop policy if exists "Renters can review completed accepted bookings" on public.rental_reviews;
 
 drop policy if exists "Participants can view conversations" on public.conversations;
 create policy "Participants can view conversations"
@@ -674,7 +772,10 @@ grant update (status) on public.booking_requests to authenticated;
 
 revoke all on public.rental_reviews from anon, authenticated;
 grant select on public.rental_reviews to anon, authenticated;
-grant insert (booking_id, listing_id, renter_id, owner_id, rating, comment) on public.rental_reviews to authenticated;
+revoke all on function public.request_rental_completion(uuid, integer, text) from public;
+grant execute on function public.request_rental_completion(uuid, integer, text) to authenticated;
+revoke all on function public.confirm_rental_completion(uuid) from public;
+grant execute on function public.confirm_rental_completion(uuid) to authenticated;
 
 revoke all on public.conversations from anon, authenticated;
 grant select, insert on public.conversations to authenticated;
