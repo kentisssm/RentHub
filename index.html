@@ -87,16 +87,29 @@
         button, select {
             min-height: 44px;
         }
-        @media (max-width: 767px) {
+        #category-pills {
+            min-width: 0;
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            overflow-y: hidden;
+            -webkit-overflow-scrolling: touch;
+        }
+        @media (max-width: 1023px) {
             #category-pills {
                 min-width: 0;
                 flex: 1 1 100%;
-                flex-wrap: wrap;
-                overflow: visible;
+                flex-wrap: nowrap;
+                overflow-x: auto;
+                overflow-y: hidden;
             }
             header .bg-slate-50\/80 > .max-w-7xl {
                 flex-wrap: wrap;
                 row-gap: 8px;
+            }
+        }
+        @media (max-width: 639px) {
+            button {
+                min-width: 44px;
             }
         }
         @media (max-width: 639px) {
@@ -150,21 +163,33 @@
         }
         @media (max-width: 480px) {
             header > .max-w-7xl > div:first-child {
-                height: auto;
-                flex-wrap: wrap;
-                gap: 8px;
-                padding-top: 8px;
+                flex-wrap: nowrap;
+                gap: 4px;
             }
             header > .max-w-7xl > div:first-child > button:first-child {
-                width: 100%;
+                min-width: 0;
+                width: auto;
+                flex: 1 1 auto;
+                gap: 6px;
             }
             header > .max-w-7xl > div:first-child > div:last-child {
-                width: 100%;
+                flex: 0 0 auto;
                 justify-content: space-between;
                 gap: 4px;
             }
         }
         @media (max-width: 380px) {
+            header > .max-w-7xl {
+                padding-left: 12px;
+                padding-right: 12px;
+            }
+            header > .max-w-7xl > div:first-child > button:first-child > div:first-child {
+                width: 36px;
+                height: 36px;
+            }
+            header > .max-w-7xl > div:first-child > button:first-child > div:last-child > span:first-child {
+                font-size: 18px;
+            }
             #currency-label {
                 display: none;
             }
@@ -172,6 +197,12 @@
                 justify-content: center;
                 padding-left: 8px;
                 padding-right: 8px;
+                min-width: 44px;
+            }
+            #nav-compare-btn {
+                gap: 3px;
+                padding-left: 6px;
+                padding-right: 6px;
             }
             #nav-login {
                 padding-left: 8px;
@@ -791,7 +822,7 @@
                 </button>
             </header>
             <div class="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto sm:grid-cols-[12rem_minmax(0,1fr)] sm:overflow-hidden">
-                <nav class="flex gap-2 overflow-x-auto border-b border-slate-200 p-3 sm:flex-col sm:border-b-0 sm:border-r sm:p-4" role="tablist" aria-label="Settings sections">
+                <nav class="flex flex-wrap gap-2 border-b border-slate-200 p-3 sm:flex-col sm:border-b-0 sm:border-r sm:p-4" role="tablist" aria-label="Settings sections">
                     <button id="settings-tab-personal" type="button" role="tab" aria-selected="true" aria-controls="settings-panel-personal" onclick="setSettingsTab('personal')" class="min-h-10 shrink-0 rounded-lg bg-brand-50 px-3 text-left text-sm font-semibold text-brand-700 sm:w-full">Personal Details</button>
                     <button id="settings-tab-security" type="button" role="tab" aria-selected="false" aria-controls="settings-panel-security" onclick="setSettingsTab('security')" class="min-h-10 shrink-0 rounded-lg px-3 text-left text-sm font-semibold text-slate-600 hover:bg-slate-50 sm:w-full">Password and Security</button>
                     <button id="settings-tab-language" type="button" role="tab" aria-selected="false" aria-controls="settings-panel-language" onclick="setSettingsTab('language')" class="min-h-10 shrink-0 rounded-lg px-3 text-left text-sm font-semibold text-slate-600 hover:bg-slate-50 sm:w-full">Language</button>
@@ -1853,8 +1884,9 @@
                 const lowestPrice = Math.min(...items.map(i => i.pricePHP));
 
                 body.innerHTML = `
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-left border-collapse">
+                    <div class="hidden lg:block">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
                             <thead>
                                 <tr>
                                     <th class="p-3 bg-slate-50 border border-slate-200 text-xs font-bold uppercase text-slate-500 w-40">Feature</th>
@@ -1934,7 +1966,70 @@
                                     `).join('')}
                                 </tr>
                             </tbody>
-                        </table>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="space-y-4 lg:hidden">
+                        ${items.map(item => `
+                            <article class="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white">
+                                <div class="relative">
+                                    <img src="${escapeHTML(safeImageUrl(item.image, item.category))}" alt="${escapeHTML(item.name)}" class="aspect-[4/3] w-full object-cover">
+                                    <button type="button" onclick="toggleCompare('${escapeHTML(item.id)}'); openCompareModal();" title="Remove" aria-label="Remove" class="absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-full border border-slate-200 bg-white/95 text-slate-500 shadow-sm hover:text-rose-600">
+                                        <i data-lucide="x" class="h-4 w-4"></i>
+                                    </button>
+                                </div>
+                                <div class="space-y-4 p-4">
+                                    <div>
+                                        <span class="text-[10px] font-bold uppercase text-brand-600">${escapeHTML(item.category)}</span>
+                                        <h4 class="mt-1 break-words text-base font-bold leading-snug text-slate-900">${escapeHTML(item.name)}</h4>
+                                    </div>
+                                    <dl class="space-y-3 text-sm">
+                                        <div>
+                                            <dt class="text-xs font-semibold text-slate-500">Daily Rental Rate</dt>
+                                            <dd class="mt-0.5">
+                                                <span class="text-lg font-extrabold ${item.pricePHP === lowestPrice ? 'text-emerald-600' : 'text-slate-900'}">${formatPrice(item.pricePHP)}</span>
+                                                <span class="text-xs text-slate-400">/day</span>
+                                                ${item.pricePHP === lowestPrice && items.length > 1 ? '<span class="ml-1.5 inline-block rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">Best Value</span>' : ''}
+                                            </dd>
+                                        </div>
+                                        <div>
+                                            <dt class="text-xs font-semibold text-slate-500">Security Deposit</dt>
+                                            <dd class="mt-0.5 break-words font-medium text-slate-700">${formatPrice(item.depositPHP)} (Refundable)</dd>
+                                        </div>
+                                        <div>
+                                            <dt class="text-xs font-semibold text-slate-500">Owner &amp; Trust</dt>
+                                            <dd class="mt-0.5 break-words font-semibold text-slate-800">${escapeHTML(item.owner)}</dd>
+                                            <dd class="mt-0.5 flex items-center gap-1 break-words text-xs font-semibold text-sky-600">
+                                                <i data-lucide="${item.verified && !item.isSample ? 'badge-check' : 'user-round'}" class="h-3.5 w-3.5 shrink-0"></i>
+                                                ${item.isSample ? 'Example listing' : item.verified ? `Verified ${escapeHTML(item.ownerType)}` : 'Community member'}
+                                            </dd>
+                                        </div>
+                                        <div>
+                                            <dt class="text-xs font-semibold text-slate-500">Rating &amp; Reviews</dt>
+                                            <dd class="mt-0.5 break-words">
+                                                <span class="font-bold text-slate-900">${item.rating.toFixed(1)} ★</span>
+                                                <span class="text-xs text-slate-500">(${item.reviewCount} reviews)</span>
+                                            </dd>
+                                        </div>
+                                        <div>
+                                            <dt class="text-xs font-semibold text-slate-500">Availability</dt>
+                                            <dd class="mt-1">
+                                                <span class="inline-block rounded-lg px-2.5 py-1 text-xs font-bold ${item.available ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">
+                                                    ${item.available ? 'Available Now' : 'Currently Booked'}
+                                                </span>
+                                            </dd>
+                                        </div>
+                                        <div>
+                                            <dt class="text-xs font-semibold text-slate-500">Key Specs</dt>
+                                            <dd class="mt-0.5 break-words text-xs leading-relaxed text-slate-600">${escapeHTML(item.specs)}</dd>
+                                        </div>
+                                    </dl>
+                                    <button type="button" onclick="closeModal('compare-modal'); openBookingModal('${escapeHTML(item.id)}');" ${item.backendListingId && item.available && item.ownerId !== currentUser?.id ? '' : 'disabled'} class="min-h-11 w-full rounded-xl bg-brand-600 px-3 py-2 text-xs font-bold text-white transition-colors hover:bg-brand-700 disabled:bg-slate-200 disabled:text-slate-500">
+                                        ${item.isSample ? 'Example only' : item.ownerId === currentUser?.id ? 'Your listing' : item.available ? 'Request to rent' : 'Unavailable'}
+                                    </button>
+                                </div>
+                            </article>
+                        `).join('')}
                     </div>
                 `;
             }
