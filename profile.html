@@ -293,7 +293,12 @@
                 const image = imageUrl
                     ? `<img src="${escapeHTML(imageUrl)}" alt="${escapeHTML(listing.name)}" loading="lazy" class="absolute inset-0 h-full w-full object-cover" onerror="this.remove()">`
                     : '';
-                const availabilityClasses = listing.available
+                const rentedUntil = rentedUntilByListing.get(String(listing.id));
+                const availableNow = listing.available && !rentedUntil;
+                const availabilityLabel = rentedUntil
+                    ? `Rented until ${formatShortDate(rentedUntil)}`
+                    : listing.available ? 'Available' : 'Unavailable';
+                const availabilityClasses = availableNow
                     ? 'bg-emerald-100 text-emerald-800'
                     : 'bg-amber-100 text-amber-800';
 
@@ -309,7 +314,7 @@
                         <div class="p-4">
                             <div class="flex items-start justify-between gap-3">
                                 <h3 class="min-w-0 break-words font-bold text-slate-900">${escapeHTML(listing.name)}</h3>
-                                <span class="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${availabilityClasses}">${listing.available ? 'Available' : 'Unavailable'}</span>
+                                <span class="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${availabilityClasses}">${escapeHTML(availabilityLabel)}</span>
                             </div>
                             <p class="mt-2 text-sm text-slate-600">${escapeHTML(listing.location)}</p>
                             <div class="mt-4 flex items-end justify-between gap-3 border-t border-slate-100 pt-3">
@@ -330,6 +335,13 @@
             lucide.createIcons({ root: grid });
         }
 
+        let rentedUntilByListing = new Map();
+
+        function formatShortDate(isoDate) {
+            const [year, month, day] = String(isoDate).split('-').map(Number);
+            return new Date(year, month - 1, day).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+        }
+
         async function loadMyListings() {
             const { data, error } = await supabaseClient
                 .from('listings')
@@ -338,6 +350,11 @@
                 .order('created_at', { ascending: false });
             if (error) throw error;
             myListings = data;
+            // Listings with an accepted rental stay unavailable until the return date.
+            const { data: rented, error: rentedError } = await supabaseClient.rpc('get_currently_rented_listing_ids');
+            rentedUntilByListing = rentedError
+                ? new Map()
+                : new Map((rented || []).map(row => [String(row.listing_id), row.rented_until || null]));
             renderListings(myListings);
         }
 

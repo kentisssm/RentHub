@@ -103,6 +103,10 @@ create table if not exists public.conversations (
     check (renter_id <> owner_id)
 );
 
+-- Who sent the latest message, so the client can show an unread badge only for messages from others.
+alter table public.conversations
+    add column if not exists last_sender_id uuid references public.profiles (id) on delete set null;
+
 create table if not exists public.messages (
     id uuid primary key default gen_random_uuid(),
     conversation_id uuid not null references public.conversations (id) on delete cascade,
@@ -117,18 +121,21 @@ create index if not exists booking_requests_owner_status_idx on public.booking_r
 create index if not exists booking_requests_renter_created_idx on public.booking_requests (renter_id, created_at desc);
 create index if not exists messages_conversation_created_idx on public.messages (conversation_id, created_at);
 
-create or replace function public.get_currently_rented_listing_ids()
-returns table (listing_id uuid)
+-- A listing counts as rented from the moment the owner accepts a request until its return date.
+-- The return type changed (rented_until added), so the old version must be dropped first.
+drop function if exists public.get_currently_rented_listing_ids();
+create function public.get_currently_rented_listing_ids()
+returns table (listing_id uuid, rented_until date)
 language sql
 stable
 security definer
 set search_path = ''
 as $$
-    select distinct requests.listing_id
+    select requests.listing_id, max(requests.end_date) as rented_until
     from public.booking_requests as requests
     where requests.status = 'accepted'
-        and requests.start_date <= current_date
-        and requests.end_date > current_date;
+        and requests.end_date > current_date
+    group by requests.listing_id;
 $$;
 
 create or replace function public.is_listing_available_for_dates(
@@ -208,6 +215,7 @@ as $$
 begin
     update public.conversations
     set last_message = new.body,
+        last_sender_id = new.sender_id,
         updated_at = new.created_at
     where id = new.conversation_id;
     return new;

@@ -87,28 +87,23 @@
         button, select {
             min-height: 44px;
         }
+        /* Chat and cart are dropdowns inside the header, anchored under their buttons like the profile menu,
+           so they scroll together with the header. --panel-shift nudges them to stay on screen. */
         #cart-drawer, #chat-drawer {
-            align-items: flex-start;
-            justify-content: flex-end;
-            padding: 0 var(--panel-right, 12px) 0 12px;
-            background: transparent;
-            backdrop-filter: none;
-            pointer-events: none;
+            right: var(--panel-shift, 0px);
         }
         #cart-drawer > section, #chat-drawer > section {
-            width: min(360px, calc(100vw - var(--panel-right, 12px) - 12px));
-            height: min(680px, calc(100dvh - var(--panel-top, 76px) - 12px));
-            margin-top: var(--panel-top, 76px);
+            width: min(360px, calc(100vw - 16px));
+            height: min(680px, calc(100dvh - 88px));
             /* Matches the profile menu: white card, slate-200 border, rounded-2xl, shadow-xl shadow-slate-900/10 */
             border: 1px solid #e2e8f0;
             border-radius: 1rem;
             background: #ffffff;
             color: #0f172a;
             box-shadow: 0 20px 25px -5px rgba(15, 23, 42, 0.1), 0 8px 10px -6px rgba(15, 23, 42, 0.1);
-            pointer-events: auto;
         }
         #chat-panel.is-expanded {
-            width: min(620px, calc(100vw - var(--panel-right, 12px) - 12px));
+            width: min(620px, calc(100vw - 16px));
         }
         #chat-drawer [data-chat-view="list"] {
             display: flex;
@@ -218,12 +213,9 @@
                 width: 6rem;
                 height: 6rem;
             }
-            #cart-drawer, #chat-drawer {
-                padding: 0 8px;
-            }
             #cart-drawer > section, #chat-drawer > section {
                 width: calc(100vw - 16px);
-                height: min(680px, calc(100dvh - var(--panel-top, 76px) - 8px));
+                height: min(680px, calc(100dvh - 80px));
             }
         }
         @media (max-width: 480px) {
@@ -264,7 +256,7 @@
                 padding-right: 8px;
                 min-width: 44px;
             }
-            #nav-cart-btn {
+            #nav-chat-btn, #nav-cart-btn {
                 gap: 0;
                 min-width: 40px;
                 padding: 0;
@@ -324,36 +316,111 @@
                         <span id="currency-label">PHP (₱)</span>
                     </button>
 
-                    <button
-                        type="button"
-                        onclick="openChatDrawer()"
-                        id="nav-chat-btn"
-                        aria-haspopup="dialog"
-                        aria-expanded="false"
-                        class="relative flex h-10 w-10 min-h-10 min-w-10 items-center justify-center rounded-full bg-white p-0 transition-colors hover:bg-slate-100"
-                        aria-label="Open chats"
-                        title="Chats"
-                    >
-                        <span class="flex h-9 w-9 items-center justify-center rounded-full bg-brand-100" aria-hidden="true">
-                            <i data-lucide="message-square-text" class="h-4 w-4 text-brand-600"></i>
-                        </span>
-                        <span id="chat-badge" class="absolute -bottom-0.5 -right-0.5 hidden min-h-4 min-w-4 items-center justify-center rounded-full border border-white bg-brand-600 px-1 text-[9px] font-bold leading-none text-white">0</span>
-                    </button>
-                    <button
-                        type="button"
-                        onclick="openCartDrawer()"
-                        id="nav-cart-btn"
-                        aria-haspopup="dialog"
-                        aria-expanded="false"
-                        class="relative flex h-10 w-10 min-h-10 min-w-10 items-center justify-center rounded-full bg-white p-0 transition-colors hover:bg-slate-100"
-                        aria-label="Open cart"
-                        title="Cart"
-                    >
-                        <span class="flex h-9 w-9 items-center justify-center rounded-full bg-brand-100" aria-hidden="true">
-                            <i data-lucide="shopping-cart" class="h-4 w-4 text-brand-600"></i>
-                        </span>
-                        <span id="cart-badge" class="absolute -bottom-0.5 -right-0.5 hidden min-h-4 min-w-4 items-center justify-center rounded-full border border-white bg-brand-600 px-1 text-[9px] font-bold leading-none text-white">0</span>
-                    </button>
+                    <div id="chat-menu-container" class="relative">
+                        <button
+                            type="button"
+                            onclick="toggleChatDrawer()"
+                            id="nav-chat-btn"
+                            aria-haspopup="dialog"
+                            aria-expanded="false"
+                            class="relative flex h-10 w-10 min-h-10 min-w-10 items-center justify-center rounded-full bg-white p-0 transition-colors hover:bg-slate-100"
+                            aria-label="Open chats"
+                            title="Chats"
+                        >
+                            <span class="flex h-9 w-9 items-center justify-center rounded-full bg-brand-100" aria-hidden="true">
+                                <i data-lucide="message-square-text" class="h-4 w-4 text-brand-600"></i>
+                            </span>
+                            <span id="chat-badge" class="absolute -bottom-0.5 -right-0.5 hidden min-h-4 min-w-4 items-center justify-center rounded-full border border-white bg-brand-600 px-1 text-[9px] font-bold leading-none text-white">0</span>
+                        </button>
+                        <div id="chat-drawer" class="absolute right-0 top-full z-50 mt-2 hidden" aria-hidden="true">
+                            <section id="chat-panel" class="flex flex-col overflow-hidden" role="dialog" aria-modal="false" aria-labelledby="chat-title">
+                                <header class="flex items-center justify-between px-3 pt-3 pb-2 border-b border-slate-100 mb-3 bg-slate-50">
+                                    <h2 id="chat-title" class="text-lg font-bold text-slate-900">Chats</h2>
+                                    <div class="flex items-center gap-1">
+                                        <button type="button" title="Start a chat from a listing" onclick="showChatList()" class="flex h-9 w-9 min-h-9 min-w-9 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-700" aria-label="More chat options">
+                                            <i data-lucide="ellipsis" class="h-5 w-5"></i>
+                                        </button>
+                                        <button id="chat-expand-button" type="button" title="Expand chats" onclick="toggleChatExpanded()" class="flex h-9 w-9 min-h-9 min-w-9 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-700" aria-label="Expand chats" aria-pressed="false">
+                                            <i data-lucide="maximize-2" class="h-4 w-4"></i>
+                                        </button>
+                                        <button type="button" title="New chat" onclick="showChatList(true)" class="flex h-9 w-9 min-h-9 min-w-9 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-700" aria-label="New chat">
+                                            <i data-lucide="square-pen" class="h-4 w-4"></i>
+                                        </button>
+                                        <button type="button" onclick="closeChatDrawer()" class="flex h-9 w-9 min-h-9 min-w-9 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-700" aria-label="Close chats">
+                                            <i data-lucide="x" class="h-5 w-5"></i>
+                                        </button>
+                                    </div>
+                                </header>
+                                <div id="chat-list-view" data-chat-view="list" class="min-h-0 flex-1 flex-col">
+                                    <label class="px-3 pb-3">
+                                        <span class="sr-only">Search chats</span>
+                                        <span class="relative block">
+                                            <i data-lucide="search" class="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"></i>
+                                            <input id="chat-search" type="search" oninput="renderConversationList()" placeholder="Search chats" class="w-full rounded-full border-0 bg-slate-100 py-2.5 pl-9 pr-3 text-sm outline-none focus:ring-2 focus:ring-brand-500">
+                                        </span>
+                                    </label>
+                                    <nav class="flex items-center gap-1 overflow-x-auto px-3 pb-2 no-scrollbar" aria-label="Chat filters">
+                                        <button type="button" data-chat-filter="all" aria-pressed="true" onclick="setChatFilter('all')" class="chat-filter-tab active min-h-9 shrink-0 rounded-full px-3 text-sm font-semibold">All</button>
+                                        <button type="button" data-chat-filter="renter" aria-pressed="false" onclick="setChatFilter('renter')" class="chat-filter-tab min-h-9 shrink-0 rounded-full px-3 text-sm font-semibold">As renter</button>
+                                        <button type="button" data-chat-filter="owner" aria-pressed="false" onclick="setChatFilter('owner')" class="chat-filter-tab min-h-9 shrink-0 rounded-full px-3 text-sm font-semibold">As owner</button>
+                                    </nav>
+                                    <div id="conversation-list" class="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-1 pb-2"></div>
+                                </div>
+                                <section id="chat-thread-view" data-chat-view="thread" class="min-h-0 flex-1 flex-col">
+                                    <header class="flex items-center gap-2 border-b border-slate-100 px-3 py-2">
+                                        <button type="button" onclick="showChatList()" class="flex h-9 w-9 min-h-9 min-w-9 items-center justify-center rounded-full text-brand-600 hover:bg-slate-100" aria-label="Back to chats">
+                                            <i data-lucide="arrow-left" class="h-5 w-5"></i>
+                                        </button>
+                                        <div class="min-w-0">
+                                            <div id="chat-thread-heading" class="truncate text-sm font-bold text-slate-900">Choose a conversation</div>
+                                            <div id="chat-thread-subheading" class="truncate text-xs text-slate-500"></div>
+                                        </div>
+                                    </header>
+                                    <div id="chat-messages" class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3"></div>
+                                    <form id="chat-message-form" onsubmit="sendChatMessage(event)" class="flex gap-2 border-t border-slate-100 p-3">
+                                        <input id="chat-message-input" type="text" maxlength="2000" autocomplete="off" placeholder="Aa" class="min-w-0 flex-1 rounded-full border-0 bg-slate-100 px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-brand-500" disabled required>
+                                        <button id="chat-send-button" type="submit" class="flex h-10 w-10 min-h-10 min-w-10 items-center justify-center rounded-full text-brand-600 hover:bg-slate-100 disabled:text-slate-300" aria-label="Send message" disabled>
+                                            <i data-lucide="send" class="h-5 w-5"></i>
+                                        </button>
+                                    </form>
+                                </section>
+                            </section>
+                        </div>
+                    </div>
+                    <div id="cart-menu-container" class="relative">
+                        <button
+                            type="button"
+                            onclick="toggleCartDrawer()"
+                            id="nav-cart-btn"
+                            aria-haspopup="dialog"
+                            aria-expanded="false"
+                            class="relative flex h-10 w-10 min-h-10 min-w-10 items-center justify-center rounded-full bg-white p-0 transition-colors hover:bg-slate-100"
+                            aria-label="Open cart"
+                            title="Cart"
+                        >
+                            <span class="flex h-9 w-9 items-center justify-center rounded-full bg-brand-100" aria-hidden="true">
+                                <i data-lucide="shopping-cart" class="h-4 w-4 text-brand-600"></i>
+                            </span>
+                            <span id="cart-badge" class="absolute -bottom-0.5 -right-0.5 hidden min-h-4 min-w-4 items-center justify-center rounded-full border border-white bg-brand-600 px-1 text-[9px] font-bold leading-none text-white">0</span>
+                        </button>
+                        <div id="cart-drawer" class="absolute right-0 top-full z-50 mt-2 hidden" aria-hidden="true">
+                            <section id="cart-panel" class="flex flex-col overflow-hidden" role="dialog" aria-modal="false" aria-labelledby="cart-title">
+                                <header class="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-3">
+                                    <div class="min-w-0">
+                                        <h2 id="cart-title" class="text-lg font-bold text-slate-900">Cart</h2>
+                                        <p class="mt-0.5 text-xs text-slate-500">Choose dates and request rentals individually.</p>
+                                    </div>
+                                    <button type="button" onclick="closeCartDrawer()" class="flex h-9 w-9 min-h-9 min-w-9 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-700" aria-label="Close cart">
+                                        <i data-lucide="x" class="h-5 w-5"></i>
+                                    </button>
+                                </header>
+                                <div id="cart-items-container" class="flex-1 space-y-1 overflow-y-auto px-2 py-2"></div>
+                                <footer class="border-t border-slate-100 px-4 py-3 text-xs text-slate-500">
+                                    Rental dates and requests are handled one item at a time.
+                                </footer>
+                            </section>
+                        </div>
+                    </div>
 
                     <a id="nav-login" href="login.html" aria-label="Sign in" class="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors">
                         <i data-lucide="user-round" class="w-4 h-4 text-brand-600"></i>
@@ -363,6 +430,7 @@
                     <div id="profile-menu-container" class="relative hidden">
                         <button id="nav-profile" type="button" onclick="toggleProfileMenu()" aria-label="Open account menu" aria-haspopup="true" aria-expanded="false" aria-controls="profile-menu" class="relative flex h-10 w-10 items-center justify-center rounded-full bg-white p-0 transition-colors hover:bg-slate-100">
                             <span id="profile-button-avatar" class="flex h-9 w-9 items-center justify-center rounded-full bg-brand-100 text-sm font-bold text-brand-700">R</span>
+                            <span id="profile-rentals-badge" class="absolute -right-1 -top-1 hidden min-h-4 min-w-4 items-center justify-center rounded-full border border-white bg-emerald-600 px-1 text-[9px] font-bold leading-none text-white" title="Active rentals">0</span>
                             <span aria-hidden="true" class="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full border border-white bg-slate-100 text-slate-600 shadow-sm">
                                 <i data-lucide="chevron-down" class="h-3 w-3"></i>
                             </span>
@@ -385,7 +453,7 @@
                             <button type="button" onclick="closeProfileMenu(); openBookingsDrawer()" class="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50">
                                 <i data-lucide="calendar-check" class="h-5 w-5 text-slate-500"></i>
                                 <span class="flex-1">My Rentals</span>
-                                <span id="bookings-badge" class="inline-flex min-w-5 items-center justify-center rounded-full bg-emerald-100 px-1.5 py-0.5 text-xs font-bold leading-none text-emerald-700">0</span>
+                                <span id="bookings-badge" title="Active rentals" class="hidden min-w-5 items-center justify-center rounded-full bg-emerald-100 px-1.5 py-0.5 text-xs font-bold leading-none text-emerald-700">0</span>
                             </button>
                             <button id="nav-owner-requests" type="button" onclick="closeProfileMenu(); openOwnerRequestsDrawer()" class="hidden min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50">
                                 <i data-lucide="inbox" class="h-5 w-5 text-slate-500"></i>
@@ -888,79 +956,6 @@
         </div>
     </div>
 
-    <div id="cart-drawer" class="fixed inset-0 z-50 hidden justify-end" aria-hidden="true">
-        <section id="cart-panel" class="flex flex-col overflow-hidden" role="dialog" aria-modal="false" aria-labelledby="cart-title">
-            <header class="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-3">
-                <div class="min-w-0">
-                    <h2 id="cart-title" class="text-lg font-bold text-slate-900">Cart</h2>
-                    <p class="mt-0.5 text-xs text-slate-500">Choose dates and request rentals individually.</p>
-                </div>
-                <button type="button" onclick="closeCartDrawer()" class="flex h-9 w-9 min-h-9 min-w-9 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-700" aria-label="Close cart">
-                    <i data-lucide="x" class="h-5 w-5"></i>
-                </button>
-            </header>
-            <div id="cart-items-container" class="flex-1 space-y-1 overflow-y-auto px-2 py-2"></div>
-            <footer class="border-t border-slate-100 px-4 py-3 text-xs text-slate-500">
-                Rental dates and requests are handled one item at a time.
-            </footer>
-        </section>
-    </div>
-
-    <div id="chat-drawer" class="fixed inset-0 z-50 hidden justify-end" aria-hidden="true">
-        <section id="chat-panel" class="flex flex-col overflow-hidden" role="dialog" aria-modal="false" aria-labelledby="chat-title">
-            <header class="flex items-center justify-between px-3 pt-3 pb-2 border-b border-slate-100 mb-3 bg-slate-50">
-                <h2 id="chat-title" class="text-lg font-bold text-slate-900">Chats</h2>
-                <div class="flex items-center gap-1">
-                    <button type="button" title="Start a chat from a listing" onclick="showChatList()" class="flex h-9 w-9 min-h-9 min-w-9 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-700" aria-label="More chat options">
-                        <i data-lucide="ellipsis" class="h-5 w-5"></i>
-                    </button>
-                    <button id="chat-expand-button" type="button" title="Expand chats" onclick="toggleChatExpanded()" class="flex h-9 w-9 min-h-9 min-w-9 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-700" aria-label="Expand chats" aria-pressed="false">
-                        <i data-lucide="maximize-2" class="h-4 w-4"></i>
-                    </button>
-                    <button type="button" title="New chat" onclick="showChatList(true)" class="flex h-9 w-9 min-h-9 min-w-9 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-700" aria-label="New chat">
-                        <i data-lucide="square-pen" class="h-4 w-4"></i>
-                    </button>
-                    <button type="button" onclick="closeChatDrawer()" class="flex h-9 w-9 min-h-9 min-w-9 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-700" aria-label="Close chats">
-                        <i data-lucide="x" class="h-5 w-5"></i>
-                    </button>
-                </div>
-            </header>
-            <div id="chat-list-view" data-chat-view="list" class="min-h-0 flex-1 flex-col">
-                <label class="px-3 pb-3">
-                    <span class="sr-only">Search chats</span>
-                    <span class="relative block">
-                        <i data-lucide="search" class="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"></i>
-                        <input id="chat-search" type="search" oninput="renderConversationList()" placeholder="Search chats" class="w-full rounded-full border-0 bg-slate-100 py-2.5 pl-9 pr-3 text-sm outline-none focus:ring-2 focus:ring-brand-500">
-                    </span>
-                </label>
-                <nav class="flex items-center gap-1 overflow-x-auto px-3 pb-2 no-scrollbar" aria-label="Chat filters">
-                    <button type="button" data-chat-filter="all" aria-pressed="true" onclick="setChatFilter('all')" class="chat-filter-tab active min-h-9 shrink-0 rounded-full px-3 text-sm font-semibold">All</button>
-                    <button type="button" data-chat-filter="renter" aria-pressed="false" onclick="setChatFilter('renter')" class="chat-filter-tab min-h-9 shrink-0 rounded-full px-3 text-sm font-semibold">As renter</button>
-                    <button type="button" data-chat-filter="owner" aria-pressed="false" onclick="setChatFilter('owner')" class="chat-filter-tab min-h-9 shrink-0 rounded-full px-3 text-sm font-semibold">As owner</button>
-                </nav>
-                <div id="conversation-list" class="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-1 pb-2"></div>
-            </div>
-            <section id="chat-thread-view" data-chat-view="thread" class="min-h-0 flex-1 flex-col">
-                <header class="flex items-center gap-2 border-b border-slate-100 px-3 py-2">
-                    <button type="button" onclick="showChatList()" class="flex h-9 w-9 min-h-9 min-w-9 items-center justify-center rounded-full text-brand-600 hover:bg-slate-100" aria-label="Back to chats">
-                        <i data-lucide="arrow-left" class="h-5 w-5"></i>
-                    </button>
-                    <div class="min-w-0">
-                        <div id="chat-thread-heading" class="truncate text-sm font-bold text-slate-900">Choose a conversation</div>
-                        <div id="chat-thread-subheading" class="truncate text-xs text-slate-500"></div>
-                    </div>
-                </header>
-                <div id="chat-messages" class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3"></div>
-                <form id="chat-message-form" onsubmit="sendChatMessage(event)" class="flex gap-2 border-t border-slate-100 p-3">
-                    <input id="chat-message-input" type="text" maxlength="2000" autocomplete="off" placeholder="Aa" class="min-w-0 flex-1 rounded-full border-0 bg-slate-100 px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-brand-500" disabled required>
-                    <button id="chat-send-button" type="submit" class="flex h-10 w-10 min-h-10 min-w-10 items-center justify-center rounded-full text-brand-600 hover:bg-slate-100 disabled:text-slate-300" aria-label="Send message" disabled>
-                        <i data-lucide="send" class="h-5 w-5"></i>
-                    </button>
-                </form>
-            </section>
-        </section>
-    </div>
-
     <div id="owner-requests-drawer" class="fixed inset-0 z-50 hidden justify-end bg-slate-900/60 backdrop-blur-sm">
         <section class="bg-white w-full max-w-xl h-full shadow-2xl flex flex-col overflow-hidden" role="dialog" aria-modal="true" aria-labelledby="owner-requests-title">
             <header class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
@@ -1084,7 +1079,8 @@
         let searchQuery = '';
         let compareIds = [];
         let cartIds = [];
-        let currentlyRentedListingIds = new Set();
+        // listing id -> return date (YYYY-MM-DD) of its accepted rental; rented listings are unavailable until then
+        let currentlyRentedListingIds = new Map();
         let availabilityRefreshWarningShown = false;
         let lastAvailabilityRefreshDate = '';
         let conversations = [];
@@ -1314,6 +1310,21 @@
                 }
             }
             return getCategoryFallbackImage(category);
+        }
+
+        function toRentedMap(rows) {
+            return new Map((rows || []).map(row => [String(row.listing_id), row.rented_until || null]));
+        }
+
+        function formatShortDate(isoDate) {
+            const [year, month, day] = String(isoDate).split('-').map(Number);
+            return new Date(year, month - 1, day).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+        }
+
+        // "Rented until Dec 12" for rented listings, otherwise "Unavailable".
+        function unavailableLabel(item) {
+            const until = item.backendListingId && currentlyRentedListingIds.get(String(item.backendListingId));
+            return until ? `Rented until ${formatShortDate(until)}` : 'Unavailable';
         }
 
         function listingAvailableNow(item) {
@@ -1614,7 +1625,7 @@
                 showAppStatus(`${featureErrors.join(' ')} Apply the latest supabase-schema.sql to enable these features.`, 'error');
             }
 
-            currentlyRentedListingIds = new Set((rentedData || []).map(row => String(row.listing_id)));
+            currentlyRentedListingIds = toRentedMap(rentedData);
             const reviewsByListing = new Map();
             (reviewData || []).forEach(review => {
                 const reviews = reviewsByListing.get(review.listing_id) || [];
@@ -1673,10 +1684,11 @@
             }
             availabilityRefreshWarningShown = false;
             lastAvailabilityRefreshDate = toDateInputValue(new Date());
-            const nextIds = new Set((data || []).map(row => String(row.listing_id)));
+            const nextIds = toRentedMap(data);
             const changed = nextIds.size !== currentlyRentedListingIds.size
-                || [...nextIds].some(id => !currentlyRentedListingIds.has(id));
+                || [...nextIds].some(([id, until]) => currentlyRentedListingIds.get(id) !== until);
             currentlyRentedListingIds = nextIds;
+            updateActiveRentalsBadge();
             if (changed) {
                 renderCatalog();
                 renderCartDrawer();
@@ -1684,10 +1696,31 @@
             }
         }
 
+        function isActiveRentalToday(booking, today = toDateInputValue(new Date())) {
+            return booking.status === 'accepted' && booking.startDate <= today && booking.endDate > today;
+        }
+
+        // My Rentals badge: one per item you are renting today (accepted, between start and return date).
+        function updateActiveRentalsBadge() {
+            const today = toDateInputValue(new Date());
+            const count = currentUser ? userBookings.filter(booking => isActiveRentalToday(booking, today)).length : 0;
+            ['bookings-badge', 'profile-rentals-badge'].forEach(id => {
+                const badge = document.getElementById(id);
+                if (!badge) return;
+                badge.textContent = String(count);
+                badge.classList.toggle('hidden', count === 0);
+                badge.classList.toggle(id === 'bookings-badge' ? 'inline-flex' : 'flex', count > 0);
+            });
+            const profileButton = document.getElementById('nav-profile');
+            if (profileButton) {
+                profileButton.setAttribute('aria-label', count ? `Open account menu, ${count} active rental${count === 1 ? '' : 's'}` : 'Open account menu');
+            }
+        }
+
         async function loadMyBookings() {
             if (!currentUser) {
                 userBookings = [];
-                document.getElementById('bookings-badge').textContent = '0';
+                updateActiveRentalsBadge();
                 return;
             }
 
@@ -1720,7 +1753,7 @@
                 status: request.status,
                 review: reviewsByBooking.get(request.id) || null
             }));
-            document.getElementById('bookings-badge').textContent = String(userBookings.filter(request => request.status === 'pending').length);
+            updateActiveRentalsBadge();
             if (!document.getElementById('bookings-drawer').classList.contains('hidden')) renderBookingsDrawer();
         }
 
@@ -1807,6 +1840,7 @@
             window.addEventListener('focus', refreshCurrentlyRentedListings);
             window.setInterval(() => {
                 if (lastAvailabilityRefreshDate !== toDateInputValue(new Date())) {
+                    updateActiveRentalsBadge();
                     refreshCurrentlyRentedListings();
                 }
             }, 60000);
@@ -1852,6 +1886,7 @@
                 }
                 try {
                     await loadConversations();
+                    subscribeToIncomingMessages();
                 } catch (error) {
                     showAppStatus(`Your chats are unavailable: ${error.message}. Apply the latest supabase-schema.sql to enable messaging.`, 'error');
                 }
@@ -1997,7 +2032,7 @@
                             <img src="${escapeHTML(safeImageUrl(item.image, item.category))}" alt="" class="h-16 w-16 shrink-0 rounded-xl object-cover">
                             <div class="min-w-0 flex-1">
                                 <h3 class="line-clamp-2 text-sm font-bold leading-snug text-slate-900">${escapeHTML(item.name)}</h3>
-                                <p class="mt-1 text-xs text-slate-500">${formatPrice(item.pricePHP)} / day · ${available ? 'Available' : 'Unavailable for now'}</p>
+                                <p class="mt-1 text-xs text-slate-500">${formatPrice(item.pricePHP)} / day · ${available ? 'Available' : escapeHTML(unavailableLabel(item))}</p>
                                 <div class="mt-2 flex flex-wrap items-center gap-2">
                                     <button type="button" onclick="closeCartDrawer(); openBookingModal('${escapeHTML(item.id)}')" ${available ? '' : 'disabled'} class="min-h-8 rounded-full bg-brand-600 px-3 text-xs font-bold text-white hover:bg-brand-700 disabled:bg-slate-200 disabled:text-slate-500">Choose dates</button>
                                     <button type="button" onclick="toggleCartItem('${escapeHTML(item.backendListingId)}')" class="min-h-8 rounded-full px-3 text-xs font-semibold text-slate-500 hover:bg-slate-100 hover:text-slate-700">Remove</button>
@@ -2010,13 +2045,24 @@
             lucide.createIcons({ root: container });
         }
 
+        // Nav buttons toggle their panel: a second click closes it.
+        function toggleCartDrawer() {
+            if (document.getElementById('cart-drawer').classList.contains('hidden')) openCartDrawer();
+            else closeCartDrawer();
+        }
+
+        function toggleChatDrawer() {
+            if (document.getElementById('chat-drawer').classList.contains('hidden')) openChatDrawer();
+            else closeChatDrawer();
+        }
+
         function openCartDrawer() {
             renderCartDrawer();
             const drawer = document.getElementById('cart-drawer');
-            positionActionPanel(drawer);
             drawer.classList.remove('hidden');
             drawer.classList.add('flex');
             drawer.setAttribute('aria-hidden', 'false');
+            positionActionPanel(drawer);
             document.getElementById('nav-cart-btn').setAttribute('aria-expanded', 'true');
         }
 
@@ -2029,17 +2075,16 @@
         }
 
         // Anchor the panel under its nav button (8px gap, right edges aligned), like the profile menu.
+        // The panel hangs under its button (right edges aligned). If that would push it off screen,
+        // shift it sideways just enough to keep an 8px margin. Must run while the panel is visible.
         function positionActionPanel(panel) {
-            const button = document.getElementById(panel.id === 'chat-drawer' ? 'nav-chat-btn' : 'nav-cart-btn');
-            const rect = button?.getBoundingClientRect();
-            if (!rect || (!rect.width && !rect.height)) {
-                const header = document.querySelector('body > header');
-                panel.style.setProperty('--panel-top', `${header ? Math.ceil(header.getBoundingClientRect().bottom + 8) : 76}px`);
-                panel.style.removeProperty('--panel-right');
-                return;
-            }
-            panel.style.setProperty('--panel-top', `${Math.ceil(rect.bottom + 8)}px`);
-            panel.style.setProperty('--panel-right', `${Math.max(8, Math.floor(document.documentElement.clientWidth - rect.right))}px`);
+            panel.style.setProperty('--panel-shift', '0px');
+            const rect = panel.firstElementChild.getBoundingClientRect();
+            const viewportWidth = document.documentElement.clientWidth;
+            let shift = 0;
+            if (rect.left < 8) shift = rect.left - 8;
+            else if (rect.right > viewportWidth - 8) shift = rect.right - (viewportWidth - 8);
+            panel.style.setProperty('--panel-shift', `${Math.round(shift)}px`);
         }
 
         window.addEventListener('resize', () => {
@@ -2077,10 +2122,6 @@
             const panel = document.getElementById('chat-panel');
             panel.classList.remove('show-thread');
             activeConversationId = null;
-            if (activeChatChannel) {
-                window.rentHubSupabase.removeChannel(activeChatChannel);
-                activeChatChannel = null;
-            }
             setChatComposerEnabled(false);
             renderConversationList();
             if (focusSearch) document.getElementById('chat-search').focus();
@@ -2093,6 +2134,7 @@
             button.setAttribute('aria-pressed', String(expanded));
             button.setAttribute('aria-label', expanded ? 'Restore chat size' : 'Expand chats');
             button.title = expanded ? 'Restore size' : 'Expand chats';
+            positionActionPanel(document.getElementById('chat-drawer'));
         }
 
         async function loadConversations() {
@@ -2101,10 +2143,15 @@
                 updateChatBadge(0);
                 return;
             }
-            const { data, error } = await window.rentHubSupabase
+            const fetchConversations = columns => window.rentHubSupabase
                 .from('conversations')
-                .select('id, listing_id, renter_id, owner_id, last_message, updated_at')
+                .select(columns)
                 .order('updated_at', { ascending: false });
+            let { data, error } = await fetchConversations('id, listing_id, renter_id, owner_id, last_message, last_sender_id, updated_at');
+            if (error && error.code === '42703') {
+                // last_sender_id column missing: run the latest supabase-schema.sql to enable unread badges.
+                ({ data, error } = await fetchConversations('id, listing_id, renter_id, owner_id, last_message, updated_at'));
+            }
             if (error) throw error;
 
             const memberIds = [...new Set((data || []).flatMap(conversation => [conversation.renter_id, conversation.owner_id]))];
@@ -2126,8 +2173,53 @@
                 otherName: profileNames.get(conversation.renter_id === currentUser.id ? conversation.owner_id : conversation.renter_id) || 'RentHub member',
                 listingName: listingNames.get(conversation.listing_id) || 'Removed listing'
             }));
-            updateChatBadge(conversations.length);
+            if (activeConversationId && isChatThreadVisible()) {
+                const active = conversations.find(conversation => conversation.id === activeConversationId);
+                if (active) markConversationRead(active);
+            }
+            refreshChatBadge();
             renderConversationList();
+        }
+
+        // --- Unread tracking: read timestamps per conversation are kept in this browser ---
+        function chatReadStorageKey() {
+            return `renthub-chat-read:${currentUser?.id || ''}`;
+        }
+
+        function getChatReadState() {
+            try {
+                const state = JSON.parse(localStorage.getItem(chatReadStorageKey()) || '{}');
+                return state && typeof state === 'object' ? state : {};
+            } catch {
+                return {};
+            }
+        }
+
+        function isConversationUnread(conversation, readState = getChatReadState()) {
+            if (!currentUser || !conversation.last_sender_id || conversation.last_sender_id === currentUser.id) return false;
+            const readAt = readState[conversation.id];
+            return !readAt || new Date(conversation.updated_at) > new Date(readAt);
+        }
+
+        function markConversationRead(conversation) {
+            const state = getChatReadState();
+            state[conversation.id] = conversation.updated_at;
+            try {
+                localStorage.setItem(chatReadStorageKey(), JSON.stringify(state));
+            } catch {
+                // Storage unavailable: the badge just won't remember read chats across reloads.
+            }
+            refreshChatBadge();
+        }
+
+        function refreshChatBadge() {
+            const readState = getChatReadState();
+            updateChatBadge(conversations.filter(conversation => isConversationUnread(conversation, readState)).length);
+        }
+
+        function isChatThreadVisible() {
+            return !document.getElementById('chat-drawer').classList.contains('hidden')
+                && document.getElementById('chat-panel').classList.contains('show-thread');
         }
 
         function updateChatBadge(count) {
@@ -2155,27 +2247,32 @@
                 container.innerHTML = `<p class="px-3 py-8 text-center text-sm text-slate-500">${hasConversations ? 'No matching chats.' : conversations.length ? 'No chats in this filter.' : 'No chats yet. Message an owner from a rental listing to start.'}</p>`;
                 return;
             }
-            container.innerHTML = filtered.map(conversation => `
+            const readState = getChatReadState();
+            container.innerHTML = filtered.map(conversation => {
+                const unread = isConversationUnread(conversation, readState);
+                return `
                 <button type="button" onclick="openConversation('${escapeHTML(conversation.id)}')" class="flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-left transition-colors ${conversation.id === activeConversationId ? 'bg-brand-50' : 'hover:bg-slate-50'}">
                     <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-brand-100 text-sm font-bold text-brand-700">${escapeHTML(getChatInitials(conversation.otherName))}</span>
                     <span class="min-w-0 flex-1">
                         <span class="flex items-center justify-between gap-2">
-                            <span class="truncate text-sm font-semibold text-slate-900">${escapeHTML(conversation.otherName)}</span>
-                            <time class="shrink-0 text-xs text-slate-500">${formatConversationTime(conversation.updated_at)}</time>
+                            <span class="truncate text-sm ${unread ? 'font-bold' : 'font-semibold'} text-slate-900">${escapeHTML(conversation.otherName)}</span>
+                            <time class="shrink-0 text-xs ${unread ? 'font-bold text-brand-600' : 'text-slate-500'}">${formatConversationTime(conversation.updated_at)}</time>
                         </span>
-                        <span class="mt-1 block truncate text-xs text-slate-500">${escapeHTML(conversation.last_message || conversation.listingName)}</span>
+                        <span class="mt-1 block truncate text-xs ${unread ? 'font-semibold text-slate-900' : 'text-slate-500'}">${escapeHTML(conversation.last_message || conversation.listingName)}</span>
                     </span>
+                    ${unread ? '<span class="h-2.5 w-2.5 shrink-0 rounded-full bg-brand-600" aria-label="Unread"></span>' : ''}
                 </button>
-            `).join('');
+            `;
+            }).join('');
         }
 
         async function openChatDrawer(conversationId = null) {
             if (!requireSignIn('open your chats')) return;
             const drawer = document.getElementById('chat-drawer');
-            positionActionPanel(drawer);
             drawer.classList.remove('hidden');
             drawer.classList.add('flex');
             drawer.setAttribute('aria-hidden', 'false');
+            positionActionPanel(drawer);
             document.getElementById('nav-chat-btn').setAttribute('aria-expanded', 'true');
             try {
                 await loadConversations();
@@ -2200,10 +2297,6 @@
             drawer.classList.remove('flex');
             drawer.setAttribute('aria-hidden', 'true');
             document.getElementById('nav-chat-btn').setAttribute('aria-expanded', 'false');
-            if (activeChatChannel) {
-                window.rentHubSupabase.removeChannel(activeChatChannel);
-                activeChatChannel = null;
-            }
         }
 
         function setChatComposerEnabled(enabled) {
@@ -2216,7 +2309,7 @@
             if (!conversation) return;
             activeConversationId = conversationId;
             document.getElementById('chat-panel').classList.add('show-thread');
-            subscribeToChatMessages(conversationId);
+            markConversationRead(conversation);
             renderConversationList();
             document.getElementById('chat-thread-heading').textContent = conversation.otherName;
             document.getElementById('chat-thread-subheading').textContent = conversation.listingName;
@@ -2246,28 +2339,31 @@
             }
         }
 
-        function subscribeToChatMessages(conversationId) {
-            if (activeChatChannel) {
-                window.rentHubSupabase.removeChannel(activeChatChannel);
-            }
+        // Listens for every message the user can see (RLS limits it to their conversations),
+        // so the badge updates even while the chat panel is closed.
+        function subscribeToIncomingMessages() {
+            if (activeChatChannel) return;
             activeChatChannel = window.rentHubSupabase
-                .channel(`chat-${conversationId}`)
+                .channel(`chat-inbox-${currentUser.id}`)
                 .on('postgres_changes', {
                     event: 'INSERT',
                     schema: 'public',
-                    table: 'messages',
-                    filter: `conversation_id=eq.${conversationId}`
+                    table: 'messages'
                 }, async payload => {
                     if (payload.new.sender_id === currentUser.id) return;
                     try {
-                        await Promise.all([loadConversations(), loadChatMessages(conversationId)]);
+                        const refreshThread = payload.new.conversation_id === activeConversationId && isChatThreadVisible();
+                        await Promise.all([
+                            loadConversations(),
+                            refreshThread ? loadChatMessages(activeConversationId) : Promise.resolve()
+                        ]);
                     } catch (error) {
-                        showAppStatus(`A new chat message arrived, but the conversation could not refresh: ${error.message}`, 'error');
+                        showAppStatus(`A new chat message arrived, but your chats could not refresh: ${error.message}`, 'error');
                     }
                 })
                 .subscribe(status => {
                     if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-                        showAppStatus('Live chat updates are unavailable. Reopen the chat to refresh messages.', 'error');
+                        showAppStatus('Live chat updates are unavailable. Refresh the page to check for new messages.', 'error');
                     }
                 });
         }
@@ -2403,7 +2499,7 @@
                                         : 'bg-amber-500 text-white'
                                     }">
                                         <span class="w-1.5 h-1.5 rounded-full bg-white"></span>
-                                        ${availableNow ? 'Available' : 'Unavailable'}
+                                        ${availableNow ? 'Available' : escapeHTML(unavailableLabel(item))}
                                     </span>
                                 </div>
 
@@ -2473,7 +2569,7 @@
                                     : 'bg-slate-200 text-slate-500 cursor-not-allowed'
                                 }"
                             >
-                                <span>${item.isSample ? 'Example' : isOwnListing ? 'Your listing' : availableNow ? 'Request to rent' : 'Unavailable'}</span>
+                                <span>${item.isSample ? 'Example' : isOwnListing ? 'Your listing' : availableNow ? 'Request to rent' : escapeHTML(unavailableLabel(item))}</span>
                                 <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
                             </button>
                             <div class="grid grid-cols-2 gap-2">
@@ -2613,7 +2709,7 @@
                                     ${items.map(item => `
                                         <td class="p-3 border border-slate-200">
                                             <span class="px-2.5 py-1 rounded-lg text-xs font-bold ${listingAvailableNow(item) ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">
-                                                ${listingAvailableNow(item) ? 'Available Now' : 'Currently Booked'}
+                                                ${listingAvailableNow(item) ? 'Available Now' : escapeHTML(unavailableLabel(item))}
                                             </span>
                                         </td>
                                     `).join('')}
@@ -2682,7 +2778,7 @@
                                             <dt class="text-xs font-semibold text-slate-500">Availability</dt>
                                             <dd class="mt-1">
                                                 <span class="inline-block rounded-lg px-2.5 py-1 text-xs font-bold ${listingAvailableNow(item) ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">
-                                                    ${listingAvailableNow(item) ? 'Available Now' : 'Currently Booked'}
+                                                    ${listingAvailableNow(item) ? 'Available Now' : escapeHTML(unavailableLabel(item))}
                                                 </span>
                                             </dd>
                                         </div>
@@ -3083,7 +3179,7 @@
 
             container.innerHTML = userBookings.map(b => {
                 const today = toDateInputValue(new Date());
-                const isActiveRental = b.status === 'accepted' && b.startDate <= today && b.endDate > today;
+                const isActiveRental = isActiveRentalToday(b, today);
                 const rentalHasEnded = b.status === 'accepted' && b.endDate <= today;
                 const statusLabel = {
                     pending: 'Awaiting owner confirmation',
