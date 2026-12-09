@@ -87,6 +87,64 @@
         button, select {
             min-height: 44px;
         }
+        #cart-drawer, #chat-drawer {
+            align-items: flex-start;
+            justify-content: flex-end;
+            padding: 0 var(--panel-right, 12px) 0 12px;
+            background: transparent;
+            backdrop-filter: none;
+            pointer-events: none;
+        }
+        #cart-drawer > section, #chat-drawer > section {
+            width: min(360px, calc(100vw - var(--panel-right, 12px) - 12px));
+            height: min(680px, calc(100dvh - var(--panel-top, 76px) - 12px));
+            margin-top: var(--panel-top, 76px);
+            /* Matches the profile menu: white card, slate-200 border, rounded-2xl, shadow-xl shadow-slate-900/10 */
+            border: 1px solid #e2e8f0;
+            border-radius: 1rem;
+            background: #ffffff;
+            color: #0f172a;
+            box-shadow: 0 20px 25px -5px rgba(15, 23, 42, 0.1), 0 8px 10px -6px rgba(15, 23, 42, 0.1);
+            pointer-events: auto;
+        }
+        #chat-panel.is-expanded {
+            width: min(620px, calc(100vw - var(--panel-right, 12px) - 12px));
+        }
+        #chat-drawer [data-chat-view="list"] {
+            display: flex;
+        }
+        #chat-drawer [data-chat-view="thread"] {
+            display: none;
+        }
+        #chat-drawer #chat-panel.show-thread [data-chat-view="list"] {
+            display: none;
+        }
+        #chat-drawer #chat-panel.show-thread [data-chat-view="thread"] {
+            display: flex;
+        }
+        #chat-drawer input {
+            color: #0f172a;
+        }
+        #chat-drawer input::placeholder {
+            color: #94a3b8;
+        }
+        #chat-messages {
+            background: #f8fafc;
+        }
+        #chat-send-button:disabled {
+            background: transparent;
+            color: #cbd5e1;
+        }
+        .chat-filter-tab {
+            color: #475569;
+        }
+        .chat-filter-tab:hover {
+            background: #f8fafc;
+        }
+        .chat-filter-tab.active {
+            background: #eff6ff;
+            color: #1d4ed8;
+        }
         #category-pills {
             min-width: 0;
             flex-wrap: nowrap;
@@ -160,6 +218,13 @@
                 width: 6rem;
                 height: 6rem;
             }
+            #cart-drawer, #chat-drawer {
+                padding: 0 8px;
+            }
+            #cart-drawer > section, #chat-drawer > section {
+                width: calc(100vw - 16px);
+                height: min(680px, calc(100dvh - var(--panel-top, 76px) - 8px));
+            }
         }
         @media (max-width: 480px) {
             header > .max-w-7xl > div:first-child {
@@ -199,10 +264,10 @@
                 padding-right: 8px;
                 min-width: 44px;
             }
-            #nav-compare-btn {
-                gap: 3px;
-                padding-left: 6px;
-                padding-right: 6px;
+            #nav-cart-btn {
+                gap: 0;
+                min-width: 40px;
+                padding: 0;
             }
             #nav-login {
                 padding-left: 8px;
@@ -222,8 +287,8 @@
             <div class="flex items-center justify-between h-16 gap-4">
                 <!-- Brand Logo -->
                 <button type="button" class="flex items-center gap-2.5 shrink-0 cursor-pointer" onclick="resetFilters()" aria-label="RentHub - show all rentals">
-                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-600 to-indigo-700 flex items-center justify-center text-white shadow-md shadow-brand-600/20">
-                        <i data-lucide="layers" class="w-5 h-5"></i>
+                    <div class="w-10 h-10 rounded-xl bg-brand-600 flex items-center justify-center text-white shadow-md shadow-brand-600/20">
+                        <i data-lucide="boxes" class="w-5 h-5"></i>
                     </div>
                     <div class="text-left">
                         <span class="text-xl font-extrabold tracking-tight text-slate-900">Rent<span class="text-brand-600">Hub</span></span>
@@ -259,15 +324,35 @@
                         <span id="currency-label">PHP (₱)</span>
                     </button>
 
-                    <!-- Compare Selected Button -->
                     <button
-                        onclick="openCompareModal()"
-                        id="nav-compare-btn"
-                        class="relative px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-medium flex items-center gap-1.5 transition-all"
+                        type="button"
+                        onclick="openChatDrawer()"
+                        id="nav-chat-btn"
+                        aria-haspopup="dialog"
+                        aria-expanded="false"
+                        class="relative flex h-10 w-10 min-h-10 min-w-10 items-center justify-center rounded-full bg-white p-0 transition-colors hover:bg-slate-100"
+                        aria-label="Open chats"
+                        title="Chats"
                     >
-                        <i data-lucide="scale" class="w-4 h-4 text-brand-600"></i>
-                        <span class="hidden lg:inline">Compare</span>
-                        <span id="compare-badge" class="inline-flex items-center justify-center px-1.5 py-0.5 text-xs font-bold leading-none text-white bg-brand-600 rounded-full">0</span>
+                        <span class="flex h-9 w-9 items-center justify-center rounded-full bg-brand-100" aria-hidden="true">
+                            <i data-lucide="message-square-text" class="h-4 w-4 text-brand-600"></i>
+                        </span>
+                        <span id="chat-badge" class="absolute -bottom-0.5 -right-0.5 hidden min-h-4 min-w-4 items-center justify-center rounded-full border border-white bg-brand-600 px-1 text-[9px] font-bold leading-none text-white">0</span>
+                    </button>
+                    <button
+                        type="button"
+                        onclick="openCartDrawer()"
+                        id="nav-cart-btn"
+                        aria-haspopup="dialog"
+                        aria-expanded="false"
+                        class="relative flex h-10 w-10 min-h-10 min-w-10 items-center justify-center rounded-full bg-white p-0 transition-colors hover:bg-slate-100"
+                        aria-label="Open cart"
+                        title="Cart"
+                    >
+                        <span class="flex h-9 w-9 items-center justify-center rounded-full bg-brand-100" aria-hidden="true">
+                            <i data-lucide="shopping-cart" class="h-4 w-4 text-brand-600"></i>
+                        </span>
+                        <span id="cart-badge" class="absolute -bottom-0.5 -right-0.5 hidden min-h-4 min-w-4 items-center justify-center rounded-full border border-white bg-brand-600 px-1 text-[9px] font-bold leading-none text-white">0</span>
                     </button>
 
                     <a id="nav-login" href="login.html" aria-label="Sign in" class="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors">
@@ -299,7 +384,7 @@
                             <div class="my-2 border-t border-slate-100"></div>
                             <button type="button" onclick="closeProfileMenu(); openBookingsDrawer()" class="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50">
                                 <i data-lucide="calendar-check" class="h-5 w-5 text-slate-500"></i>
-                                <span class="flex-1">My Reservations</span>
+                                <span class="flex-1">My Rentals</span>
                                 <span id="bookings-badge" class="inline-flex min-w-5 items-center justify-center rounded-full bg-emerald-100 px-1.5 py-0.5 text-xs font-bold leading-none text-emerald-700">0</span>
                             </button>
                             <button id="nav-owner-requests" type="button" onclick="closeProfileMenu(); openOwnerRequestsDrawer()" class="hidden min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50">
@@ -501,7 +586,7 @@
                 <div>
                     <div class="flex items-center gap-2 mb-3">
                         <div class="w-8 h-8 rounded-lg bg-brand-600 flex items-center justify-center text-white">
-                            <i data-lucide="layers" class="w-4 h-4"></i>
+                            <i data-lucide="boxes" class="w-4 h-4"></i>
                         </div>
                         <span class="text-lg font-extrabold text-slate-900">Rent<span class="text-brand-600">Hub</span></span>
                     </div>
@@ -782,8 +867,8 @@
                         <i data-lucide="calendar-check" class="w-5 h-5"></i>
                     </div>
                     <div>
-                        <h3 class="text-lg font-bold text-slate-900">My Reservations</h3>
-                        <p class="text-xs text-slate-500">Track your requests and owner confirmations</p>
+                        <h3 class="text-lg font-bold text-slate-900">My Rentals</h3>
+                        <p class="text-xs text-slate-500">Track active rentals, requests, and reviews</p>
                     </div>
                 </div>
                 <button onclick="closeBookingsDrawer()" class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition-colors">
@@ -801,6 +886,79 @@
                 </button>
             </div>
         </div>
+    </div>
+
+    <div id="cart-drawer" class="fixed inset-0 z-50 hidden justify-end" aria-hidden="true">
+        <section id="cart-panel" class="flex flex-col overflow-hidden" role="dialog" aria-modal="false" aria-labelledby="cart-title">
+            <header class="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-3">
+                <div class="min-w-0">
+                    <h2 id="cart-title" class="text-lg font-bold text-slate-900">Cart</h2>
+                    <p class="mt-0.5 text-xs text-slate-500">Choose dates and request rentals individually.</p>
+                </div>
+                <button type="button" onclick="closeCartDrawer()" class="flex h-9 w-9 min-h-9 min-w-9 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-700" aria-label="Close cart">
+                    <i data-lucide="x" class="h-5 w-5"></i>
+                </button>
+            </header>
+            <div id="cart-items-container" class="flex-1 space-y-1 overflow-y-auto px-2 py-2"></div>
+            <footer class="border-t border-slate-100 px-4 py-3 text-xs text-slate-500">
+                Rental dates and requests are handled one item at a time.
+            </footer>
+        </section>
+    </div>
+
+    <div id="chat-drawer" class="fixed inset-0 z-50 hidden justify-end" aria-hidden="true">
+        <section id="chat-panel" class="flex flex-col overflow-hidden" role="dialog" aria-modal="false" aria-labelledby="chat-title">
+            <header class="flex items-center justify-between px-3 pt-3 pb-2 border-b border-slate-100 mb-3 bg-slate-50">
+                <h2 id="chat-title" class="text-lg font-bold text-slate-900">Chats</h2>
+                <div class="flex items-center gap-1">
+                    <button type="button" title="Start a chat from a listing" onclick="showChatList()" class="flex h-9 w-9 min-h-9 min-w-9 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-700" aria-label="More chat options">
+                        <i data-lucide="ellipsis" class="h-5 w-5"></i>
+                    </button>
+                    <button id="chat-expand-button" type="button" title="Expand chats" onclick="toggleChatExpanded()" class="flex h-9 w-9 min-h-9 min-w-9 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-700" aria-label="Expand chats" aria-pressed="false">
+                        <i data-lucide="maximize-2" class="h-4 w-4"></i>
+                    </button>
+                    <button type="button" title="New chat" onclick="showChatList(true)" class="flex h-9 w-9 min-h-9 min-w-9 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-700" aria-label="New chat">
+                        <i data-lucide="square-pen" class="h-4 w-4"></i>
+                    </button>
+                    <button type="button" onclick="closeChatDrawer()" class="flex h-9 w-9 min-h-9 min-w-9 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-700" aria-label="Close chats">
+                        <i data-lucide="x" class="h-5 w-5"></i>
+                    </button>
+                </div>
+            </header>
+            <div id="chat-list-view" data-chat-view="list" class="min-h-0 flex-1 flex-col">
+                <label class="px-3 pb-3">
+                    <span class="sr-only">Search chats</span>
+                    <span class="relative block">
+                        <i data-lucide="search" class="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"></i>
+                        <input id="chat-search" type="search" oninput="renderConversationList()" placeholder="Search chats" class="w-full rounded-full border-0 bg-slate-100 py-2.5 pl-9 pr-3 text-sm outline-none focus:ring-2 focus:ring-brand-500">
+                    </span>
+                </label>
+                <nav class="flex items-center gap-1 overflow-x-auto px-3 pb-2 no-scrollbar" aria-label="Chat filters">
+                    <button type="button" data-chat-filter="all" aria-pressed="true" onclick="setChatFilter('all')" class="chat-filter-tab active min-h-9 shrink-0 rounded-full px-3 text-sm font-semibold">All</button>
+                    <button type="button" data-chat-filter="renter" aria-pressed="false" onclick="setChatFilter('renter')" class="chat-filter-tab min-h-9 shrink-0 rounded-full px-3 text-sm font-semibold">As renter</button>
+                    <button type="button" data-chat-filter="owner" aria-pressed="false" onclick="setChatFilter('owner')" class="chat-filter-tab min-h-9 shrink-0 rounded-full px-3 text-sm font-semibold">As owner</button>
+                </nav>
+                <div id="conversation-list" class="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-1 pb-2"></div>
+            </div>
+            <section id="chat-thread-view" data-chat-view="thread" class="min-h-0 flex-1 flex-col">
+                <header class="flex items-center gap-2 border-b border-slate-100 px-3 py-2">
+                    <button type="button" onclick="showChatList()" class="flex h-9 w-9 min-h-9 min-w-9 items-center justify-center rounded-full text-brand-600 hover:bg-slate-100" aria-label="Back to chats">
+                        <i data-lucide="arrow-left" class="h-5 w-5"></i>
+                    </button>
+                    <div class="min-w-0">
+                        <div id="chat-thread-heading" class="truncate text-sm font-bold text-slate-900">Choose a conversation</div>
+                        <div id="chat-thread-subheading" class="truncate text-xs text-slate-500"></div>
+                    </div>
+                </header>
+                <div id="chat-messages" class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3"></div>
+                <form id="chat-message-form" onsubmit="sendChatMessage(event)" class="flex gap-2 border-t border-slate-100 p-3">
+                    <input id="chat-message-input" type="text" maxlength="2000" autocomplete="off" placeholder="Aa" class="min-w-0 flex-1 rounded-full border-0 bg-slate-100 px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-brand-500" disabled required>
+                    <button id="chat-send-button" type="submit" class="flex h-10 w-10 min-h-10 min-w-10 items-center justify-center rounded-full text-brand-600 hover:bg-slate-100 disabled:text-slate-300" aria-label="Send message" disabled>
+                        <i data-lucide="send" class="h-5 w-5"></i>
+                    </button>
+                </form>
+            </section>
+        </section>
     </div>
 
     <div id="owner-requests-drawer" class="fixed inset-0 z-50 hidden justify-end bg-slate-900/60 backdrop-blur-sm">
@@ -925,6 +1083,14 @@
         let selectedCategory = 'All';
         let searchQuery = '';
         let compareIds = [];
+        let cartIds = [];
+        let currentlyRentedListingIds = new Set();
+        let availabilityRefreshWarningShown = false;
+        let lastAvailabilityRefreshDate = '';
+        let conversations = [];
+        let activeConversationId = null;
+        let activeChatFilter = 'all';
+        let activeChatChannel = null;
         let activeBookingItemId = null;
         let authPromptReturnFocus = null;
 
@@ -1148,6 +1314,10 @@
                 }
             }
             return getCategoryFallbackImage(category);
+        }
+
+        function listingAvailableNow(item) {
+            return Boolean(item.available && (!item.backendListingId || !currentlyRentedListingIds.has(String(item.backendListingId))));
         }
 
         function showAppStatus(message, type) {
@@ -1424,6 +1594,36 @@
                 .order('created_at', { ascending: false });
             if (error) throw error;
 
+            const [{ data: reviewData, error: reviewError }, { data: rentedData, error: rentedError }] = await Promise.all([
+                window.rentHubSupabase
+                    .from('rental_reviews')
+                    .select('listing_id, rating, comment, created_at, renter:profiles!rental_reviews_renter_id_fkey(display_name)')
+                    .order('created_at', { ascending: false }),
+                window.rentHubSupabase.rpc('get_currently_rented_listing_ids')
+            ]);
+            const featureErrors = [];
+            if (reviewError) featureErrors.push(`Reviews are unavailable: ${reviewError.message}`);
+            if (rentedError) {
+                availabilityRefreshWarningShown = true;
+                featureErrors.push(`Live rental-date availability is unavailable: ${rentedError.message}`);
+            }
+            lastAvailabilityRefreshDate = toDateInputValue(new Date());
+            if (featureErrors.length) {
+                showAppStatus(`${featureErrors.join(' ')} Apply the latest supabase-schema.sql to enable these features.`, 'error');
+            }
+
+            currentlyRentedListingIds = new Set((rentedData || []).map(row => String(row.listing_id)));
+            const reviewsByListing = new Map();
+            (reviewData || []).forEach(review => {
+                const reviews = reviewsByListing.get(review.listing_id) || [];
+                reviews.push({
+                    user: review.renter?.display_name || 'RentHub member',
+                    rating: Number(review.rating),
+                    comment: review.comment
+                });
+                reviewsByListing.set(review.listing_id, reviews);
+            });
+
             const sharedListings = data.map(listing => ({
                 id: listing.id,
                 backendListingId: listing.id,
@@ -1435,19 +1635,51 @@
                 owner: listing.owner?.display_name || 'RentHub member',
                 ownerType: 'Member',
                 verified: false,
-                rating: 0,
-                reviewCount: 0,
+                rating: reviewsByListing.has(listing.id)
+                    ? reviewsByListing.get(listing.id).reduce((sum, review) => sum + review.rating, 0) / reviewsByListing.get(listing.id).length
+                    : 0,
+                reviewCount: (reviewsByListing.get(listing.id) || []).length,
                 available: listing.available,
                 location: listing.location,
                 specs: listing.specs,
                 description: listing.description,
                 image: safeImageUrl(listing.image_url, listing.category),
-                reviews: [],
+                reviews: reviewsByListing.get(listing.id) || [],
                 isSample: false
             }));
 
             rentalItems = [...sharedListings, ...sampleRentalItems];
+            const existingListingIds = new Set(sharedListings.map(listing => String(listing.backendListingId)));
+            const savedCart = cartIds.filter(id => existingListingIds.has(id));
+            if (savedCart.length !== cartIds.length) {
+                cartIds = savedCart;
+                persistCart();
+            }
             renderCatalog();
+            renderCartDrawer();
+        }
+
+        async function refreshCurrentlyRentedListings() {
+            const { data, error } = await window.rentHubSupabase.rpc('get_currently_rented_listing_ids');
+            if (error) {
+                lastAvailabilityRefreshDate = toDateInputValue(new Date());
+                if (!availabilityRefreshWarningShown) {
+                    showAppStatus(`Unable to refresh rental availability: ${error.message}. Apply the latest supabase-schema.sql to enable date-based availability.`, 'error');
+                    availabilityRefreshWarningShown = true;
+                }
+                return;
+            }
+            availabilityRefreshWarningShown = false;
+            lastAvailabilityRefreshDate = toDateInputValue(new Date());
+            const nextIds = new Set((data || []).map(row => String(row.listing_id)));
+            const changed = nextIds.size !== currentlyRentedListingIds.size
+                || [...nextIds].some(id => !currentlyRentedListingIds.has(id));
+            currentlyRentedListingIds = nextIds;
+            if (changed) {
+                renderCatalog();
+                renderCartDrawer();
+                renderBookingsDrawer();
+            }
         }
 
         async function loadMyBookings() {
@@ -1459,22 +1691,32 @@
 
             const { data, error } = await window.rentHubSupabase
                 .from('booking_requests')
-                .select('id, listing_id, start_date, end_date, days, total_php, handover, status, listing:listings!booking_requests_listing_id_fkey(name), owner:profiles!booking_requests_owner_id_fkey(display_name)')
+                .select('id, listing_id, owner_id, start_date, end_date, days, total_php, handover, status, listing:listings!booking_requests_listing_id_fkey(name), owner:profiles!booking_requests_owner_id_fkey(display_name)')
                 .eq('renter_id', currentUser.id)
                 .order('created_at', { ascending: false });
             if (error) throw error;
 
+            const { data: reviews, error: reviewsError } = await window.rentHubSupabase
+                .from('rental_reviews')
+                .select('id, booking_id, rating, comment')
+                .eq('renter_id', currentUser.id);
+            if (reviewsError) {
+                showAppStatus(`Rental reviews are unavailable: ${reviewsError.message}. Apply the latest supabase-schema.sql to enable reviews.`, 'error');
+            }
+            const reviewsByBooking = new Map((reviews || []).map(review => [review.booking_id, review]));
             userBookings = data.map(request => ({
                 bookingId: request.id,
                 itemId: request.listing_id,
                 itemName: request.listing?.name || 'Removed listing',
+                ownerId: request.owner_id,
                 owner: request.owner?.display_name || 'RentHub member',
                 startDate: request.start_date,
                 endDate: request.end_date,
                 days: request.days,
                 totalPHP: Number(request.total_php),
                 handover: request.handover,
-                status: request.status
+                status: request.status,
+                review: reviewsByBooking.get(request.id) || null
             }));
             document.getElementById('bookings-badge').textContent = String(userBookings.filter(request => request.status === 'pending').length);
             if (!document.getElementById('bookings-drawer').classList.contains('hidden')) renderBookingsDrawer();
@@ -1509,6 +1751,7 @@
                 }, async () => {
                     try {
                         await updateOwnerRequestCount();
+                        await refreshCurrentlyRentedListings();
                         if (!document.getElementById('owner-requests-drawer').classList.contains('hidden')) {
                             await loadOwnerRequests();
                         }
@@ -1537,6 +1780,7 @@
                     if (payload.new.status === 'cancelled') return;
                     try {
                         await loadMyBookings();
+                        await refreshCurrentlyRentedListings();
                         showAppStatus('The owner responded to one of your rental requests.', 'success');
                     } catch (error) {
                         showAppStatus(`The owner responded, but your reservation list could not refresh: ${error.message}`, 'error');
@@ -1550,6 +1794,21 @@
         }
 
         async function initializeMarketplace() {
+            try {
+                const savedCart = JSON.parse(localStorage.getItem('renthub-cart') || '[]');
+                cartIds = Array.isArray(savedCart) ? [...new Set(savedCart.filter(id => typeof id === 'string'))] : [];
+            } catch (error) {
+                showAppStatus(`Your saved cart could not be read: ${error.message}`, 'error');
+                cartIds = [];
+            }
+            persistCart();
+            window.addEventListener('focus', refreshCurrentlyRentedListings);
+            window.setInterval(() => {
+                if (lastAvailabilityRefreshDate !== toDateInputValue(new Date())) {
+                    refreshCurrentlyRentedListings();
+                }
+            }, 60000);
+
             try {
                 const { data, error } = await window.rentHubSupabase.auth.getSession();
                 if (error) throw error;
@@ -1588,6 +1847,11 @@
                         ? ' Run the full supabase-schema.sql in your Supabase SQL Editor, then refresh the page.'
                         : '';
                     showAppStatus(`Your rental data could not be loaded.${setupHint} Details: ${error.message}`, 'error');
+                }
+                try {
+                    await loadConversations();
+                } catch (error) {
+                    showAppStatus(`Your chats are unavailable: ${error.message}. Apply the latest supabase-schema.sql to enable messaging.`, 'error');
                 }
             }
 
@@ -1680,6 +1944,383 @@
             renderCatalog();
         }
 
+        function persistCart() {
+            try {
+                localStorage.setItem('renthub-cart', JSON.stringify(cartIds));
+            } catch (error) {
+                showAppStatus(`Your cart could not be saved in this browser: ${error.message}`, 'error');
+            }
+            updateCartBadge(cartIds.length);
+        }
+
+        function updateCartBadge(count) {
+            const badge = document.getElementById('cart-badge');
+            badge.textContent = String(count);
+            badge.classList.toggle('hidden', count === 0);
+            badge.classList.toggle('flex', count > 0);
+        }
+
+        function toggleCartItem(listingId) {
+            if (!listingId) return;
+            const id = String(listingId);
+            const listing = rentalItems.find(item => String(item.backendListingId) === id);
+            if (!listing || !listingAvailableNow(listing) || listing.ownerId === currentUser?.id) return;
+            cartIds = cartIds.includes(id) ? cartIds.filter(cartId => cartId !== id) : [...cartIds, id];
+            persistCart();
+            renderCatalog();
+            renderCartDrawer();
+        }
+
+        function renderCartDrawer() {
+            const container = document.getElementById('cart-items-container');
+            if (!container) return;
+            const items = cartIds.map(id => rentalItems.find(item => String(item.backendListingId) === id)).filter(Boolean);
+            updateCartBadge(cartIds.length);
+            if (!items.length) {
+                container.innerHTML = `
+                    <div class="px-5 py-16 text-center">
+                        <i data-lucide="shopping-cart" class="mx-auto h-10 w-10 text-slate-400"></i>
+                        <h3 class="mt-3 font-semibold text-slate-900">Your cart is empty</h3>
+                        <p class="mt-1 text-sm text-slate-500">Add available rental listings to keep them handy.</p>
+                    </div>
+                `;
+                lucide.createIcons({ root: container });
+                return;
+            }
+            container.innerHTML = items.map(item => {
+                const available = listingAvailableNow(item);
+                return `
+                    <article class="rounded-xl px-2 py-3 transition-colors hover:bg-slate-50">
+                        <div class="flex gap-3">
+                            <img src="${escapeHTML(safeImageUrl(item.image, item.category))}" alt="" class="h-16 w-16 shrink-0 rounded-xl object-cover">
+                            <div class="min-w-0 flex-1">
+                                <h3 class="line-clamp-2 text-sm font-bold leading-snug text-slate-900">${escapeHTML(item.name)}</h3>
+                                <p class="mt-1 text-xs text-slate-500">${formatPrice(item.pricePHP)} / day · ${available ? 'Available' : 'Unavailable for now'}</p>
+                                <div class="mt-2 flex flex-wrap items-center gap-2">
+                                    <button type="button" onclick="closeCartDrawer(); openBookingModal('${escapeHTML(item.id)}')" ${available ? '' : 'disabled'} class="min-h-8 rounded-full bg-brand-600 px-3 text-xs font-bold text-white hover:bg-brand-700 disabled:bg-slate-200 disabled:text-slate-500">Choose dates</button>
+                                    <button type="button" onclick="toggleCartItem('${escapeHTML(item.backendListingId)}')" class="min-h-8 rounded-full px-3 text-xs font-semibold text-slate-500 hover:bg-slate-100 hover:text-slate-700">Remove</button>
+                                </div>
+                            </div>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+            lucide.createIcons({ root: container });
+        }
+
+        function openCartDrawer() {
+            renderCartDrawer();
+            const drawer = document.getElementById('cart-drawer');
+            positionActionPanel(drawer);
+            drawer.classList.remove('hidden');
+            drawer.classList.add('flex');
+            drawer.setAttribute('aria-hidden', 'false');
+            document.getElementById('nav-cart-btn').setAttribute('aria-expanded', 'true');
+        }
+
+        function closeCartDrawer() {
+            const drawer = document.getElementById('cart-drawer');
+            drawer.classList.add('hidden');
+            drawer.classList.remove('flex');
+            drawer.setAttribute('aria-hidden', 'true');
+            document.getElementById('nav-cart-btn').setAttribute('aria-expanded', 'false');
+        }
+
+        // Anchor the panel under its nav button (8px gap, right edges aligned), like the profile menu.
+        function positionActionPanel(panel) {
+            const button = document.getElementById(panel.id === 'chat-drawer' ? 'nav-chat-btn' : 'nav-cart-btn');
+            const rect = button?.getBoundingClientRect();
+            if (!rect || (!rect.width && !rect.height)) {
+                const header = document.querySelector('body > header');
+                panel.style.setProperty('--panel-top', `${header ? Math.ceil(header.getBoundingClientRect().bottom + 8) : 76}px`);
+                panel.style.removeProperty('--panel-right');
+                return;
+            }
+            panel.style.setProperty('--panel-top', `${Math.ceil(rect.bottom + 8)}px`);
+            panel.style.setProperty('--panel-right', `${Math.max(8, Math.floor(document.documentElement.clientWidth - rect.right))}px`);
+        }
+
+        window.addEventListener('resize', () => {
+            ['chat-drawer', 'cart-drawer'].forEach(id => {
+                const drawer = document.getElementById(id);
+                if (!drawer.classList.contains('hidden')) positionActionPanel(drawer);
+            });
+        });
+
+        function formatConversationTime(timestamp) {
+            const minutes = Math.max(0, Math.floor((Date.now() - new Date(timestamp).getTime()) / 60000));
+            if (minutes < 1) return 'now';
+            if (minutes < 60) return `${minutes}m`;
+            const hours = Math.floor(minutes / 60);
+            if (hours < 24) return `${hours}h`;
+            return `${Math.floor(hours / 24)}d`;
+        }
+
+        function getChatInitials(name) {
+            return name.trim().split(/\s+/).slice(0, 2).map(part => part[0] || '').join('').toUpperCase() || 'R';
+        }
+
+        function setChatFilter(filter) {
+            if (!['all', 'renter', 'owner'].includes(filter)) return;
+            activeChatFilter = filter;
+            document.querySelectorAll('.chat-filter-tab').forEach(button => {
+                const isActive = button.dataset.chatFilter === filter;
+                button.classList.toggle('active', isActive);
+                button.setAttribute('aria-pressed', String(isActive));
+            });
+            renderConversationList();
+        }
+
+        function showChatList(focusSearch = false) {
+            const panel = document.getElementById('chat-panel');
+            panel.classList.remove('show-thread');
+            activeConversationId = null;
+            if (activeChatChannel) {
+                window.rentHubSupabase.removeChannel(activeChatChannel);
+                activeChatChannel = null;
+            }
+            setChatComposerEnabled(false);
+            renderConversationList();
+            if (focusSearch) document.getElementById('chat-search').focus();
+        }
+
+        function toggleChatExpanded() {
+            const panel = document.getElementById('chat-panel');
+            const button = document.getElementById('chat-expand-button');
+            const expanded = panel.classList.toggle('is-expanded');
+            button.setAttribute('aria-pressed', String(expanded));
+            button.setAttribute('aria-label', expanded ? 'Restore chat size' : 'Expand chats');
+            button.title = expanded ? 'Restore size' : 'Expand chats';
+        }
+
+        async function loadConversations() {
+            if (!currentUser) {
+                conversations = [];
+                updateChatBadge(0);
+                return;
+            }
+            const { data, error } = await window.rentHubSupabase
+                .from('conversations')
+                .select('id, listing_id, renter_id, owner_id, last_message, updated_at')
+                .order('updated_at', { ascending: false });
+            if (error) throw error;
+
+            const memberIds = [...new Set((data || []).flatMap(conversation => [conversation.renter_id, conversation.owner_id]))];
+            const listingIds = [...new Set((data || []).map(conversation => conversation.listing_id))];
+            const [profilesResult, listingsResult] = await Promise.all([
+                memberIds.length
+                    ? window.rentHubSupabase.from('profiles').select('id, display_name').in('id', memberIds)
+                    : Promise.resolve({ data: [], error: null }),
+                listingIds.length
+                    ? window.rentHubSupabase.from('listings').select('id, name').in('id', listingIds)
+                    : Promise.resolve({ data: [], error: null })
+            ]);
+            if (profilesResult.error) throw profilesResult.error;
+            if (listingsResult.error) throw listingsResult.error;
+            const profileNames = new Map((profilesResult.data || []).map(profile => [profile.id, profile.display_name]));
+            const listingNames = new Map((listingsResult.data || []).map(listing => [listing.id, listing.name]));
+            conversations = (data || []).map(conversation => ({
+                ...conversation,
+                otherName: profileNames.get(conversation.renter_id === currentUser.id ? conversation.owner_id : conversation.renter_id) || 'RentHub member',
+                listingName: listingNames.get(conversation.listing_id) || 'Removed listing'
+            }));
+            updateChatBadge(conversations.length);
+            renderConversationList();
+        }
+
+        function updateChatBadge(count) {
+            const badge = document.getElementById('chat-badge');
+            badge.textContent = String(count);
+            badge.classList.toggle('hidden', count === 0);
+            badge.classList.toggle('flex', count > 0);
+        }
+
+        function renderConversationList() {
+            const container = document.getElementById('conversation-list');
+            if (!container) return;
+            const query = (document.getElementById('chat-search')?.value || '').trim().toLowerCase();
+            const filtered = conversations.filter(conversation => {
+                const matchesRole = activeChatFilter === 'all'
+                    || (activeChatFilter === 'renter' && conversation.renter_id === currentUser.id)
+                    || (activeChatFilter === 'owner' && conversation.owner_id === currentUser.id);
+                const matchesSearch = `${conversation.otherName} ${conversation.listingName} ${conversation.last_message}`.toLowerCase().includes(query);
+                return matchesRole && matchesSearch;
+            });
+            if (!filtered.length) {
+                const hasConversations = conversations.some(conversation => activeChatFilter === 'all'
+                    || (activeChatFilter === 'renter' && conversation.renter_id === currentUser.id)
+                    || (activeChatFilter === 'owner' && conversation.owner_id === currentUser.id));
+                container.innerHTML = `<p class="px-3 py-8 text-center text-sm text-slate-500">${hasConversations ? 'No matching chats.' : conversations.length ? 'No chats in this filter.' : 'No chats yet. Message an owner from a rental listing to start.'}</p>`;
+                return;
+            }
+            container.innerHTML = filtered.map(conversation => `
+                <button type="button" onclick="openConversation('${escapeHTML(conversation.id)}')" class="flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-left transition-colors ${conversation.id === activeConversationId ? 'bg-brand-50' : 'hover:bg-slate-50'}">
+                    <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-brand-100 text-sm font-bold text-brand-700">${escapeHTML(getChatInitials(conversation.otherName))}</span>
+                    <span class="min-w-0 flex-1">
+                        <span class="flex items-center justify-between gap-2">
+                            <span class="truncate text-sm font-semibold text-slate-900">${escapeHTML(conversation.otherName)}</span>
+                            <time class="shrink-0 text-xs text-slate-500">${formatConversationTime(conversation.updated_at)}</time>
+                        </span>
+                        <span class="mt-1 block truncate text-xs text-slate-500">${escapeHTML(conversation.last_message || conversation.listingName)}</span>
+                    </span>
+                </button>
+            `).join('');
+        }
+
+        async function openChatDrawer(conversationId = null) {
+            if (!requireSignIn('open your chats')) return;
+            const drawer = document.getElementById('chat-drawer');
+            positionActionPanel(drawer);
+            drawer.classList.remove('hidden');
+            drawer.classList.add('flex');
+            drawer.setAttribute('aria-hidden', 'false');
+            document.getElementById('nav-chat-btn').setAttribute('aria-expanded', 'true');
+            try {
+                await loadConversations();
+                const nextId = conversationId;
+                if (nextId && conversations.some(conversation => conversation.id === nextId)) {
+                    await openConversation(nextId);
+                } else {
+                    showChatList();
+                    document.getElementById('chat-thread-heading').textContent = 'Choose a conversation';
+                    document.getElementById('chat-thread-subheading').textContent = '';
+                    document.getElementById('chat-messages').innerHTML = '<p class="m-auto text-center text-sm text-slate-500">Your conversations will appear here.</p>';
+                }
+                lucide.createIcons({ root: drawer });
+            } catch (error) {
+                showAppStatus(`Unable to load your chats: ${error.message}`, 'error');
+            }
+        }
+
+        function closeChatDrawer() {
+            const drawer = document.getElementById('chat-drawer');
+            drawer.classList.add('hidden');
+            drawer.classList.remove('flex');
+            drawer.setAttribute('aria-hidden', 'true');
+            document.getElementById('nav-chat-btn').setAttribute('aria-expanded', 'false');
+            if (activeChatChannel) {
+                window.rentHubSupabase.removeChannel(activeChatChannel);
+                activeChatChannel = null;
+            }
+        }
+
+        function setChatComposerEnabled(enabled) {
+            document.getElementById('chat-message-input').disabled = !enabled;
+            document.getElementById('chat-send-button').disabled = !enabled;
+        }
+
+        async function openConversation(conversationId) {
+            const conversation = conversations.find(item => item.id === conversationId);
+            if (!conversation) return;
+            activeConversationId = conversationId;
+            document.getElementById('chat-panel').classList.add('show-thread');
+            subscribeToChatMessages(conversationId);
+            renderConversationList();
+            document.getElementById('chat-thread-heading').textContent = conversation.otherName;
+            document.getElementById('chat-thread-subheading').textContent = conversation.listingName;
+            setChatComposerEnabled(true);
+            await loadChatMessages(conversationId);
+        }
+
+        async function loadChatMessages(conversationId) {
+            try {
+                const { data, error } = await window.rentHubSupabase
+                    .from('messages')
+                    .select('id, sender_id, body, created_at')
+                    .eq('conversation_id', conversationId)
+                    .order('created_at', { ascending: true });
+                if (error) throw error;
+                if (conversationId !== activeConversationId) return;
+                const container = document.getElementById('chat-messages');
+                container.innerHTML = (data || []).length ? data.map(message => `
+                    <div class="max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm ${message.sender_id === currentUser.id ? 'self-end bg-brand-600 text-white' : 'self-start border border-slate-200 bg-white text-slate-800'}">
+                        <p class="whitespace-pre-wrap break-words">${escapeHTML(message.body)}</p>
+                        <time class="mt-1 block text-right text-[10px] ${message.sender_id === currentUser.id ? 'text-brand-100' : 'text-slate-400'}">${new Date(message.created_at).toLocaleString()}</time>
+                    </div>
+                `).join('') : '<p class="m-auto text-center text-sm text-slate-500">Say hello to start the conversation.</p>';
+                container.scrollTop = container.scrollHeight;
+            } catch (error) {
+                showAppStatus(`Unable to load this conversation: ${error.message}`, 'error');
+            }
+        }
+
+        function subscribeToChatMessages(conversationId) {
+            if (activeChatChannel) {
+                window.rentHubSupabase.removeChannel(activeChatChannel);
+            }
+            activeChatChannel = window.rentHubSupabase
+                .channel(`chat-${conversationId}`)
+                .on('postgres_changes', {
+                    event: 'INSERT',
+                    schema: 'public',
+                    table: 'messages',
+                    filter: `conversation_id=eq.${conversationId}`
+                }, async payload => {
+                    if (payload.new.sender_id === currentUser.id) return;
+                    try {
+                        await Promise.all([loadConversations(), loadChatMessages(conversationId)]);
+                    } catch (error) {
+                        showAppStatus(`A new chat message arrived, but the conversation could not refresh: ${error.message}`, 'error');
+                    }
+                })
+                .subscribe(status => {
+                    if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+                        showAppStatus('Live chat updates are unavailable. Reopen the chat to refresh messages.', 'error');
+                    }
+                });
+        }
+
+        async function startConversation(itemId) {
+            if (!requireSignIn('message a listing owner')) return;
+            const item = rentalItems.find(listing => listing.id === itemId);
+            if (!item?.backendListingId || !item.ownerId || item.ownerId === currentUser.id) return;
+            try {
+                let { data, error } = await window.rentHubSupabase
+                    .from('conversations')
+                    .select('id')
+                    .eq('listing_id', item.backendListingId)
+                    .eq('renter_id', currentUser.id)
+                    .eq('owner_id', item.ownerId)
+                    .maybeSingle();
+                if (error) throw error;
+                if (!data) {
+                    const created = await window.rentHubSupabase
+                        .from('conversations')
+                        .insert({ listing_id: item.backendListingId, renter_id: currentUser.id, owner_id: item.ownerId })
+                        .select('id')
+                        .single();
+                    if (created.error) throw created.error;
+                    data = created.data;
+                }
+                activeConversationId = data.id;
+                await openChatDrawer(data.id);
+            } catch (error) {
+                showAppStatus(`Unable to start a chat with this owner: ${error.message}`, 'error');
+            }
+        }
+
+        async function sendChatMessage(event) {
+            event.preventDefault();
+            if (!requireSignIn('send a message') || !activeConversationId) return;
+            const input = document.getElementById('chat-message-input');
+            const body = input.value.trim();
+            if (!body) return;
+            const button = document.getElementById('chat-send-button');
+            button.disabled = true;
+            try {
+                const { error } = await window.rentHubSupabase
+                    .from('messages')
+                    .insert({ conversation_id: activeConversationId, sender_id: currentUser.id, body });
+                if (error) throw error;
+                input.value = '';
+                await Promise.all([loadConversations(), loadChatMessages(activeConversationId)]);
+            } catch (error) {
+                showAppStatus(`Unable to send your message: ${error.message}`, 'error');
+            } finally {
+                button.disabled = false;
+            }
+        }
+
         function renderCatalog() {
             const grid = document.getElementById('catalog-grid');
             const emptyState = document.getElementById('empty-state');
@@ -1689,7 +2330,7 @@
             // Filter items
             let filtered = rentalItems.filter(item => {
                 const matchesCategory = selectedCategory === 'All' || item.category === selectedCategory;
-                const matchesAvailable = !onlyAvailable || item.available;
+                const matchesAvailable = !onlyAvailable || listingAvailableNow(item);
                 const q = searchQuery.toLowerCase().trim();
                 const matchesSearch = !q ||
                     item.name.toLowerCase().includes(q) ||
@@ -1731,7 +2372,10 @@
             grid.innerHTML = filtered.map(item => {
                 const isCompared = compareIds.includes(item.id);
                 const isOwnListing = item.ownerId === currentUser?.id;
-                const canRequestRental = Boolean(item.backendListingId && item.available && !isOwnListing);
+                const availableNow = listingAvailableNow(item);
+                const canRequestRental = Boolean(item.backendListingId && availableNow && !isOwnListing);
+                const canAddToCart = Boolean(item.backendListingId && availableNow && !isOwnListing);
+                const inCart = cartIds.includes(String(item.backendListingId));
                 return `
                     <article class="group bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-xl hover:border-brand-200 transition-all duration-300 flex flex-col justify-between">
                         <div>
@@ -1752,12 +2396,12 @@
                                         ${item.isSample ? '<span class="px-2 py-1 rounded-lg bg-white/90 text-slate-700 text-[10px] font-bold">Example</span>' : ''}
                                     </div>
                                     <span class="px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 shadow-sm ${
-                                        item.available
+                                        availableNow
                                         ? 'bg-emerald-500 text-white'
                                         : 'bg-amber-500 text-white'
                                     }">
                                         <span class="w-1.5 h-1.5 rounded-full bg-white"></span>
-                                        ${item.available ? 'Available' : 'Unavailable'}
+                                        ${availableNow ? 'Available' : 'Unavailable'}
                                     </span>
                                 </div>
 
@@ -1810,8 +2454,8 @@
                             </div>
                         </div>
 
-                        <!-- Card Footer: Price & Rent Now Button -->
-                        <div class="px-4 py-3.5 bg-slate-50/80 border-t border-slate-100 flex items-center justify-between gap-3">
+                        <!-- Card Footer: Price & Rental Actions -->
+                        <div class="px-4 py-3.5 bg-slate-50/80 border-t border-slate-100 space-y-3">
                             <div>
                                 <div class="text-lg font-extrabold text-slate-900 leading-none">
                                     ${formatPrice(item.pricePHP)}<span class="text-xs font-medium text-slate-500">/day</span>
@@ -1821,15 +2465,23 @@
                             <button
                                 onclick="openBookingModal('${escapeHTML(item.id)}')"
                                 ${canRequestRental ? '' : 'disabled'}
-                                class="px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shadow-sm ${
+                                class="w-full px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-sm ${
                                     canRequestRental
                                     ? 'bg-brand-600 hover:bg-brand-700 text-white shadow-brand-600/20 active:scale-95'
                                     : 'bg-slate-200 text-slate-500 cursor-not-allowed'
                                 }"
                             >
-                                <span>${item.isSample ? 'Example' : isOwnListing ? 'Your listing' : item.available ? 'Request to rent' : 'Unavailable'}</span>
+                                <span>${item.isSample ? 'Example' : isOwnListing ? 'Your listing' : availableNow ? 'Request to rent' : 'Unavailable'}</span>
                                 <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
                             </button>
+                            <div class="grid grid-cols-2 gap-2">
+                                <button type="button" onclick="toggleCartItem('${escapeHTML(item.backendListingId || '')}')" ${canAddToCart ? '' : 'disabled'} class="min-h-10 rounded-lg border px-2 text-xs font-semibold transition-colors ${canAddToCart ? inCart ? 'border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100' : 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400'}">
+                                    <i data-lucide="${inCart ? 'check' : 'shopping-cart'}" class="mr-1 inline h-3.5 w-3.5"></i>${inCart ? 'In Cart' : 'Add to Cart'}
+                                </button>
+                                <button type="button" onclick="startConversation('${escapeHTML(item.id)}')" ${item.backendListingId && !isOwnListing && !item.isSample ? '' : 'disabled'} class="min-h-10 rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400">
+                                    <i data-lucide="message-circle" class="mr-1 inline h-3.5 w-3.5"></i>Message
+                                </button>
+                            </div>
                         </div>
                     </article>
                 `;
@@ -1867,7 +2519,6 @@
 
         function updateCompareUI() {
             const count = compareIds.length;
-            document.getElementById('compare-badge').textContent = count;
             document.getElementById('floating-compare-count').textContent = count;
             const floatingBar = document.getElementById('floating-compare-bar');
             if (count > 0) {
@@ -1959,8 +2610,8 @@
                                     <td class="p-3 border border-slate-200 font-semibold text-slate-700 bg-slate-50/50">Availability</td>
                                     ${items.map(item => `
                                         <td class="p-3 border border-slate-200">
-                                            <span class="px-2.5 py-1 rounded-lg text-xs font-bold ${item.available ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">
-                                                ${item.available ? 'Available Now' : 'Currently Booked'}
+                                            <span class="px-2.5 py-1 rounded-lg text-xs font-bold ${listingAvailableNow(item) ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">
+                                                ${listingAvailableNow(item) ? 'Available Now' : 'Currently Booked'}
                                             </span>
                                         </td>
                                     `).join('')}
@@ -1973,8 +2624,8 @@
                                     <td class="p-3 border border-slate-200 font-semibold text-slate-700 bg-slate-50/50">Action</td>
                                     ${items.map(item => `
                                         <td class="p-3 border border-slate-200">
-                                            <button onclick="closeModal('compare-modal'); openBookingModal('${escapeHTML(item.id)}');" ${item.backendListingId && item.available && item.ownerId !== currentUser?.id ? '' : 'disabled'} class="w-full py-2 px-3 rounded-xl bg-brand-600 hover:bg-brand-700 disabled:bg-slate-200 disabled:text-slate-500 text-white text-xs font-bold transition-colors">
-                                                ${item.isSample ? 'Example only' : item.ownerId === currentUser?.id ? 'Your listing' : item.available ? 'Request to rent' : 'Unavailable'}
+                                            <button onclick="closeModal('compare-modal'); openBookingModal('${escapeHTML(item.id)}');" ${item.backendListingId && listingAvailableNow(item) && item.ownerId !== currentUser?.id ? '' : 'disabled'} class="w-full py-2 px-3 rounded-xl bg-brand-600 hover:bg-brand-700 disabled:bg-slate-200 disabled:text-slate-500 text-white text-xs font-bold transition-colors">
+                                                ${item.isSample ? 'Example only' : item.ownerId === currentUser?.id ? 'Your listing' : listingAvailableNow(item) ? 'Request to rent' : 'Unavailable'}
                                             </button>
                                         </td>
                                     `).join('')}
@@ -2028,8 +2679,8 @@
                                         <div>
                                             <dt class="text-xs font-semibold text-slate-500">Availability</dt>
                                             <dd class="mt-1">
-                                                <span class="inline-block rounded-lg px-2.5 py-1 text-xs font-bold ${item.available ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">
-                                                    ${item.available ? 'Available Now' : 'Currently Booked'}
+                                                <span class="inline-block rounded-lg px-2.5 py-1 text-xs font-bold ${listingAvailableNow(item) ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">
+                                                    ${listingAvailableNow(item) ? 'Available Now' : 'Currently Booked'}
                                                 </span>
                                             </dd>
                                         </div>
@@ -2038,8 +2689,8 @@
                                             <dd class="mt-0.5 break-words text-xs leading-relaxed text-slate-600">${escapeHTML(item.specs)}</dd>
                                         </div>
                                     </dl>
-                                    <button type="button" onclick="closeModal('compare-modal'); openBookingModal('${escapeHTML(item.id)}');" ${item.backendListingId && item.available && item.ownerId !== currentUser?.id ? '' : 'disabled'} class="min-h-11 w-full rounded-xl bg-brand-600 px-3 py-2 text-xs font-bold text-white transition-colors hover:bg-brand-700 disabled:bg-slate-200 disabled:text-slate-500">
-                                        ${item.isSample ? 'Example only' : item.ownerId === currentUser?.id ? 'Your listing' : item.available ? 'Request to rent' : 'Unavailable'}
+                                    <button type="button" onclick="closeModal('compare-modal'); openBookingModal('${escapeHTML(item.id)}');" ${item.backendListingId && listingAvailableNow(item) && item.ownerId !== currentUser?.id ? '' : 'disabled'} class="min-h-11 w-full rounded-xl bg-brand-600 px-3 py-2 text-xs font-bold text-white transition-colors hover:bg-brand-700 disabled:bg-slate-200 disabled:text-slate-500">
+                                        ${item.isSample ? 'Example only' : item.ownerId === currentUser?.id ? 'Your listing' : listingAvailableNow(item) ? 'Request to rent' : 'Unavailable'}
                                     </button>
                                 </div>
                             </article>
@@ -2107,10 +2758,10 @@
                 reviewsList.innerHTML = item.reviews.map(r => `
                     <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-xs">
                         <div class="flex items-center justify-between mb-1">
-                            <span class="font-bold text-slate-800">${r.user}</span>
+                            <span class="font-bold text-slate-800">${escapeHTML(r.user)}</span>
                             <span class="text-amber-500 font-bold">${'★'.repeat(Math.round(r.rating))}</span>
                         </div>
-                        <p class="text-slate-600">${r.comment}</p>
+                        <p class="text-slate-600">${escapeHTML(r.comment)}</p>
                     </div>
                 `).join('');
             } else {
@@ -2195,6 +2846,18 @@
             submitButton.querySelector('span').textContent = 'Sending request…';
 
             try {
+                const { data: availableForDates, error: availabilityError } = await window.rentHubSupabase
+                    .rpc('is_listing_available_for_dates', {
+                        p_listing_id: item.backendListingId,
+                        p_start_date: startDate,
+                        p_end_date: endDate
+                    });
+                if (availabilityError) throw availabilityError;
+                if (!availableForDates) {
+                    statusMessage.textContent = 'This listing is already booked for some or all of those dates. Choose a different date range.';
+                    statusMessage.className = 'rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900';
+                    return;
+                }
                 const { error } = await window.rentHubSupabase
                     .from('booking_requests')
                     .insert({
@@ -2368,6 +3031,7 @@
                     return;
                 }
                 await Promise.all([loadOwnerRequests(), updateOwnerRequestCount()]);
+                await refreshCurrentlyRentedListings();
             } catch (refreshError) {
                 showAppStatus(`Unable to update this rental request: ${refreshError.message}`, 'error');
             }
@@ -2416,12 +3080,16 @@
             }
 
             container.innerHTML = userBookings.map(b => {
+                const today = toDateInputValue(new Date());
+                const isActiveRental = b.status === 'accepted' && b.startDate <= today && b.endDate > today;
+                const rentalHasEnded = b.status === 'accepted' && b.endDate <= today;
                 const statusLabel = {
                     pending: 'Awaiting owner confirmation',
                     accepted: 'Accepted by owner',
                     declined: 'Declined by owner',
                     cancelled: 'Cancelled'
                 }[b.status] || 'Unknown status';
+                const displayStatus = isActiveRental ? 'Active rental · currently unavailable' : rentalHasEnded ? 'Rental complete' : statusLabel;
                 const statusClass = b.status === 'accepted'
                     ? 'text-emerald-700 bg-emerald-100'
                     : b.status === 'pending'
@@ -2431,7 +3099,7 @@
                 <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
                     <div class="flex items-center justify-between">
                         <span class="text-xs font-extrabold text-brand-600 bg-brand-50 px-2.5 py-0.5 rounded-md border border-brand-200">${escapeHTML(b.bookingId.slice(0, 8))}</span>
-                        <span class="text-xs font-bold ${statusClass} px-2.5 py-1 rounded-full">${statusLabel}</span>
+                        <span class="text-xs font-bold ${statusClass} px-2.5 py-1 rounded-full">${displayStatus}</span>
                     </div>
                     <h4 class="font-bold text-slate-900 text-sm leading-snug">${escapeHTML(b.itemName)}</h4>
                     <p class="text-xs text-slate-500">Provider: <span class="font-semibold text-slate-700">${escapeHTML(b.owner)}</span></p>
@@ -2453,9 +3121,64 @@
                             </button>
                         ` : ''}
                     </div>
+                    ${isActiveRental ? '<p class="rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">This listing is unavailable to other renters until the return date.</p>' : ''}
+                    ${rentalHasEnded && b.review ? `
+                        <div class="rounded-xl border border-amber-100 bg-white p-3">
+                            <p class="text-xs font-bold text-slate-800">${'★'.repeat(b.review.rating)}${'☆'.repeat(5 - b.review.rating)} Your review</p>
+                            <p class="mt-1 text-xs text-slate-600">${escapeHTML(b.review.comment)}</p>
+                        </div>
+                    ` : rentalHasEnded ? `
+                        <form onsubmit="submitRentalReview(event, '${escapeHTML(b.bookingId)}', '${escapeHTML(b.itemId)}')" class="space-y-2 rounded-xl border border-brand-100 bg-white p-3">
+                            <p class="text-xs font-bold text-slate-800">How was your rental? Leave a review.</p>
+                            <label class="sr-only" for="review-rating-${escapeHTML(b.bookingId)}">Rating</label>
+                            <select id="review-rating-${escapeHTML(b.bookingId)}" required class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+                                <option value="5">★★★★★ · Excellent</option>
+                                <option value="4">★★★★☆ · Good</option>
+                                <option value="3">★★★☆☆ · Okay</option>
+                                <option value="2">★★☆☆☆ · Poor</option>
+                                <option value="1">★☆☆☆☆ · Very poor</option>
+                            </select>
+                            <label class="sr-only" for="review-comment-${escapeHTML(b.bookingId)}">Review</label>
+                            <textarea id="review-comment-${escapeHTML(b.bookingId)}" required maxlength="1000" rows="3" placeholder="Share your experience..." class="w-full resize-y rounded-lg border border-slate-200 px-3 py-2 text-sm"></textarea>
+                            <button type="submit" class="min-h-10 rounded-lg bg-brand-600 px-3 text-xs font-bold text-white hover:bg-brand-700">Submit review</button>
+                        </form>
+                    ` : ''}
                 </div>
             `}).join('');
             lucide.createIcons({ root: container });
+        }
+
+        async function submitRentalReview(event, bookingId, listingId) {
+            event.preventDefault();
+            if (!requireSignIn('submit a rental review')) return;
+            const rating = Number(document.getElementById(`review-rating-${bookingId}`).value);
+            const comment = document.getElementById(`review-comment-${bookingId}`).value.trim();
+            const booking = userBookings.find(item => item.bookingId === bookingId);
+            if (!booking || booking.status !== 'accepted' || booking.endDate > toDateInputValue(new Date()) || booking.review) {
+                showAppStatus('Reviews can only be submitted once for a completed accepted rental.', 'error');
+                return;
+            }
+            if (!Number.isInteger(rating) || rating < 1 || rating > 5 || !comment) {
+                showAppStatus('Choose a rating and enter a review before submitting.', 'error');
+                return;
+            }
+            try {
+                const { error } = await window.rentHubSupabase
+                    .from('rental_reviews')
+                    .insert({
+                        booking_id: bookingId,
+                        listing_id: listingId,
+                        renter_id: currentUser.id,
+                        owner_id: booking.ownerId,
+                        rating,
+                        comment
+                    });
+                if (error) throw error;
+                await Promise.all([loadMyBookings(), loadSharedListings()]);
+                showAppStatus('Thank you. Your rental review has been published.', 'success');
+            } catch (error) {
+                showAppStatus(`Unable to submit your review: ${error.message}`, 'error');
+            }
         }
 
         // --- 7. LIST AN ITEM MODAL (ADD NEW LISTING) ---
@@ -2655,16 +3378,37 @@
 
         document.addEventListener('click', event => {
             const profileMenuContainer = document.getElementById('profile-menu-container');
+            // composedPath() is captured at dispatch, so it still works when the click handler
+            // re-rendered the panel and detached the clicked element (e.g. "Remove" in the cart).
+            const path = event.composedPath();
+            const chatDrawer = document.getElementById('chat-drawer');
+            const cartDrawer = document.getElementById('cart-drawer');
+            if (!chatDrawer.classList.contains('hidden')
+                && !path.includes(document.getElementById('chat-panel'))
+                && !path.includes(document.getElementById('nav-chat-btn'))) {
+                closeChatDrawer();
+            }
+            if (!cartDrawer.classList.contains('hidden')
+                && !path.includes(document.getElementById('cart-panel'))
+                && !path.includes(document.getElementById('nav-cart-btn'))) {
+                closeCartDrawer();
+            }
             if (!profileMenuContainer.contains(event.target)) closeProfileMenu();
         });
 
         document.addEventListener('keydown', event => {
             const settingsModal = document.getElementById('settings-modal');
             const profileButton = document.getElementById('nav-profile');
-            if (event.key === 'Escape' && !settingsModal.classList.contains('hidden')) {
-                closeSettingsModal();
-            } else if (event.key === 'Escape' && profileButton.getAttribute('aria-expanded') === 'true') {
-                closeProfileMenu(true);
+            if (event.key === 'Escape') {
+                if (!settingsModal.classList.contains('hidden')) {
+                    closeSettingsModal();
+                } else if (!document.getElementById('chat-drawer').classList.contains('hidden')) {
+                    closeChatDrawer();
+                } else if (!document.getElementById('cart-drawer').classList.contains('hidden')) {
+                    closeCartDrawer();
+                } else if (profileButton.getAttribute('aria-expanded') === 'true') {
+                    closeProfileMenu(true);
+                }
             }
         });
 

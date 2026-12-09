@@ -80,10 +80,144 @@ create table if not exists public.booking_requests (
     check (renter_id <> owner_id)
 );
 
+create table if not exists public.rental_reviews (
+    id uuid primary key default gen_random_uuid(),
+    booking_id uuid not null unique references public.booking_requests (id) on delete cascade,
+    listing_id uuid not null references public.listings (id) on delete cascade,
+    renter_id uuid not null references public.profiles (id) on delete cascade,
+    owner_id uuid not null references public.profiles (id) on delete cascade,
+    rating integer not null check (rating between 1 and 5),
+    comment text not null check (char_length(comment) between 1 and 1000),
+    created_at timestamptz not null default now()
+);
+
+create table if not exists public.conversations (
+    id uuid primary key default gen_random_uuid(),
+    listing_id uuid not null references public.listings (id) on delete cascade,
+    renter_id uuid not null references public.profiles (id) on delete cascade,
+    owner_id uuid not null references public.profiles (id) on delete cascade,
+    last_message text not null default '',
+    updated_at timestamptz not null default now(),
+    created_at timestamptz not null default now(),
+    unique (listing_id, renter_id, owner_id),
+    check (renter_id <> owner_id)
+);
+
+create table if not exists public.messages (
+    id uuid primary key default gen_random_uuid(),
+    conversation_id uuid not null references public.conversations (id) on delete cascade,
+    sender_id uuid not null references public.profiles (id) on delete cascade,
+    body text not null check (char_length(body) between 1 and 2000),
+    created_at timestamptz not null default now()
+);
+
 create index if not exists listings_created_at_idx on public.listings (created_at desc);
 create index if not exists listings_owner_id_idx on public.listings (owner_id);
 create index if not exists booking_requests_owner_status_idx on public.booking_requests (owner_id, status, created_at desc);
 create index if not exists booking_requests_renter_created_idx on public.booking_requests (renter_id, created_at desc);
+create index if not exists messages_conversation_created_idx on public.messages (conversation_id, created_at);
+
+create or replace function public.get_currently_rented_listing_ids()
+returns table (listing_id uuid)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+    select distinct requests.listing_id
+    from public.booking_requests as requests
+    where requests.status = 'accepted'
+        and requests.start_date <= current_date
+        and requests.end_date > current_date;
+$$;
+
+create or replace function public.is_listing_available_for_dates(
+    p_listing_id uuid,
+    p_start_date date,
+    p_end_date date
+)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+    select p_end_date > p_start_date
+        and exists (
+            select 1
+            from public.listings
+            where id = p_listing_id
+                and available
+        )
+        and not exists (
+            select 1
+            from public.booking_requests
+            where listing_id = p_listing_id
+                and status = 'accepted'
+                and start_date < p_end_date
+                and end_date > p_start_date
+        );
+$$;
+
+create or replace function public.enforce_booking_date_availability()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+    -- Declining or cancelling must always be allowed, even when the dates overlap.
+    if new.status not in ('pending', 'accepted') then
+        return new;
+    end if;
+
+    perform pg_advisory_xact_lock(hashtextextended(new.listing_id::text, 0));
+
+    if exists (
+        select 1
+        from public.booking_requests as existing
+        where existing.listing_id = new.listing_id
+            and existing.status = 'accepted'
+            and existing.start_date < new.end_date
+            and existing.end_date > new.start_date
+            and existing.id <> new.id
+    ) then
+        raise exception 'This listing is unavailable for the selected dates.';
+    end if;
+
+    return new;
+end;
+$$;
+
+drop trigger if exists enforce_booking_date_availability_before_insert on public.booking_requests;
+create trigger enforce_booking_date_availability_before_insert
+before insert on public.booking_requests
+for each row execute function public.enforce_booking_date_availability();
+
+drop trigger if exists enforce_booking_date_availability_before_update on public.booking_requests;
+create trigger enforce_booking_date_availability_before_update
+before update of status, listing_id, start_date, end_date on public.booking_requests
+for each row execute function public.enforce_booking_date_availability();
+
+create or replace function public.set_conversation_last_message()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+    update public.conversations
+    set last_message = new.body,
+        updated_at = new.created_at
+    where id = new.conversation_id;
+    return new;
+end;
+$$;
+
+drop trigger if exists set_conversation_last_message_after_insert on public.messages;
+create trigger set_conversation_last_message_after_insert
+after insert on public.messages
+for each row execute function public.set_conversation_last_message();
 
 create or replace function public.create_profile_for_new_user()
 returns trigger
@@ -155,6 +289,9 @@ for each row execute function public.calculate_booking_request_total();
 alter table public.profiles enable row level security;
 alter table public.listings enable row level security;
 alter table public.booking_requests enable row level security;
+alter table public.rental_reviews enable row level security;
+alter table public.conversations enable row level security;
+alter table public.messages enable row level security;
 
 drop policy if exists "Public can view profile names" on public.profiles;
 create policy "Public can view profile names"
@@ -222,6 +359,70 @@ on public.booking_requests for update to authenticated
 using (owner_id = (select auth.uid()) and status = 'pending')
 with check (owner_id = (select auth.uid()) and status in ('accepted', 'declined'));
 
+drop policy if exists "Anyone can view rental reviews" on public.rental_reviews;
+create policy "Anyone can view rental reviews"
+on public.rental_reviews for select to anon, authenticated
+using (true);
+
+drop policy if exists "Renters can review completed accepted bookings" on public.rental_reviews;
+create policy "Renters can review completed accepted bookings"
+on public.rental_reviews for insert to authenticated
+with check (
+    renter_id = (select auth.uid())
+    and exists (
+        select 1
+        from public.booking_requests
+        where booking_requests.id = rental_reviews.booking_id
+            and booking_requests.listing_id = rental_reviews.listing_id
+            and booking_requests.renter_id = rental_reviews.renter_id
+            and booking_requests.owner_id = rental_reviews.owner_id
+            and booking_requests.status = 'accepted'
+            and booking_requests.end_date <= current_date
+    )
+);
+
+drop policy if exists "Participants can view conversations" on public.conversations;
+create policy "Participants can view conversations"
+on public.conversations for select to authenticated
+using (renter_id = (select auth.uid()) or owner_id = (select auth.uid()));
+
+drop policy if exists "Members can start conversations with listing owners" on public.conversations;
+create policy "Members can start conversations with listing owners"
+on public.conversations for insert to authenticated
+with check (
+    renter_id = (select auth.uid())
+    and owner_id <> (select auth.uid())
+    and exists (
+        select 1
+        from public.listings
+        where listings.id = conversations.listing_id
+            and listings.owner_id = conversations.owner_id
+    )
+);
+
+drop policy if exists "Conversation participants can view messages" on public.messages;
+create policy "Conversation participants can view messages"
+on public.messages for select to authenticated
+using (
+    exists (
+        select 1 from public.conversations
+        where conversations.id = messages.conversation_id
+            and (conversations.renter_id = (select auth.uid()) or conversations.owner_id = (select auth.uid()))
+    )
+);
+
+drop policy if exists "Conversation participants can send messages" on public.messages;
+create policy "Conversation participants can send messages"
+on public.messages for insert to authenticated
+with check (
+    sender_id = (select auth.uid())
+    and exists (
+        select 1 from public.conversations
+        where conversations.id = messages.conversation_id
+            and (conversations.renter_id = (select auth.uid()) or conversations.owner_id = (select auth.uid()))
+    )
+);
+
 revoke all on public.profiles from anon, authenticated;
 grant select on public.profiles to anon, authenticated;
 grant update (display_name) on public.profiles to authenticated;
@@ -235,6 +436,19 @@ grant update (name, category, price_php, deposit_php, available, location, specs
 revoke all on public.booking_requests from anon, authenticated;
 grant select, insert on public.booking_requests to authenticated;
 grant update (status) on public.booking_requests to authenticated;
+
+revoke all on public.rental_reviews from anon, authenticated;
+grant select on public.rental_reviews to anon, authenticated;
+grant insert (booking_id, listing_id, renter_id, owner_id, rating, comment) on public.rental_reviews to authenticated;
+
+revoke all on public.conversations from anon, authenticated;
+grant select, insert on public.conversations to authenticated;
+revoke all on public.messages from anon, authenticated;
+grant select, insert on public.messages to authenticated;
+revoke all on function public.get_currently_rented_listing_ids() from public;
+grant execute on function public.get_currently_rented_listing_ids() to anon, authenticated;
+revoke all on function public.is_listing_available_for_dates(uuid, date, date) from public;
+grant execute on function public.is_listing_available_for_dates(uuid, date, date) to anon, authenticated;
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values (
@@ -280,6 +494,19 @@ begin
             and tablename = 'booking_requests'
     ) then
         alter publication supabase_realtime add table public.booking_requests;
+    end if;
+    if exists (
+        select 1
+        from pg_publication
+        where pubname = 'supabase_realtime'
+    ) and not exists (
+        select 1
+        from pg_publication_tables
+        where pubname = 'supabase_realtime'
+            and schemaname = 'public'
+            and tablename = 'messages'
+    ) then
+        alter publication supabase_realtime add table public.messages;
     end if;
 end;
 $$;
