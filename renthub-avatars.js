@@ -6,6 +6,7 @@
     const BUCKET = 'profile-documents';
     const LINK_SECONDS = 6 * 60 * 60;
     const REFRESH_AFTER_MS = 5 * 60 * 60 * 1000;
+    const RECHECK_MISSING_MS = 2 * 60 * 1000; // members without a photo may upload one at any time
     const cache = new Map(); // user id -> { url: string | null, at: time fetched }
 
     function escapeAttribute(value) {
@@ -22,7 +23,10 @@
     async function loadProfilePhotos(client, userIds) {
         const now = Date.now();
         const ids = [...new Set(userIds.filter(Boolean).map(String))]
-            .filter(id => !cache.has(id) || now - cache.get(id).at > REFRESH_AFTER_MS);
+            .filter(id => {
+                const cached = cache.get(id);
+                return !cached || now - cached.at > (cached.url ? REFRESH_AFTER_MS : RECHECK_MISSING_MS);
+            });
         if (!ids.length) return false;
         ids.forEach(id => cache.set(id, { url: null, at: now }));
         try {

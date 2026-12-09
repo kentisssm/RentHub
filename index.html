@@ -21,6 +21,7 @@
     <script src="renthub-avatars.js"></script>
     <script src="renthub-panels.js"></script>
     <script src="renthub-dialog.js"></script>
+    <script src="renthub-settings.js"></script>
     <script src="renthub-i18n.js" defer></script>
     <script>
         tailwind.config = {
@@ -52,6 +53,91 @@
             outline: 3px solid rgba(59, 130, 246, 0.45);
             outline-offset: 3px;
         }
+        /* Hero "Browse Marketplace" pill: the white circle slides from the right end to the left
+           and its arrow turns to point down, while the label shifts right. */
+        .hero-cta {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            height: 54px;
+            padding: 0 64px 0 26px;
+            border-radius: 999px;
+            overflow: hidden;
+            isolation: isolate;
+            white-space: nowrap;
+            font-size: 0.9375rem;
+            font-weight: 700;
+            color: #ffffff;
+            background: #2563eb;
+            box-shadow: 0 4px 14px -4px rgba(37, 99, 235, 0.6);
+            transition: all 0.5s cubic-bezier(0, 0, 0.2, 1);
+        }
+        .hero-cta:hover,
+        .hero-cta:focus-visible {
+            padding: 0 26px 0 64px;
+            background: #3b82f6;
+            box-shadow: 0 10px 24px -6px rgba(59, 130, 246, 0.7);
+        }
+        .hero-cta-knob {
+            position: absolute;
+            top: 50%;
+            right: 5px;
+            display: grid;
+            place-items: center;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            background: #ffffff;
+            color: #2563eb;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+            transform: translateY(-50%);
+            transition: all 0.5s cubic-bezier(0, 0, 0.2, 1);
+        }
+        .hero-cta-knob svg {
+            width: 16px;
+            height: 16px;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 2.5;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+        .hero-cta:hover .hero-cta-knob,
+        .hero-cta:focus-visible .hero-cta-knob {
+            right: calc(100% - 49px);
+            transform: translateY(-50%) rotate(135deg);
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .hero-cta, .hero-cta-knob { transition: none; }
+        }
+        /* "Available now only" switch */
+        .catalog-switch-track {
+            position: relative;
+            display: inline-block;
+            width: 2.25rem;
+            height: 1.375rem;
+            flex-shrink: 0;
+            border-radius: 999px;
+            background: #cbd5e1;
+            transition: background-color 0.2s ease;
+        }
+        .catalog-switch-thumb {
+            position: absolute;
+            top: 3px;
+            left: 3px;
+            width: 1rem;
+            height: 1rem;
+            border-radius: 50%;
+            background: #ffffff;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.25);
+            transition: transform 0.2s ease;
+        }
+        .catalog-switch input:checked + .catalog-switch-track { background: #2563eb; }
+        .catalog-switch input:checked + .catalog-switch-track .catalog-switch-thumb { transform: translateX(0.875rem); }
+        .catalog-switch:has(input:checked) { border-color: #93c5fd; color: #1d4ed8; background: #eff6ff; }
+        .catalog-switch:has(input:focus-visible) { outline: 3px solid rgba(59, 130, 246, 0.45); outline-offset: 3px; }
+        html.dark .catalog-switch-track { background: #475569; }
+        html.dark .catalog-switch:has(input:checked) { border-color: rgba(59, 130, 246, 0.5); color: #93c5fd; background: rgba(59, 130, 246, 0.14); }
         .focus-ring:focus {
             border-color: #2563eb;
             box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.15);
@@ -127,10 +213,10 @@
         #chat-drawer #chat-panel.show-thread [data-chat-view="thread"] {
             display: flex;
         }
-        #chat-drawer input {
+        #chat-drawer input, #chat-drawer textarea {
             color: #0f172a;
         }
-        #chat-drawer input::placeholder {
+        #chat-drawer input::placeholder, #chat-drawer textarea::placeholder {
             color: #94a3b8;
         }
         #chat-messages {
@@ -521,12 +607,12 @@
                                                 <i data-lucide="x" class="h-4 w-4"></i>
                                             </button>
                                         </div>
-                                        <div class="flex items-center gap-2">
+                                        <div class="flex items-end gap-2">
                                         <input id="chat-photo-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif" class="hidden">
                                         <button id="chat-photo-button" type="button" class="flex h-10 w-10 min-h-10 min-w-10 items-center justify-center rounded-full bg-brand-50 text-brand-600 hover:bg-brand-100 disabled:text-slate-300" aria-label="Send a photo" title="Send a photo" disabled>
                                             <i data-lucide="image-plus" class="h-5 w-5"></i>
                                         </button>
-                                        <input id="chat-message-input" type="text" maxlength="2000" autocomplete="off" placeholder="Aa" class="min-w-0 flex-1 rounded-full border-0 bg-slate-100 px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-brand-500" disabled>
+                                        <textarea id="chat-message-input" rows="1" maxlength="2000" autocomplete="off" placeholder="Aa" class="block max-h-[120px] min-w-0 flex-1 resize-none rounded-[20px] border-0 bg-slate-100 px-4 py-2.5 text-sm leading-5 outline-none focus:ring-2 focus:ring-brand-500" disabled></textarea>
                                         <button id="chat-send-button" type="submit" class="flex h-10 w-10 min-h-10 min-w-10 items-center justify-center rounded-full bg-brand-50 text-brand-600 hover:bg-brand-100 disabled:text-slate-300" aria-label="Send message" disabled>
                                             <i data-lucide="send" class="h-5 w-5"></i>
                                         </button>
@@ -715,14 +801,12 @@
                         Stop scrolling scattered social media groups. Compare verified local listings, check real-time availability, and book cameras, power tools, appliances, event gear, and student supplies in minutes.
                     </p>
                     <div class="flex flex-wrap items-center gap-3 pt-2">
-                        <a href="#catalog-section" class="px-5 py-3 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-semibold text-sm shadow-lg shadow-brand-600/30 transition-all flex items-center gap-2">
+                        <a href="#catalog-section" class="hero-cta">
                             <span>Browse Marketplace</span>
-                            <i data-lucide="arrow-down" class="w-4 h-4"></i>
+                            <span class="hero-cta-knob" aria-hidden="true">
+                                <svg viewBox="0 0 24 24"><path d="M7 17 17 7M7 7h10v10"/></svg>
+                            </span>
                         </a>
-                        <button onclick="openListModal()" class="px-5 py-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white font-semibold text-sm backdrop-blur-sm transition-all flex items-center gap-2">
-                            <i data-lucide="tag" class="w-4 h-4 text-sky-300"></i>
-                            <span>Earn From Your Idle Items</span>
-                        </button>
                     </div>
                 </div>
 
@@ -769,13 +853,15 @@
                 <p class="text-sm text-slate-500 mt-0.5" id="catalog-subtitle">Showing verified listings from individuals and local rental shops</p>
             </div>
             <div class="flex items-center gap-2 flex-wrap">
-                <label class="inline-flex items-center gap-2 text-sm text-slate-600 cursor-pointer select-none bg-white px-3 py-1.5 rounded-xl border border-slate-200">
-                    <input type="checkbox" id="only-available-checkbox" onchange="renderCatalog()" class="rounded text-brand-600 focus:ring-brand-500">
+                <label class="catalog-switch inline-flex h-10 items-center gap-2.5 rounded-full border border-slate-200 bg-white pl-2 pr-3.5 text-sm font-semibold text-slate-700 shadow-sm cursor-pointer select-none hover:border-brand-300">
+                    <input type="checkbox" id="only-available-checkbox" role="switch" onchange="renderCatalog()" class="sr-only">
+                    <span class="catalog-switch-track" aria-hidden="true"><span class="catalog-switch-thumb"></span></span>
                     <span>Available Now Only</span>
                 </label>
-                <span class="text-xs font-semibold px-3 py-1.5 rounded-xl bg-slate-200/70 text-slate-700" id="results-count">0 items</span>
-                <button id="clear-filters-btn" type="button" onclick="resetFilters()" class="hidden text-xs font-bold text-brand-700 bg-brand-50 border border-brand-200 px-3 py-1.5 rounded-xl hover:bg-brand-100">
-                    Clear filters
+                <span class="inline-flex h-10 items-center gap-1.5 rounded-full bg-slate-200/70 px-3.5 text-xs font-bold text-slate-700" id="results-count">0 items</span>
+                <button id="clear-filters-btn" type="button" onclick="resetFilters()" class="hidden h-10 items-center gap-1.5 rounded-full border border-slate-200 bg-white pl-3 pr-3.5 text-sm font-semibold text-slate-600 shadow-sm hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700" style="min-height:2.5rem">
+                    <i data-lucide="x" class="h-4 w-4"></i>
+                    <span>Clear filters</span>
                 </button>
             </div>
         </div>
@@ -854,13 +940,9 @@
                 </div>
                 <div>
                     <h4 class="text-xs font-bold uppercase tracking-wider text-slate-900 mb-3">Community & Sustainability</h4>
-                    <p class="text-sm text-slate-500 leading-relaxed mb-3">
+                    <p class="text-sm text-slate-500 leading-relaxed">
                         Encouraging resource sharing and reuse to reduce unnecessary spending while creating extra income opportunities for local owners and small businesses.
                     </p>
-                    <div class="inline-flex items-center gap-2 text-xs font-semibold text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-lg border border-emerald-200">
-                        <i data-lucide="leaf" class="w-4 h-4"></i>
-                        <span>Circular Economy Initiative &bull; Group Activity No. 1</span>
-                    </div>
                 </div>
             </div>
             <div class="border-t border-slate-100 mt-8 pt-6 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-400 gap-2">
@@ -969,7 +1051,7 @@
                             <span class="font-semibold text-slate-900" id="cost-subtotal">₱0</span>
                         </div>
                         <div class="flex justify-between text-slate-600">
-                            <span>Platform Service & Protection Fee (5%)</span>
+                            <span id="cost-service-fee-label">Platform Service & Protection Fee (5%)</span>
                             <span class="font-semibold text-slate-900" id="cost-service-fee">₱0</span>
                         </div>
                         <div class="flex justify-between text-slate-600">
@@ -1065,6 +1147,19 @@
                     <div>
                         <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Daily Rental Price (PHP ₱) *</label>
                         <input type="number" id="new-item-price" required min="1" step="any" placeholder="e.g., 850" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-500 outline-none">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="new-item-fee" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Service &amp; Protection Fee (%) *</label>
+                        <input type="number" id="new-item-fee" required min="0" max="100" step="0.01" value="5" placeholder="e.g., 5" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-500 outline-none">
+                        <p class="mt-1 text-xs text-slate-500">Percent of the rental subtotal added to each request.</p>
+                    </div>
+                    <div>
+                        <label for="new-item-deposit" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Refundable Security Deposit (PHP ₱) *</label>
+                        <input type="number" id="new-item-deposit" required min="0" step="0.01" placeholder="e.g., 1700" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-500 outline-none">
+                        <p class="mt-1 text-xs text-slate-500">Returned to the renter when the item comes back.</p>
                     </div>
                 </div>
 
@@ -1176,84 +1271,12 @@
                     <h2 id="owner-requests-title" class="text-lg font-bold text-slate-900">Rental requests</h2>
                     <p class="text-xs text-slate-500">Review and respond to requests for your listings.</p>
                 </div>
-                <button type="button" onclick="closeOwnerRequestsDrawer()" class="min-h-11 min-w-11 rounded-xl text-slate-500 hover:bg-slate-200" aria-label="Close rental requests">
+                <button type="button" onclick="closeOwnerRequestsDrawer()" class="flex h-11 w-11 min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-200" aria-label="Close rental requests">
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
             </header>
             <div id="owner-requests-container" class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-3">
                 <p class="text-sm text-slate-500">Loading requests…</p>
-            </div>
-        </section>
-    </div>
-
-    <div id="settings-modal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="settings-title">
-        <section class="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
-            <header class="flex items-center justify-between border-b border-slate-200 px-5 py-4 sm:px-6">
-                <div>
-                    <h2 id="settings-title" class="text-xl font-extrabold tracking-tight text-slate-900">Settings</h2>
-                    <p class="mt-1 text-sm text-slate-500">Manage your account and language preferences.</p>
-                </div>
-                <button type="button" onclick="closeSettingsModal()" class="flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100" aria-label="Close settings">
-                    <i data-lucide="x" class="h-5 w-5"></i>
-                </button>
-            </header>
-            <div class="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto sm:grid-cols-[12rem_minmax(0,1fr)] sm:overflow-hidden">
-                <nav class="flex flex-wrap gap-2 border-b border-slate-200 p-3 sm:flex-col sm:border-b-0 sm:border-r sm:p-4" role="tablist" aria-label="Settings sections">
-                    <button id="settings-tab-personal" type="button" role="tab" aria-selected="true" aria-controls="settings-panel-personal" onclick="setSettingsTab('personal')" class="min-h-10 shrink-0 rounded-lg bg-brand-50 px-3 text-left text-sm font-semibold text-brand-700 sm:w-full">Personal Details</button>
-                    <button id="settings-tab-security" type="button" role="tab" aria-selected="false" aria-controls="settings-panel-security" onclick="setSettingsTab('security')" class="min-h-10 shrink-0 rounded-lg bg-slate-100 px-3 text-left text-sm font-semibold text-slate-600 hover:bg-slate-200 sm:w-full">Password and Security</button>
-                    <button id="settings-tab-language" type="button" role="tab" aria-selected="false" aria-controls="settings-panel-language" onclick="setSettingsTab('language')" class="min-h-10 shrink-0 rounded-lg bg-slate-100 px-3 text-left text-sm font-semibold text-slate-600 hover:bg-slate-200 sm:w-full">Language</button>
-                </nav>
-                <div class="min-h-0 overflow-y-auto p-5 sm:p-6">
-                    <p id="settings-status" class="mb-5 hidden rounded-xl border px-4 py-3 text-sm" role="status" aria-live="polite"></p>
-
-                    <section id="settings-panel-personal" role="tabpanel" aria-labelledby="settings-tab-personal">
-                        <h3 class="text-lg font-bold text-slate-900">Personal Details</h3>
-                        <p class="mt-1 text-sm text-slate-500">Update the name and email used for your account.</p>
-                        <form id="settings-personal-form" class="mt-5 space-y-4" onsubmit="savePersonalDetails(event)">
-                            <div>
-                                <label for="settings-display-name" class="mb-1.5 block text-sm font-semibold text-slate-700">Display name</label>
-                                <input id="settings-display-name" type="text" required minlength="1" maxlength="80" autocomplete="name" class="min-h-11 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10">
-                            </div>
-                            <div>
-                                <label for="settings-email" class="mb-1.5 block text-sm font-semibold text-slate-700">Email address</label>
-                                <input id="settings-email" type="email" required autocomplete="email" class="min-h-11 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10">
-                                <p class="mt-1.5 text-xs text-slate-500">Email changes take effect after you confirm the message sent to the new address.</p>
-                            </div>
-                            <button id="save-personal-details" type="submit" class="min-h-11 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-brand-700">Save changes</button>
-                        </form>
-                    </section>
-
-                    <section id="settings-panel-security" class="hidden" role="tabpanel" aria-labelledby="settings-tab-security">
-                        <h3 class="text-lg font-bold text-slate-900">Password and Security</h3>
-                        <p class="mt-1 text-sm text-slate-500">Choose a new password with at least 8 characters.</p>
-                        <form id="settings-password-form" class="mt-5 space-y-4" onsubmit="saveAccountPassword(event)">
-                            <div>
-                                <label for="settings-new-password" class="mb-1.5 block text-sm font-semibold text-slate-700">New password</label>
-                                <input id="settings-new-password" type="password" required minlength="8" autocomplete="new-password" class="min-h-11 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10">
-                            </div>
-                            <div>
-                                <label for="settings-confirm-password" class="mb-1.5 block text-sm font-semibold text-slate-700">Confirm new password</label>
-                                <input id="settings-confirm-password" type="password" required minlength="8" autocomplete="new-password" class="min-h-11 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10">
-                            </div>
-                            <button id="save-account-password" type="submit" class="min-h-11 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-brand-700">Update password</button>
-                        </form>
-                    </section>
-
-                    <section id="settings-panel-language" class="hidden" role="tabpanel" aria-labelledby="settings-tab-language">
-                        <h3 class="text-lg font-bold text-slate-900">Language</h3>
-                        <p class="mt-1 text-sm text-slate-500">Choose the language used throughout RentHub.</p>
-                        <form id="settings-language-form" class="mt-5 space-y-4" onsubmit="saveLanguagePreference(event)">
-                            <div>
-                                <label for="settings-language" class="mb-1.5 block text-sm font-semibold text-slate-700">Interface language</label>
-                                <select id="settings-language" class="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10">
-                                    <option value="en">English</option>
-                                    <option value="fil">Filipino</option>
-                                </select>
-                            </div>
-                            <button id="save-language-preference" type="submit" class="min-h-11 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-brand-700">Save language</button>
-                        </form>
-                    </section>
-                </div>
             </div>
         </section>
     </div>
@@ -1472,150 +1495,22 @@
             });
         }
 
+        // The settings dialog lives in renthub-settings.js (shared with the profile page).
         function openSettingsModal() {
-            document.getElementById('settings-display-name').value = currentProfile?.display_name || '';
-            document.getElementById('settings-email').value = currentUser?.email || '';
-            document.getElementById('settings-language').value = window.rentHubI18n.getLanguage();
-            document.getElementById('settings-password-form').reset();
-            document.getElementById('settings-status').classList.add('hidden');
-            setSettingsTab(currentUser ? 'personal' : 'language');
-
-            const modal = document.getElementById('settings-modal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-            lucide.createIcons({ root: modal });
-            document.getElementById('settings-display-name').focus();
-        }
-
-        function closeSettingsModal() {
-            const modal = document.getElementById('settings-modal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-            document.getElementById(currentUser ? 'nav-profile' : 'nav-login').focus();
-        }
-
-        function setSettingsTab(activeSection) {
-            if (!currentUser && activeSection !== 'language') {
-                requireSignIn(activeSection === 'personal' ? 'edit your personal details' : 'change your password');
-                return;
-            }
-
-            const sections = ['personal', 'security', 'language'];
-            for (const section of sections) {
-                const isActive = section === activeSection;
-                const tab = document.getElementById(`settings-tab-${section}`);
-                tab.setAttribute('aria-selected', String(isActive));
-                tab.classList.toggle('bg-brand-50', isActive);
-                tab.classList.toggle('text-brand-700', isActive);
-                tab.classList.toggle('text-slate-600', !isActive);
-                tab.classList.toggle('bg-slate-100', !isActive);
-                document.getElementById(`settings-panel-${section}`).classList.toggle('hidden', !isActive);
-            }
-            document.getElementById('settings-status').classList.add('hidden');
-        }
-
-        function showSettingsStatus(message, isSuccess) {
-            const status = document.getElementById('settings-status');
-            status.textContent = message;
-            status.className = isSuccess
-                ? 'mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900'
-                : 'mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800';
-        }
-
-        async function savePersonalDetails(event) {
-            event.preventDefault();
-            if (!requireSignIn('update your personal details')) return;
-
-            const displayName = document.getElementById('settings-display-name').value.trim();
-            const email = document.getElementById('settings-email').value.trim();
-            if (!displayName || displayName.length > 80) {
-                showSettingsStatus('Enter a display name between 1 and 80 characters.', false);
-                return;
-            }
-
-            const saveButton = document.getElementById('save-personal-details');
-            const nameChanged = displayName !== currentProfile?.display_name;
-            const emailChanged = email.toLowerCase() !== (currentUser.email || '').toLowerCase();
-            saveButton.disabled = true;
-            saveButton.textContent = 'Saving...';
-            let nameSaved = false;
-
-            try {
-                if (nameChanged) {
-                    const { data, error } = await window.rentHubSupabase
-                        .from('profiles')
-                        .update({ display_name: displayName })
-                        .eq('id', currentUser.id)
-                        .select('id')
-                        .maybeSingle();
-                    if (error) {
-                        throw new Error(`Could not save your profile. Apply the latest supabase-schema.sql if profile updates are not enabled. Details: ${error.message}`);
-                    }
-                    if (!data) throw new Error('Your profile was not updated. Refresh the page and try again.');
+            window.rentHubSettings.open({
+                client: window.rentHubSupabase,
+                user: currentUser,
+                displayName: currentProfile?.display_name || '',
+                onNameSaved: displayName => {
                     currentProfile = { ...(currentProfile || {}), id: currentUser.id, display_name: displayName };
                     updateProfileMenuAccount();
-                    nameSaved = true;
-                }
-
-                if (emailChanged) {
-                    const { error } = await window.rentHubSupabase.auth.updateUser({ email });
-                    if (error) {
-                        const prefix = nameSaved ? 'Your name was saved, but the email change could not be started.' : 'The email change could not be started.';
-                        throw new Error(`${prefix} Details: ${error.message}`);
-                    }
-                    showSettingsStatus(
-                        nameSaved
-                            ? 'Your name was saved. Check the new email address to confirm the change.'
-                            : 'Check the new email address to confirm the change.',
-                        true
-                    );
-                    return;
-                }
-
-                showSettingsStatus(nameSaved ? 'Personal details saved.' : 'No changes to save.', true);
-            } catch (error) {
-                showSettingsStatus(error.message, false);
-            } finally {
-                saveButton.disabled = false;
-                saveButton.textContent = 'Save changes';
-            }
-        }
-
-        async function saveAccountPassword(event) {
-            event.preventDefault();
-            if (!requireSignIn('change your password')) return;
-
-            const password = document.getElementById('settings-new-password').value;
-            const confirmation = document.getElementById('settings-confirm-password').value;
-            if (password !== confirmation) {
-                showSettingsStatus('The passwords do not match.', false);
-                return;
-            }
-
-            const saveButton = document.getElementById('save-account-password');
-            saveButton.disabled = true;
-            saveButton.textContent = 'Updating...';
-            try {
-                const { error } = await window.rentHubSupabase.auth.updateUser({ password });
-                if (error) throw error;
-                document.getElementById('settings-password-form').reset();
-                showSettingsStatus('Password updated.', true);
-            } catch (error) {
-                showSettingsStatus(`Unable to update your password: ${error.message}`, false);
-            } finally {
-                saveButton.disabled = false;
-                saveButton.textContent = 'Update password';
-            }
-        }
-
-        function saveLanguagePreference(event) {
-            event.preventDefault();
-            try {
-                window.rentHubI18n.setLanguage(document.getElementById('settings-language').value);
-                showSettingsStatus('Language updated.', true);
-            } catch (error) {
-                showSettingsStatus(`Unable to save the language preference: ${error.message}`, false);
-            }
+                },
+                onSignInRequired: reason => {
+                    window.rentHubSettings.close();
+                    requireSignIn(reason);
+                },
+                returnFocus: document.getElementById(currentUser ? 'nav-profile' : 'nav-login')
+            });
         }
 
         function updateAuthNavigation() {
@@ -1662,14 +1557,19 @@
         }
 
         async function loadSharedListings() {
-            const listingColumns = 'id, owner_id, name, category, price_php, deposit_php, available, location, specs, description, image_url, image_urls, owner:profiles!listings_owner_id_fkey(display_name)';
+            let listingColumns = 'id, owner_id, name, category, price_php, deposit_php, service_fee_pct, available, location, specs, description, image_url, image_urls, owner:profiles!listings_owner_id_fkey(display_name)';
             const selectListings = columns => window.rentHubSupabase
                 .from('listings')
                 .select(columns)
                 .order('created_at', { ascending: false });
             let { data, error } = await selectListings(listingColumns);
-            // Before the image_urls column exists, fall back to the single cover photo.
-            if (error && /image_urls/.test(error.message)) ({ data, error } = await selectListings(listingColumns.replace(', image_urls', '')));
+            // Columns added by newer schema versions: fall back without them (5% fee, single cover photo).
+            for (const optional of ['service_fee_pct', 'image_urls']) {
+                if (error && new RegExp(optional).test(error.message)) {
+                    listingColumns = listingColumns.replace(`, ${optional}`, '');
+                    ({ data, error } = await selectListings(listingColumns));
+                }
+            }
             if (error) throw error;
 
             const [{ data: reviewData, error: reviewError }, { data: rentedData, error: rentedError }] = await Promise.all([
@@ -1710,6 +1610,7 @@
                 category: listing.category,
                 pricePHP: Number(listing.price_php),
                 depositPHP: Number(listing.deposit_php),
+                serviceFeePct: listing.service_fee_pct == null ? 5 : Number(listing.service_fee_pct),
                 owner: listing.owner?.display_name || 'RentHub member',
                 ownerType: 'Member',
                 verified: false,
@@ -2457,6 +2358,7 @@
                 if (!opened) return;
                 const input = document.getElementById('chat-message-input');
                 input.value = draft;
+                input.dispatchEvent(new Event('input')); // resize the box and show the send button
                 input.focus();
                 input.setSelectionRange(draft.length, draft.length);
             } catch (error) {
@@ -2500,7 +2402,9 @@
                 ? `Results for "${searchQuery.trim()}"`
                 : 'Listings posted by RentHub members.';
             const hasActiveFilters = selectedCategory !== 'All' || searchQuery.trim().length > 0 || onlyAvailable;
-            document.getElementById('clear-filters-btn').classList.toggle('hidden', !hasActiveFilters);
+            const clearFiltersButton = document.getElementById('clear-filters-btn');
+            clearFiltersButton.classList.toggle('hidden', !hasActiveFilters);
+            clearFiltersButton.classList.toggle('inline-flex', hasActiveFilters);
             updateClearSearchButtons();
 
             if (filtered.length === 0) {
@@ -3038,17 +2942,23 @@
             }
 
             const subtotalPHP = item.pricePHP * days;
-            const serviceFeePHP = subtotalPHP * 0.05;
+            const feePct = Number.isFinite(item.serviceFeePct) ? item.serviceFeePct : 5;
+            const serviceFeePHP = subtotalPHP * feePct / 100;
             const depositPHP = item.depositPHP;
             const totalPHP = subtotalPHP + serviceFeePHP + depositPHP;
 
             document.getElementById('cost-rate-label').textContent = `${formatPrice(item.pricePHP)}/day × ${days} ${days === 1 ? 'day' : 'days'}`;
             document.getElementById('cost-subtotal').textContent = formatPrice(subtotalPHP);
+            document.getElementById('cost-service-fee-label').textContent = `Platform Service & Protection Fee (${formatPercent(feePct)})`;
             document.getElementById('cost-service-fee').textContent = formatPrice(serviceFeePHP);
             document.getElementById('cost-deposit').textContent = formatPrice(depositPHP);
             document.getElementById('cost-total').textContent = formatPrice(totalPHP);
 
             return { days, totalPHP };
+        }
+
+        function formatPercent(value) {
+            return `${Number(value).toLocaleString('en-PH', { maximumFractionDigits: 2 })}%`;
         }
 
         async function submitBooking(event) {
@@ -3790,6 +3700,8 @@
             const name = document.getElementById('new-item-name').value.trim();
             const category = document.getElementById('new-item-category').value;
             const pricePHP = parseFloat(document.getElementById('new-item-price').value);
+            const serviceFeePct = parseFloat(document.getElementById('new-item-fee').value);
+            const depositPHP = parseFloat(document.getElementById('new-item-deposit').value);
             const location = document.getElementById('new-item-location').value.trim();
             const available = document.getElementById('new-item-availability').value === 'Available';
             const description = document.getElementById('new-item-desc').value.trim();
@@ -3797,6 +3709,14 @@
 
             if (!Number.isFinite(pricePHP) || pricePHP < 1) {
                 showAppStatus('Enter a valid daily price of at least PHP 1.', 'error');
+                return;
+            }
+            if (!Number.isFinite(serviceFeePct) || serviceFeePct < 0 || serviceFeePct > 100) {
+                showAppStatus('Enter a service & protection fee from 0% to 100%.', 'error');
+                return;
+            }
+            if (!Number.isFinite(depositPHP) || depositPHP < 0) {
+                showAppStatus('Enter a security deposit of PHP 0 or more.', 'error');
                 return;
             }
             if (newListingPhotos.count < 1) {
@@ -3818,7 +3738,8 @@
                         name,
                         category,
                         price_php: pricePHP,
-                        deposit_php: Math.round(pricePHP * 2),
+                        deposit_php: Math.round(depositPHP * 100) / 100,
+                        service_fee_pct: Math.round(serviceFeePct * 100) / 100,
                         available,
                         location,
                         specs: description.slice(0, 160),
@@ -3840,6 +3761,7 @@
             } catch (error) {
                 let message = error.message;
                 if (/image_urls/.test(message)) message += ' Run the latest supabase-schema.sql in Supabase to turn on multiple photos.';
+                if (/service_fee_pct/.test(message)) message += ' Run the latest supabase-schema.sql in Supabase to turn on custom service fees.';
                 const cleanupError = await window.rentHubPhotos.removeListingPhotos(window.rentHubSupabase, uploadedPaths);
                 if (cleanupError) message += ` The uploaded photos could not be removed: ${cleanupError}`;
                 showAppStatus(`Unable to publish your listing: ${message}`, 'error');
@@ -4105,10 +4027,6 @@
             if (e.target.id === 'sign-in-prompt-modal') closeSignInPrompt();
         });
 
-        document.getElementById('settings-modal').addEventListener('click', event => {
-            if (event.target.id === 'settings-modal') closeSettingsModal();
-        });
-
         document.addEventListener('click', event => {
             const profileMenuContainer = document.getElementById('profile-menu-container');
             // composedPath() is captured at dispatch, so it still works when the click handler
@@ -4124,13 +4042,10 @@
         });
 
         document.addEventListener('keydown', event => {
-            const settingsModal = document.getElementById('settings-modal');
             const profileButton = document.getElementById('nav-profile');
             if (event.key === 'Escape') {
                 if (!document.getElementById('change-request-modal').classList.contains('hidden')) {
                     closeChangeRequestModal();
-                } else if (!settingsModal.classList.contains('hidden')) {
-                    closeSettingsModal();
                 } else if (window.rentHubPanels.isChatOpen()) {
                     // The chat panel closes itself on Escape.
                 } else if (!document.getElementById('cart-drawer').classList.contains('hidden')) {

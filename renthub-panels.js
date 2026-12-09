@@ -259,6 +259,28 @@
         }
         refreshChatBadge();
         renderConversationList();
+        loadMemberPhotos(conversations.map(conversation => conversation.otherId));
+    }
+
+    // Profile photos of the people in the chat list; initials show until (or unless) a photo loads.
+    // renthub-avatars.js caches the photos and only fetches ones it doesn't have (or whose links expired).
+    function loadMemberPhotos(memberIds) {
+        if (!memberIds.length || !window.rentHubAvatars?.loadProfilePhotos) return;
+        window.rentHubAvatars.loadProfilePhotos(client, memberIds).then(found => {
+            if (!found) return;
+            renderConversationList();
+            const active = conversations.find(conversation => conversation.id === activeConversationId);
+            if (active && threadVisible()) {
+                setThreadAvatar(active);
+                renderThread();
+            }
+        }).catch(error => console.warn('Chat photos could not load:', error.message));
+    }
+
+    function memberAvatarContent(conversation) {
+        return window.rentHubAvatars?.avatarContent
+            ? window.rentHubAvatars.avatarContent(conversation.otherName, window.rentHubAvatars.photoFor(conversation.otherId))
+            : escapeHTML(chatInitials(conversation.otherName));
     }
 
     // --- Archive and "delete for me" (stored per member in conversation_settings) ---
@@ -388,7 +410,7 @@
                 <div class="rounded-xl ${conversation.id === activeConversationId ? 'bg-brand-50' : ''}">
                     <div class="group/row flex items-center gap-1 rounded-xl pr-1 transition-colors ${conversation.id === activeConversationId ? '' : 'hover:bg-slate-50'}">
                         <button type="button" data-conversation-id="${id}" class="flex min-w-0 flex-1 items-center gap-3 rounded-xl px-2.5 py-2.5 text-left">
-                            <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-brand-100 text-sm font-bold text-brand-700">${escapeHTML(chatInitials(conversation.otherName))}</span>
+                            <span class="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand-100 text-sm font-bold text-brand-700">${memberAvatarContent(conversation)}</span>
                             <span class="min-w-0 flex-1">
                                 <span class="flex items-center justify-between gap-2">
                                     <span class="truncate text-sm ${unread ? 'font-extrabold text-slate-900' : 'font-medium text-slate-700'}">${escapeHTML(conversation.otherName)}</span>
@@ -428,6 +450,7 @@
         $('chat-send-button').disabled = !enabled;
         $('chat-photo-button').disabled = !enabled;
         if (!enabled) clearChatPhoto();
+        updateSendButton();
     }
 
     function showChatList(focusSearch = false) {
@@ -474,6 +497,23 @@
         hidePanel('chat-drawer', 'nav-chat-btn');
     }
 
+    // Avatar beside the name in the thread header (added once, next to the back button).
+    function setThreadAvatar(conversation) {
+        let avatar = $('chat-thread-avatar');
+        if (!avatar) {
+            const heading = $('chat-thread-heading');
+            if (!heading?.parentElement) return;
+            avatar = document.createElement('a');
+            avatar.id = 'chat-thread-avatar';
+            avatar.className = 'flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand-100 text-xs font-bold text-brand-700';
+            heading.parentElement.before(avatar);
+        }
+        avatar.href = `profile.html?user=${encodeURIComponent(conversation.otherId)}`;
+        avatar.title = 'View profile';
+        avatar.setAttribute('aria-label', `View ${conversation.otherName}'s profile`);
+        avatar.innerHTML = memberAvatarContent(conversation);
+    }
+
     async function openConversation(conversationId) {
         const conversation = conversations.find(item => item.id === conversationId);
         if (!conversation) return;
@@ -483,9 +523,13 @@
         renderConversationList();
         $('chat-thread-heading').innerHTML = `<a href="profile.html?user=${encodeURIComponent(conversation.otherId)}" class="hover:text-brand-700 hover:underline" title="View profile">${escapeHTML(conversation.otherName)}</a>`;
         $('chat-thread-subheading').textContent = conversation.listingName;
+        setThreadAvatar(conversation);
+        threadMessages = [];
+        threadPhotoUrls = new Map();
         $('chat-messages').innerHTML = '<p class="m-auto text-center text-sm text-slate-500">Loading messages…</p>';
         setComposerEnabled(true);
-        await loadMessages(conversationId);
+        await loadMessages(conversationId, { scroll: 'bottom' });
+        if (window.matchMedia('(min-width: 640px)').matches) $('chat-message-input').focus();
     }
 
     async function getChatPhotoUrls(paths) {
@@ -501,7 +545,135 @@
         return new Map(paths.map(path => [path, chatPhotoUrlCache.get(path)?.url || null]));
     }
 
-    async function loadMessages(conversationId) {
+    // --- Thread (Messenger-style) ---
+    // Messages from one sender sent close together form a group: tight spacing, joined corners, and the
+    // other person's avatar only beside the last bubble. A centred time divider marks longer gaps.
+    const GROUP_GAP_MS = 5 * 60 * 1000;
+    const DIVIDER_GAP_MS = 30 * 60 * 1000;
+    let threadMessages = []; // messages of the open conversation, oldest first (plus ones still sending)
+    let threadPhotoUrls = new Map();
+
+    function sameDay(a, b) {
+        return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+    }
+
+    function dividerLabel(date) {
+        const now = new Date();
+        const time = date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+        if (sameDay(date, now)) return time;
+        const yesterday = new Date(now);
+        yesterday.setDate(now.getDate() - 1);
+        if (sameDay(date, yesterday)) return `Yesterday ${time}`;
+        if (now - date < 6 * 24 * 60 * 60 * 1000) return `${date.toLocaleDateString(undefined, { weekday: 'short' })} ${time}`;
+        return date.toLocaleString(undefined, { month: 'short', day: 'numeric', year: date.getFullYear() === now.getFullYear() ? undefined : 'numeric', hour: 'numeric', minute: '2-digit' });
+    }
+
+    // Up to three emoji and nothing else: shown large without a bubble, like Messenger.
+    function isEmojiOnly(text) {
+        const trimmed = String(text || '').trim();
+        if (!trimmed || trimmed.length > 24) return false;
+        return /^(?:\p{Extended_Pictographic}|\p{Emoji_Component}|‍|️|\s)+$/u.test(trimmed)
+            && (trimmed.match(/\p{Extended_Pictographic}/gu) || []).length <= 3;
+    }
+
+    // Corner radii: rounded everywhere except where the bubble joins its neighbours in the group.
+    function bubbleCorners(mine, first, last) {
+        const big = '18px';
+        const small = '4px';
+        const top = first ? big : small;
+        const bottom = last ? big : small;
+        return mine
+            ? `border-radius:${big} ${top} ${bottom} ${big}`
+            : `border-radius:${top} ${big} ${big} ${bottom}`;
+    }
+
+    function otherAvatarHTML(conversation) {
+        const content = memberAvatarContent(conversation);
+        return `<span class="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand-100 text-[11px] font-bold text-brand-700">${content}</span>`;
+    }
+
+    function nearBottom(container) {
+        return container.scrollHeight - container.scrollTop - container.clientHeight < 80;
+    }
+
+    function renderThread({ scroll = 'auto' } = {}) {
+        const container = $('chat-messages');
+        const conversation = conversations.find(item => item.id === activeConversationId);
+        if (!container || !conversation) return;
+        const stick = scroll === 'bottom' || nearBottom(container);
+        container.classList.remove('gap-3');
+
+        if (!threadMessages.length) {
+            container.innerHTML = `
+                <div class="m-auto flex flex-col items-center px-4 text-center">
+                    <span class="flex h-16 w-16 items-center justify-center overflow-hidden rounded-full bg-brand-100 text-xl font-bold text-brand-700">${memberAvatarContent(conversation)}</span>
+                    <p class="mt-2 text-sm font-bold text-slate-900">${escapeHTML(conversation.otherName)}</p>
+                    <p class="text-xs text-slate-500">${escapeHTML(conversation.listingName)}</p>
+                    <p class="mt-3 text-sm text-slate-500">Say hello to start the conversation.</p>
+                </div>`;
+            return;
+        }
+
+        const lastMineIndex = threadMessages.map(message => message.sender_id === user.id).lastIndexOf(true);
+        const parts = [];
+        threadMessages.forEach((message, index) => {
+            const previous = threadMessages[index - 1];
+            const next = threadMessages[index + 1];
+            const created = new Date(message.created_at);
+            const showDivider = !previous || created - new Date(previous.created_at) >= DIVIDER_GAP_MS || !sameDay(created, new Date(previous.created_at));
+            const joinsPrevious = !showDivider && previous && previous.sender_id === message.sender_id && created - new Date(previous.created_at) < GROUP_GAP_MS;
+            const nextCreated = next ? new Date(next.created_at) : null;
+            const joinsNext = next && next.sender_id === message.sender_id && nextCreated - created < GROUP_GAP_MS
+                && nextCreated - created < DIVIDER_GAP_MS && sameDay(created, nextCreated);
+            const mine = message.sender_id === user.id;
+
+            if (showDivider) {
+                parts.push(`<div class="my-3 text-center text-[11px] font-semibold text-slate-400">${escapeHTML(dividerLabel(created))}</div>`);
+            }
+
+            const fullTime = created.toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+            const photoUrl = message.localPhotoUrl || (message.image_path ? threadPhotoUrls.get(message.image_path) : null);
+            const emojiOnly = !message.image_path && !message.localPhotoUrl && isEmojiOnly(message.body);
+            const corners = bubbleCorners(mine, !joinsPrevious, !joinsNext);
+            const pieces = [];
+            if (message.image_path || message.localPhotoUrl) {
+                pieces.push(photoUrl
+                    ? `<a href="${escapeHTML(photoUrl)}" target="_blank" rel="noopener" class="block overflow-hidden" style="${corners}"><img src="${escapeHTML(photoUrl)}" alt="Photo" loading="lazy" data-chat-photo class="max-h-64 w-full max-w-[240px] object-cover ${message.pending ? 'opacity-60' : ''}"></a>`
+                    : `<p class="border border-slate-200 bg-white px-3.5 py-2 text-xs text-slate-500" style="${corners}">📷 Photo unavailable</p>`);
+            }
+            if (message.body) {
+                pieces.push(emojiOnly
+                    ? `<p class="px-1 text-4xl leading-tight">${escapeHTML(message.body.trim())}</p>`
+                    : `<p class="whitespace-pre-wrap break-words px-3.5 py-2 text-sm leading-snug ${mine ? 'bg-brand-600 text-white' : 'bg-slate-200 text-slate-900'} ${message.pending ? 'opacity-70' : ''}" style="${corners}">${escapeHTML(message.body)}</p>`);
+            }
+
+            const avatar = !mine
+                ? (joinsNext ? '<span class="w-7 shrink-0" aria-hidden="true"></span>' : otherAvatarHTML(conversation))
+                : '';
+            const status = mine && index === lastMineIndex
+                ? `<p class="mt-0.5 pr-1 text-right text-[11px] text-slate-400">${message.failed ? '<span class="font-semibold text-rose-600">Not sent</span>' : message.pending ? 'Sending…' : `Sent ${escapeHTML(formatConversationTime(message.created_at))}${formatConversationTime(message.created_at) === 'now' ? '' : ' ago'}`}</p>`
+                : '';
+
+            parts.push(`
+                <div class="group/msg flex items-end gap-2 ${mine ? 'justify-end' : 'justify-start'} ${joinsPrevious ? 'mt-0.5' : 'mt-2.5'}">
+                    ${avatar}
+                    <div class="flex max-w-[75%] flex-col gap-0.5 ${mine ? 'items-end' : 'items-start'}" title="${escapeHTML(fullTime)}">
+                        ${pieces.join('')}
+                    </div>
+                    <time class="hidden shrink-0 self-center text-[10px] text-slate-400 group-hover/msg:block ${mine ? 'order-first' : ''}">${escapeHTML(created.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }))}</time>
+                </div>
+                ${status}`);
+        });
+        container.innerHTML = parts.join('');
+        if (stick) {
+            container.scrollTop = container.scrollHeight;
+            container.querySelectorAll('img[data-chat-photo]').forEach(image => {
+                image.addEventListener('load', () => { container.scrollTop = container.scrollHeight; }, { once: true });
+            });
+        }
+    }
+
+    async function loadMessages(conversationId, { scroll = 'auto' } = {}) {
         try {
             const fetchMessages = columns => client.from('messages').select(columns).eq('conversation_id', conversationId).order('created_at', { ascending: true });
             let { data, error } = await fetchMessages('id, sender_id, body, image_path, created_at');
@@ -523,26 +695,11 @@
                 if (conversationId !== activeConversationId) return;
             }
 
-            const container = $('chat-messages');
-            container.innerHTML = (data || []).length ? data.map(message => {
-                const mine = message.sender_id === user.id;
-                const photoUrl = message.image_path ? photoUrls.get(message.image_path) : null;
-                const photo = message.image_path
-                    ? photoUrl
-                        ? `<a href="${escapeHTML(photoUrl)}" target="_blank" rel="noopener" class="block"><img src="${escapeHTML(photoUrl)}" alt="Photo" loading="lazy" data-chat-photo class="max-h-64 w-full rounded-xl object-cover"></a>`
-                        : `<p class="flex items-center gap-1.5 text-xs ${mine ? 'text-brand-100' : 'text-slate-500'}">📷 Photo unavailable</p>`
-                    : '';
-                return `
-                    <div class="max-w-[85%] rounded-2xl ${message.image_path ? 'p-1.5' : 'px-3.5 py-2.5'} text-sm ${mine ? 'self-end bg-brand-600 text-white' : 'self-start border border-slate-200 bg-white text-slate-800'}">
-                        ${photo}
-                        ${message.body ? `<p class="whitespace-pre-wrap break-words ${message.image_path ? 'px-2 pt-1.5' : ''}">${escapeHTML(message.body)}</p>` : ''}
-                        <time class="mt-1 block text-right text-[10px] ${message.image_path ? 'px-2 pb-1' : ''} ${mine ? 'text-brand-100' : 'text-slate-400'}">${new Date(message.created_at).toLocaleString()}</time>
-                    </div>`;
-            }).join('') : '<p class="m-auto text-center text-sm text-slate-500">Say hello to start the conversation.</p>';
-            container.querySelectorAll('img[data-chat-photo]').forEach(image => {
-                image.addEventListener('load', () => { container.scrollTop = container.scrollHeight; });
-            });
-            container.scrollTop = container.scrollHeight;
+            // Keep bubbles that are still sending (or failed) after the saved messages.
+            const unsent = threadMessages.filter(message => message.pending || message.failed);
+            threadMessages = [...(data || []), ...unsent];
+            threadPhotoUrls = photoUrls;
+            renderThread({ scroll });
         } catch (error) {
             reportError(`Unable to load this conversation: ${error.message}`);
         }
@@ -562,6 +719,7 @@
         const preview = $('chat-photo-preview');
         preview.classList.remove('hidden');
         preview.classList.add('flex');
+        updateSendButton();
         $('chat-message-input').focus();
     }
 
@@ -573,6 +731,31 @@
         preview.classList.add('hidden');
         preview.classList.remove('flex');
         $('chat-photo-preview-image').removeAttribute('src');
+        updateSendButton();
+    }
+
+    // Send button: a thumbs-up (quick like) while the box is empty, like Messenger; the paper plane otherwise.
+    function updateSendButton() {
+        const button = $('chat-send-button');
+        const input = $('chat-message-input');
+        if (!button || !input) return;
+        const like = !input.value.trim() && !selectedChatPhoto;
+        if (button.dataset.mode === (like ? 'like' : 'send')) return;
+        button.dataset.mode = like ? 'like' : 'send';
+        button.setAttribute('aria-label', like ? 'Send a like' : 'Send message');
+        button.title = like ? 'Send a like' : 'Send';
+        button.innerHTML = like
+            ? '<span class="text-xl leading-none" aria-hidden="true">👍</span>'
+            : '<i data-lucide="send-horizontal" class="h-5 w-5"></i>';
+        if (!like) lucide.createIcons({ root: button });
+    }
+
+    // The message box grows with its text up to about five lines.
+    function autoSizeInput() {
+        const input = $('chat-message-input');
+        if (!input || input.tagName !== 'TEXTAREA') return;
+        input.style.height = 'auto';
+        input.style.height = `${Math.min(input.scrollHeight, 120)}px`;
     }
 
     async function sendMessage(event) {
@@ -580,13 +763,32 @@
         if (!user || !activeConversationId) return;
         const conversationId = activeConversationId;
         const input = $('chat-message-input');
-        const body = input.value.trim();
+        let body = input.value.trim();
         const photo = selectedChatPhoto;
-        if (!body && !photo) return;
-        const sendButton = $('chat-send-button');
-        const photoButton = $('chat-photo-button');
-        sendButton.disabled = true;
-        photoButton.disabled = true;
+        if (!body && !photo) {
+            // Only the thumbs-up button sends a like; Enter in an empty box does nothing.
+            if (event.submitter !== $('chat-send-button')) return;
+            body = '👍';
+        }
+
+        // Show the message straight away (Messenger-style), then save it.
+        const pending = {
+            id: `pending-${crypto.randomUUID()}`,
+            sender_id: user.id,
+            body,
+            image_path: null,
+            localPhotoUrl: photo ? URL.createObjectURL(photo) : null,
+            created_at: new Date().toISOString(),
+            pending: true
+        };
+        threadMessages.push(pending);
+        input.value = '';
+        autoSizeInput();
+        clearChatPhoto();
+        updateSendButton();
+        renderThread({ scroll: 'bottom' });
+        input.focus();
+
         try {
             let uploadedPath = null;
             if (photo) {
@@ -597,14 +799,15 @@
             }
             const { error } = await client.from('messages').insert({ conversation_id: conversationId, sender_id: user.id, body, image_path: uploadedPath });
             if (error) throw error;
-            input.value = '';
-            clearChatPhoto();
-            await Promise.all([loadConversations(), loadMessages(conversationId)]);
+            threadMessages = threadMessages.filter(message => message !== pending);
+            if (pending.localPhotoUrl) URL.revokeObjectURL(pending.localPhotoUrl);
+            await loadConversations();
+            if (activeConversationId === conversationId) await loadMessages(conversationId, { scroll: 'bottom' });
         } catch (error) {
+            pending.pending = false;
+            pending.failed = true;
+            if (activeConversationId === conversationId) renderThread();
             reportError(`Unable to send your message: ${error.message}`);
-        } finally {
-            sendButton.disabled = false;
-            photoButton.disabled = false;
         }
     }
 
@@ -685,6 +888,15 @@
                 }
             });
             $('chat-message-form').addEventListener('submit', sendMessage);
+            const messageInput = $('chat-message-input');
+            messageInput.addEventListener('input', () => { autoSizeInput(); updateSendButton(); });
+            // Enter sends, Shift+Enter starts a new line (IME composition is left alone).
+            messageInput.addEventListener('keydown', event => {
+                if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+                    event.preventDefault();
+                    if (messageInput.value.trim() || selectedChatPhoto) $('chat-message-form').requestSubmit();
+                }
+            });
             $('chat-photo-button').addEventListener('click', () => $('chat-photo-input').click());
             $('chat-photo-input').addEventListener('change', event => selectChatPhoto(event.target));
             $('chat-photo-clear').addEventListener('click', clearChatPhoto);

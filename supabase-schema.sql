@@ -87,6 +87,13 @@ update public.listings
 set image_urls = array[image_url]
 where image_url is not null and cardinality(image_urls) = 0;
 
+-- The owner sets the platform service & protection fee (percent of the rental subtotal) per listing.
+alter table public.listings
+    add column if not exists service_fee_pct numeric(5, 2) not null default 5;
+alter table public.listings drop constraint if exists listings_service_fee_pct_check;
+alter table public.listings
+    add constraint listings_service_fee_pct_check check (service_fee_pct between 0 and 100);
+
 create table if not exists public.booking_requests (
     id uuid primary key default gen_random_uuid(),
     listing_id uuid not null references public.listings (id) on delete cascade,
@@ -365,6 +372,7 @@ declare
     booking public.booking_requests%rowtype;
     daily_rate numeric(10, 2);
     security_deposit numeric(10, 2);
+    fee_pct numeric(5, 2);
 begin
     select * into change_request
     from public.booking_change_requests
@@ -403,8 +411,8 @@ begin
             raise exception 'The requested start date has already passed.';
         end if;
 
-        select price_php, deposit_php
-        into daily_rate, security_deposit
+        select price_php, deposit_php, service_fee_pct
+        into daily_rate, security_deposit, fee_pct
         from public.listings
         where id = booking.listing_id;
 
@@ -412,7 +420,7 @@ begin
         set start_date = change_request.new_start_date,
             end_date = change_request.new_end_date,
             days = greatest(change_request.new_end_date - change_request.new_start_date, 1),
-            total_php = round((daily_rate * greatest(change_request.new_end_date - change_request.new_start_date, 1) * 1.05) + security_deposit, 2)
+            total_php = round((daily_rate * greatest(change_request.new_end_date - change_request.new_start_date, 1) * (1 + fee_pct / 100)) + security_deposit, 2)
         where id = booking.id;
     end if;
 
@@ -439,6 +447,7 @@ declare
     booking public.booking_requests%rowtype;
     daily_rate numeric(10, 2);
     security_deposit numeric(10, 2);
+    fee_pct numeric(5, 2);
 begin
     select * into booking
     from public.booking_requests
@@ -467,8 +476,8 @@ begin
             raise exception 'The new return date cannot be in the past.';
         end if;
 
-        select price_php, deposit_php
-        into daily_rate, security_deposit
+        select price_php, deposit_php, service_fee_pct
+        into daily_rate, security_deposit, fee_pct
         from public.listings
         where id = booking.listing_id;
 
@@ -476,7 +485,7 @@ begin
         set start_date = p_start_date,
             end_date = p_end_date,
             days = greatest(p_end_date - p_start_date, 1),
-            total_php = round((daily_rate * greatest(p_end_date - p_start_date, 1) * 1.05) + security_deposit, 2)
+            total_php = round((daily_rate * greatest(p_end_date - p_start_date, 1) * (1 + fee_pct / 100)) + security_deposit, 2)
         where id = booking.id;
     end if;
 
@@ -675,9 +684,10 @@ as $$
 declare
     daily_rate numeric(10, 2);
     security_deposit numeric(10, 2);
+    fee_pct numeric(5, 2);
 begin
-    select price_php, deposit_php
-    into daily_rate, security_deposit
+    select price_php, deposit_php, service_fee_pct
+    into daily_rate, security_deposit, fee_pct
     from public.listings
     where id = new.listing_id
         and owner_id = new.owner_id
@@ -688,7 +698,7 @@ begin
     end if;
 
     new.days := greatest(new.end_date - new.start_date, 1);
-    new.total_php := round((daily_rate * new.days * 1.05) + security_deposit, 2);
+    new.total_php := round((daily_rate * new.days * (1 + fee_pct / 100)) + security_deposit, 2);
     return new;
 end;
 $$;
@@ -864,7 +874,7 @@ grant update (display_name) on public.profiles to authenticated;
 revoke all on public.listings from anon, authenticated;
 grant select on public.listings to anon, authenticated;
 grant insert, delete on public.listings to authenticated;
-grant update (name, category, price_php, deposit_php, available, location, specs, description, image_url, image_urls)
+grant update (name, category, price_php, deposit_php, service_fee_pct, available, location, specs, description, image_url, image_urls)
     on public.listings to authenticated;
 
 revoke all on public.booking_requests from anon, authenticated;
