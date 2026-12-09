@@ -39,7 +39,7 @@
     </script>
     <style>
         html {
-            scroll-padding-top: 112px;
+            scroll-padding-top: 144px;
         }
         :focus-visible {
             outline: 3px solid rgba(59, 130, 246, 0.45);
@@ -78,6 +78,8 @@
         html, body {
             max-width: 100%;
             overflow-x: hidden;
+            /* clip (unlike hidden) does not create a scroll container, so the sticky header keeps working. */
+            overflow-x: clip;
         }
         main, section, footer, article {
             min-width: 0;
@@ -169,7 +171,7 @@
         }
         @media (max-width: 639px) {
             html {
-                scroll-padding-top: 150px;
+                scroll-padding-top: 200px;
             }
             h2 {
                 font-size: clamp(1.25rem, 5vw, 1.5rem);
@@ -215,9 +217,85 @@
                 width: 6rem;
                 height: 6rem;
             }
-            #cart-drawer > section, #chat-drawer > section {
-                width: calc(100vw - 16px);
-                height: min(680px, calc(100dvh - 80px));
+            /* On phones the header scrolls away, so chat and cart open as a sheet pinned to the
+               visible screen instead of hanging off the header. The header's backdrop blur would make it
+               the containing block for fixed children, so it is turned off here. */
+            header.sticky {
+                backdrop-filter: none;
+                -webkit-backdrop-filter: none;
+                background-color: #ffffff;
+            }
+            #cart-drawer, #chat-drawer {
+                position: fixed;
+                top: 8px;
+                left: 8px;
+                right: 8px;
+                margin-top: 0;
+                z-index: 60;
+            }
+            #cart-drawer > section, #chat-drawer > section,
+            #chat-panel.is-expanded {
+                width: 100%;
+                height: calc(100dvh - 16px);
+            }
+            /* Phones: slightly larger cart and profile buttons. */
+            #nav-cart-btn, #nav-profile {
+                width: 46px;
+                height: 46px;
+                min-width: 46px;
+                min-height: 46px;
+            }
+            #nav-cart-btn > span:first-child, #profile-button-avatar {
+                width: 42px;
+                height: 42px;
+            }
+            #nav-cart-btn > span:first-child svg {
+                width: 20px;
+                height: 20px;
+            }
+            #profile-button-avatar {
+                font-size: 16px;
+            }
+            /* Phones: chat leaves the header and floats in the lower-right corner. */
+            #chat-menu-container {
+                position: fixed;
+                right: 16px;
+                bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+                z-index: 45;
+            }
+            body:has(#floating-compare-bar:not(.hidden)) #chat-menu-container {
+                bottom: calc(150px + env(safe-area-inset-bottom, 0px));
+            }
+            #nav-chat-btn {
+                width: 56px;
+                height: 56px;
+                min-width: 56px;
+                min-height: 56px;
+                background-color: #2563eb;
+                box-shadow: 0 10px 25px -5px rgba(37, 99, 235, 0.45), 0 8px 10px -6px rgba(15, 23, 42, 0.2);
+            }
+            #nav-chat-btn:hover {
+                background-color: #1d4ed8;
+            }
+            #nav-chat-btn > span:first-child {
+                width: 56px;
+                height: 56px;
+                background-color: transparent;
+            }
+            #nav-chat-btn > span:first-child svg {
+                width: 24px;
+                height: 24px;
+                color: #ffffff;
+            }
+            #chat-badge {
+                top: -2px;
+                right: -2px;
+                bottom: auto;
+                min-width: 20px;
+                min-height: 20px;
+                font-size: 11px;
+                border-width: 2px;
+                background-color: #e11d48;
             }
         }
         @media (max-width: 480px) {
@@ -893,7 +971,7 @@
                     </div>
                     <div>
                         <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Daily Rental Price (PHP ₱) *</label>
-                        <input type="number" id="new-item-price" required min="50" step="10" placeholder="e.g., 850" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-500 outline-none">
+                        <input type="number" id="new-item-price" required min="1" step="any" placeholder="e.g., 850" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-500 outline-none">
                     </div>
                 </div>
 
@@ -3983,8 +4061,8 @@
             const imageFile = document.getElementById('new-item-photo').files[0];
             const submitButton = document.getElementById('new-listing-submit');
 
-            if (!Number.isFinite(pricePHP) || pricePHP < 50) {
-                showAppStatus('Enter a valid daily price of at least PHP 50.', 'error');
+            if (!Number.isFinite(pricePHP) || pricePHP < 1) {
+                showAppStatus('Enter a valid daily price of at least PHP 1.', 'error');
                 return;
             }
             if (!imageFile && customImage && !/^https:\/\//i.test(customImage)) {

@@ -20,7 +20,7 @@ create table if not exists public.listings (
         'Musical Instruments & Studio Gear',
         'Medical & Mobility Aids'
     )),
-    price_php numeric(10, 2) not null check (price_php >= 50),
+    price_php numeric(10, 2) not null check (price_php >= 1),
     deposit_php numeric(10, 2) not null default 0 check (deposit_php >= 0),
     available boolean not null default true,
     location text not null check (char_length(location) between 1 and 160),
@@ -31,6 +31,9 @@ create table if not exists public.listings (
 );
 
 alter table public.listings drop constraint if exists listings_category_check;
+alter table public.listings drop constraint if exists listings_price_php_check;
+alter table public.listings
+    add constraint listings_price_php_check check (price_php >= 1);
 
 update public.listings
 set category = case category

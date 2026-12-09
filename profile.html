@@ -164,7 +164,7 @@
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
                         <label for="edit-listing-price" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700">Daily price (PHP)</label>
-                        <input id="edit-listing-price" type="number" required min="50" step="0.01" class="min-h-11 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-brand-500 focus:outline-none">
+                        <input id="edit-listing-price" type="number" required min="1" step="any" class="min-h-11 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-brand-500 focus:outline-none">
                     </div>
                     <div>
                         <label for="edit-listing-deposit" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700">Security deposit (PHP)</label>
@@ -479,8 +479,8 @@
             saveButton.textContent = 'Saving…';
 
             try {
-                if (!name || !location || !description || !Number.isFinite(price) || price < 50 || !Number.isFinite(deposit) || deposit < 0) {
-                    throw new Error('Add a name, location, and description, plus a daily price of at least PHP 50 and a non-negative deposit.');
+                if (!name || !location || !description || !Number.isFinite(price) || price < 1 || !Number.isFinite(deposit) || deposit < 0) {
+                    throw new Error('Add a name, location, and description, plus a daily price of at least PHP 1 and a non-negative deposit.');
                 }
 
                 if (imageFile) {
