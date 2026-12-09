@@ -3,7 +3,7 @@
 // The first photo is the cover shown on cards.
 (function () {
     const MAX_PHOTOS = 10;
-    const MAX_BYTES = 5 * 1024 * 1024;
+    const MAX_BYTES = 10 * 1024 * 1024;
     const BUCKET = 'listing-images';
     const EXTENSION_BY_TYPE = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 
@@ -42,7 +42,7 @@
             const urls = [];
             for (const file of files) {
                 const extension = EXTENSION_BY_TYPE[file.type];
-                if (!extension || file.size > MAX_BYTES) throw new Error(`"${file.name}" must be a JPEG, PNG or WebP photo up to 5 MB.`);
+                if (!extension || file.size > MAX_BYTES) throw new Error(`"${file.name}" must be a JPEG, PNG or WebP photo up to 10 MB.`);
                 const path = `${userId}/${crypto.randomUUID()}.${extension}`;
                 const { error } = await client.storage.from(BUCKET).upload(path, file, {
                     cacheControl: '3600',
@@ -121,7 +121,7 @@
                     break;
                 }
                 if (!EXTENSION_BY_TYPE[file.type] || file.size > MAX_BYTES) {
-                    problems.push(`"${file.name}" was skipped: use a JPEG, PNG or WebP photo up to 5 MB.`);
+                    problems.push(`"${file.name}" was skipped: use a JPEG, PNG or WebP photo up to 10 MB.`);
                     continue;
                 }
                 this.photos.push({ file, previewUrl: URL.createObjectURL(file) });
@@ -175,7 +175,7 @@
                 </label>` : '';
             this.container.innerHTML = `
                 <div class="grid grid-cols-3 gap-2 sm:grid-cols-5">${tiles}${addTile}</div>
-                <p class="mt-2 text-xs text-slate-500">${this.photos.length} of ${MAX_PHOTOS} photos · JPEG, PNG or WebP up to 5 MB each. The first photo is the cover.</p>`;
+                <p class="mt-2 text-xs text-slate-500">${this.photos.length} of ${MAX_PHOTOS} photos · JPEG, PNG or WebP up to 10 MB each. The first photo is the cover.</p>`;
             this.onChange(this);
         }
     }

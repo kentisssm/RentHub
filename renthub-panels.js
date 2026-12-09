@@ -4,7 +4,7 @@
 // Expects the #chat-drawer / #cart-drawer markup, supabase-js and lucide.
 (function () {
     const CHAT_PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
-    const CHAT_PHOTO_MAX_BYTES = 5 * 1024 * 1024;
+    const CHAT_PHOTO_MAX_BYTES = 10 * 1024 * 1024;
 
     let client = null;
     let user = null;
@@ -710,7 +710,7 @@
         input.value = '';
         if (!file) return;
         if (!CHAT_PHOTO_TYPES.includes(file.type)) return reportError('Choose a JPG, PNG, WebP or GIF photo.');
-        if (file.size > CHAT_PHOTO_MAX_BYTES) return reportError('That photo is larger than 5 MB. Choose a smaller one.');
+        if (file.size > CHAT_PHOTO_MAX_BYTES) return reportError('That photo is larger than 10 MB. Choose a smaller one.');
         clearChatPhoto();
         selectedChatPhoto = file;
         chatPhotoPreviewUrl = URL.createObjectURL(file);

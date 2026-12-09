@@ -914,7 +914,7 @@ values (
     'listing-images',
     'listing-images',
     true,
-    5242880,
+    10485760,
     array['image/jpeg', 'image/png', 'image/webp']
 )
 on conflict (id) do update
@@ -930,7 +930,7 @@ values (
     'chat-images',
     'chat-images',
     false,
-    5242880,
+    10485760,
     array['image/jpeg', 'image/png', 'image/webp', 'image/gif']
 )
 on conflict (id) do update
@@ -988,12 +988,17 @@ create table if not exists public.profile_documents (
     file_path text not null,
     width integer not null check (width between 1 and 4000),
     height integer not null check (height between 1 and 4000),
-    size_bytes integer not null check (size_bytes between 1 and 2097152),
+    size_bytes integer not null check (size_bytes between 1 and 10485760),
     status text not null default 'pending' check (status in ('pending', 'approved', 'rejected')),
     updated_at timestamptz not null default now(),
     primary key (user_id, kind),
     check (file_path = user_id::text || '/' || kind || '.png')
 );
+
+-- Profile photos may be up to 10 MB (tables created before this keep the old 2 MB check otherwise).
+alter table public.profile_documents drop constraint if exists profile_documents_size_bytes_check;
+alter table public.profile_documents
+    add constraint profile_documents_size_bytes_check check (size_bytes between 1 and 10485760);
 
 create or replace function public.reset_profile_document_review()
 returns trigger
@@ -1055,7 +1060,7 @@ values (
     'profile-documents',
     'profile-documents',
     false,
-    2097152,
+    10485760,
     array['image/png']
 )
 on conflict (id) do update
@@ -1240,7 +1245,7 @@ values (
     'identity-documents',
     'identity-documents',
     false,
-    5242880,
+    10485760,
     array['image/jpeg', 'image/png', 'image/webp']
 )
 on conflict (id) do update

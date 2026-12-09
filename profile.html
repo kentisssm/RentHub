@@ -457,7 +457,7 @@
                             <div data-kyc-side="front"></div>
                             <div data-kyc-side="back"></div>
                         </div>
-                        <p class="mt-2 text-xs text-slate-500">JPEG, PNG or WebP up to 5 MB each. Make sure all four corners are visible and the text is sharp, with no glare.</p>
+                        <p class="mt-2 text-xs text-slate-500">JPEG, PNG or WebP up to 10 MB each. Make sure all four corners are visible and the text is sharp, with no glare.</p>
                     </fieldset>
 
                     <label class="mt-6 flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
@@ -1039,8 +1039,8 @@
             photo: {
                 title: 'Photo',
                 icon: 'user-round',
-                rules: 'PNG only, up to 2 MB. Best size: 1200 × 1200 px, a square photo. Allowed: 300 to 4000 px on each side, roughly square.',
-                maxBytes: 2 * 1024 * 1024,
+                rules: 'PNG only, up to 10 MB. Best size: 1200 × 1200 px, a square photo. Allowed: 300 to 4000 px on each side, roughly square.',
+                maxBytes: 10 * 1024 * 1024,
                 previewClass: 'h-36 w-36',
                 check(width, height) {
                     if (width < 300 || height < 300 || width > 4000 || height > 4000) return 'The photo must be 300 to 4000 px on each side.';
@@ -1483,7 +1483,7 @@
 
         // --- Identity verification: legal information + valid ID, checked by a reviewer ---
         const kycBucket = 'identity-documents';
-        const kycMaxBytes = 5 * 1024 * 1024;
+        const kycMaxBytes = 10 * 1024 * 1024;
         const kycExtensionByType = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
         const kycFields = {
             first_name: 'kyc-first-name', middle_name: 'kyc-middle-name', last_name: 'kyc-last-name', suffix: 'kyc-suffix',
@@ -1557,7 +1557,7 @@
         function chooseKycFile(side, file) {
             if (!file) return;
             if (!kycExtensionByType[file.type] || file.size > kycMaxBytes) {
-                showKycError('ID photos must be JPEG, PNG or WebP files up to 5 MB.');
+                showKycError('ID photos must be JPEG, PNG or WebP files up to 10 MB.');
                 return;
             }
             if (kycChosen[side]?.previewUrl) URL.revokeObjectURL(kycChosen[side].previewUrl);

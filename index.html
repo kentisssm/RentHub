@@ -859,10 +859,6 @@
                     <span>Available Now Only</span>
                 </label>
                 <span class="inline-flex h-10 items-center gap-1.5 rounded-full bg-slate-200/70 px-3.5 text-xs font-bold text-slate-700" id="results-count">0 items</span>
-                <button id="clear-filters-btn" type="button" onclick="resetFilters()" class="hidden h-10 items-center gap-1.5 rounded-full border border-slate-200 bg-white pl-3 pr-3.5 text-sm font-semibold text-slate-600 shadow-sm hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700" style="min-height:2.5rem">
-                    <i data-lucide="x" class="h-4 w-4"></i>
-                    <span>Clear filters</span>
-                </button>
             </div>
         </div>
 
@@ -2401,10 +2397,6 @@
             document.getElementById('catalog-subtitle').textContent = searchQuery.trim()
                 ? `Results for "${searchQuery.trim()}"`
                 : 'Listings posted by RentHub members.';
-            const hasActiveFilters = selectedCategory !== 'All' || searchQuery.trim().length > 0 || onlyAvailable;
-            const clearFiltersButton = document.getElementById('clear-filters-btn');
-            clearFiltersButton.classList.toggle('hidden', !hasActiveFilters);
-            clearFiltersButton.classList.toggle('inline-flex', hasActiveFilters);
             updateClearSearchButtons();
 
             if (filtered.length === 0) {
