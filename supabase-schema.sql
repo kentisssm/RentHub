@@ -80,6 +80,27 @@ create table if not exists public.booking_requests (
     check (renter_id <> owner_id)
 );
 
+-- A renter asks the owner to cancel a booking or move it to new dates; the owner accepts or declines.
+create table if not exists public.booking_change_requests (
+    id uuid primary key default gen_random_uuid(),
+    booking_id uuid not null references public.booking_requests (id) on delete cascade,
+    renter_id uuid not null references public.profiles (id) on delete cascade,
+    owner_id uuid not null references public.profiles (id) on delete cascade,
+    kind text not null check (kind in ('cancel', 'modify')),
+    new_start_date date,
+    new_end_date date,
+    note text not null default '' check (char_length(note) <= 500),
+    status text not null default 'pending' check (status in ('pending', 'accepted', 'declined')),
+    created_at timestamptz not null default now(),
+    responded_at timestamptz,
+    check (kind = 'cancel' or (new_start_date is not null and new_end_date is not null and new_end_date > new_start_date))
+);
+
+create unique index if not exists booking_change_requests_one_pending_idx
+on public.booking_change_requests (booking_id) where status = 'pending';
+create index if not exists booking_change_requests_owner_status_idx
+on public.booking_change_requests (owner_id, status, created_at desc);
+
 create table if not exists public.rental_reviews (
     id uuid primary key default gen_random_uuid(),
     booking_id uuid not null unique references public.booking_requests (id) on delete cascade,
@@ -240,6 +261,143 @@ create trigger set_conversation_last_message_after_insert
 after insert on public.messages
 for each row execute function public.set_conversation_last_message();
 
+-- The owner accepts or declines a change request. Accepting cancels the booking or moves it to the
+-- new dates (recalculating days and total); the date-availability trigger still blocks overlaps.
+create or replace function public.respond_to_booking_change(p_request_id uuid, p_accept boolean)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+    change_request public.booking_change_requests%rowtype;
+    booking public.booking_requests%rowtype;
+    daily_rate numeric(10, 2);
+    security_deposit numeric(10, 2);
+begin
+    select * into change_request
+    from public.booking_change_requests
+    where id = p_request_id
+    for update;
+
+    if not found or change_request.owner_id <> (select auth.uid()) then
+        raise exception 'This change request could not be found.';
+    end if;
+    if change_request.status <> 'pending' then
+        raise exception 'This change request has already been answered.';
+    end if;
+
+    if not p_accept then
+        update public.booking_change_requests
+        set status = 'declined', responded_at = now()
+        where id = change_request.id;
+        return;
+    end if;
+
+    select * into booking
+    from public.booking_requests
+    where id = change_request.booking_id
+    for update;
+
+    if not found or booking.status not in ('pending', 'accepted') then
+        raise exception 'This booking is no longer active.';
+    end if;
+
+    if change_request.kind = 'cancel' then
+        update public.booking_requests
+        set status = 'cancelled'
+        where id = booking.id;
+    else
+        if change_request.new_start_date < current_date then
+            raise exception 'The requested start date has already passed.';
+        end if;
+
+        select price_php, deposit_php
+        into daily_rate, security_deposit
+        from public.listings
+        where id = booking.listing_id;
+
+        update public.booking_requests
+        set start_date = change_request.new_start_date,
+            end_date = change_request.new_end_date,
+            days = change_request.new_end_date - change_request.new_start_date,
+            total_php = round((daily_rate * (change_request.new_end_date - change_request.new_start_date) * 1.05) + security_deposit, 2)
+        where id = booking.id;
+    end if;
+
+    update public.booking_change_requests
+    set status = 'accepted', responded_at = now()
+    where id = change_request.id;
+end;
+$$;
+
+-- The owner cancels an active booking or moves it to new dates directly.
+-- An ongoing rental may keep its (past) start date, e.g. to extend the return date.
+create or replace function public.owner_change_booking(
+    p_booking_id uuid,
+    p_cancel boolean,
+    p_start_date date default null,
+    p_end_date date default null
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+    booking public.booking_requests%rowtype;
+    daily_rate numeric(10, 2);
+    security_deposit numeric(10, 2);
+begin
+    select * into booking
+    from public.booking_requests
+    where id = p_booking_id
+    for update;
+
+    if not found or booking.owner_id <> (select auth.uid()) then
+        raise exception 'This booking could not be found.';
+    end if;
+    if booking.status not in ('pending', 'accepted') or booking.end_date <= current_date then
+        raise exception 'This booking is no longer active.';
+    end if;
+
+    if p_cancel then
+        update public.booking_requests
+        set status = 'cancelled'
+        where id = booking.id;
+    else
+        if p_start_date is null or p_end_date is null or p_end_date <= p_start_date then
+            raise exception 'Choose a return date after the start date.';
+        end if;
+        if p_start_date < current_date and p_start_date <> booking.start_date then
+            raise exception 'The new start date cannot be in the past.';
+        end if;
+        if p_end_date <= current_date then
+            raise exception 'The new return date must be after today.';
+        end if;
+
+        select price_php, deposit_php
+        into daily_rate, security_deposit
+        from public.listings
+        where id = booking.listing_id;
+
+        update public.booking_requests
+        set start_date = p_start_date,
+            end_date = p_end_date,
+            days = p_end_date - p_start_date,
+            total_php = round((daily_rate * (p_end_date - p_start_date) * 1.05) + security_deposit, 2)
+        where id = booking.id;
+    end if;
+
+    -- A renter request still waiting on this booking is settled by the owner's action.
+    update public.booking_change_requests
+    set status = case when p_cancel and kind = 'cancel' then 'accepted' else 'declined' end,
+        responded_at = now()
+    where booking_id = booking.id
+        and status = 'pending';
+end;
+$$;
+
 create or replace function public.create_profile_for_new_user()
 returns trigger
 language plpgsql
@@ -313,6 +471,7 @@ alter table public.booking_requests enable row level security;
 alter table public.rental_reviews enable row level security;
 alter table public.conversations enable row level security;
 alter table public.messages enable row level security;
+alter table public.booking_change_requests enable row level security;
 
 drop policy if exists "Public can view profile names" on public.profiles;
 create policy "Public can view profile names"
@@ -444,6 +603,29 @@ with check (
     )
 );
 
+drop policy if exists "Participants can view booking change requests" on public.booking_change_requests;
+create policy "Participants can view booking change requests"
+on public.booking_change_requests for select to authenticated
+using (renter_id = (select auth.uid()) or owner_id = (select auth.uid()));
+
+drop policy if exists "Renters can request booking changes" on public.booking_change_requests;
+create policy "Renters can request booking changes"
+on public.booking_change_requests for insert to authenticated
+with check (
+    renter_id = (select auth.uid())
+    and status = 'pending'
+    and (kind = 'cancel' or new_start_date >= current_date)
+    and exists (
+        select 1
+        from public.booking_requests
+        where booking_requests.id = booking_change_requests.booking_id
+            and booking_requests.renter_id = booking_change_requests.renter_id
+            and booking_requests.owner_id = booking_change_requests.owner_id
+            and booking_requests.status in ('pending', 'accepted')
+            and booking_requests.end_date > current_date
+    )
+);
+
 revoke all on public.profiles from anon, authenticated;
 grant select on public.profiles to anon, authenticated;
 grant update (display_name) on public.profiles to authenticated;
@@ -470,6 +652,13 @@ revoke all on function public.get_currently_rented_listing_ids() from public;
 grant execute on function public.get_currently_rented_listing_ids() to anon, authenticated;
 revoke all on function public.is_listing_available_for_dates(uuid, date, date) from public;
 grant execute on function public.is_listing_available_for_dates(uuid, date, date) to anon, authenticated;
+revoke all on public.booking_change_requests from anon, authenticated;
+grant select on public.booking_change_requests to authenticated;
+grant insert (booking_id, renter_id, owner_id, kind, new_start_date, new_end_date, note) on public.booking_change_requests to authenticated;
+revoke all on function public.respond_to_booking_change(uuid, boolean) from public;
+grant execute on function public.respond_to_booking_change(uuid, boolean) to authenticated;
+revoke all on function public.owner_change_booking(uuid, boolean, date, date) from public;
+grant execute on function public.owner_change_booking(uuid, boolean, date, date) to authenticated;
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values (

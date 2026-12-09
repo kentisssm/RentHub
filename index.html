@@ -927,6 +927,37 @@
     <!-- ===================================================================== -->
     <!-- SLIDE-OVER DRAWER: MY BOOKINGS / ACTIVE RESERVATIONS                  -->
     <!-- ===================================================================== -->
+    <div id="change-request-modal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="change-request-title">
+        <form id="change-request-form" onsubmit="submitChangeRequest(event)" class="w-full max-w-md space-y-4 rounded-2xl bg-white p-5 shadow-2xl">
+            <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                    <h3 id="change-request-title" class="text-lg font-bold text-slate-900">Request changes</h3>
+                    <p id="change-request-subtitle" class="mt-0.5 text-xs text-slate-500"></p>
+                </div>
+                <button type="button" onclick="closeChangeRequestModal()" class="flex h-9 w-9 min-h-9 min-w-9 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="Close">
+                    <i data-lucide="x" class="h-5 w-5"></i>
+                </button>
+            </div>
+            <div id="change-request-dates" class="grid grid-cols-2 gap-3">
+                <label class="text-xs font-semibold text-slate-600">New start date
+                    <input id="change-request-start" type="date" onchange="const end = document.getElementById('change-request-end'); end.min = this.value; if (end.value && end.value <= this.value) end.value = '';" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900">
+                </label>
+                <label class="text-xs font-semibold text-slate-600">New return date
+                    <input id="change-request-end" type="date" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900">
+                </label>
+            </div>
+            <label class="block text-xs font-semibold text-slate-600">
+                <span id="change-request-note-label">Note to the owner (optional)</span>
+                <textarea id="change-request-note" maxlength="500" rows="3" class="mt-1 w-full resize-y rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900"></textarea>
+            </label>
+            <p id="change-request-error" class="hidden rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800"></p>
+            <div class="flex justify-end gap-2">
+                <button type="button" onclick="closeChangeRequestModal()" class="min-h-10 rounded-lg border border-slate-200 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">Back</button>
+                <button id="change-request-submit" type="submit" class="min-h-10 rounded-lg bg-brand-600 px-4 text-sm font-bold text-white hover:bg-brand-700">Send request</button>
+            </div>
+        </form>
+    </div>
+
     <div id="bookings-drawer" class="fixed inset-0 z-50 hidden justify-end bg-slate-900/60 backdrop-blur-sm">
         <div class="bg-white w-full max-w-md h-full shadow-2xl flex flex-col justify-between overflow-hidden">
             <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
@@ -1595,6 +1626,7 @@
                 showAppStatus(`Rental reviews are unavailable: ${reviewsError.message}. Apply the latest supabase-schema.sql to enable reviews.`, 'error');
             }
             const reviewsByBooking = new Map((reviews || []).map(review => [review.booking_id, review]));
+            const changesByBooking = await loadLatestChangeRequests('renter_id');
             userBookings = data.map(request => ({
                 bookingId: request.id,
                 itemId: request.listing_id,
@@ -1607,10 +1639,30 @@
                 totalPHP: Number(request.total_php),
                 handover: request.handover,
                 status: request.status,
-                review: reviewsByBooking.get(request.id) || null
+                review: reviewsByBooking.get(request.id) || null,
+                changeRequest: changesByBooking.get(request.id) || null
             }));
             updateActiveRentalsBadge();
             if (!document.getElementById('bookings-drawer').classList.contains('hidden')) renderBookingsDrawer();
+        }
+
+        // Latest cancel/change request per booking, for the renter or owner side.
+        // Returns an empty map if the table isn't there yet (schema not re-applied).
+        async function loadLatestChangeRequests(roleColumn) {
+            const { data, error } = await window.rentHubSupabase
+                .from('booking_change_requests')
+                .select('id, booking_id, kind, new_start_date, new_end_date, note, status, created_at, responded_at')
+                .eq(roleColumn, currentUser.id)
+                .order('created_at', { ascending: false });
+            if (error) {
+                console.warn('Booking change requests unavailable:', error.message);
+                return new Map();
+            }
+            const latest = new Map();
+            (data || []).forEach(change => {
+                if (!latest.has(change.booking_id)) latest.set(change.booking_id, change);
+            });
+            return latest;
         }
 
         async function updateOwnerRequestCount() {
@@ -1622,7 +1674,12 @@
                 .eq('owner_id', currentUser.id)
                 .eq('status', 'pending');
             if (error) throw error;
-            pendingOwnerRequestCount = count || 0;
+            const { count: changeCount, error: changeError } = await window.rentHubSupabase
+                .from('booking_change_requests')
+                .select('id', { count: 'exact', head: true })
+                .eq('owner_id', currentUser.id)
+                .eq('status', 'pending');
+            pendingOwnerRequestCount = (count || 0) + (changeError ? 0 : changeCount || 0);
             updateActiveRentalsBadge();
         }
 
@@ -2277,6 +2334,48 @@
                 });
         }
 
+        // Owner deletes one of their listings from the marketplace (bookings, reviews and chats cascade).
+        async function deleteOwnListing(itemId) {
+            if (!requireSignIn('delete a listing')) return;
+            const item = rentalItems.find(listing => listing.id === itemId);
+            if (!item?.backendListingId || item.ownerId !== currentUser.id) return;
+            const booked = currentlyRentedListingIds.has(String(item.backendListingId));
+            const warning = booked
+                ? `"${item.name}" is currently booked. Deleting it also removes that booking and its chats.\n\nDelete it permanently?`
+                : `Delete "${item.name}" permanently? Its bookings, reviews and chats will be removed too.`;
+            if (!window.confirm(warning)) return;
+            try {
+                const { error } = await window.rentHubSupabase
+                    .from('listings')
+                    .delete()
+                    .eq('id', item.backendListingId)
+                    .eq('owner_id', currentUser.id);
+                if (error) throw error;
+                const imagePath = getOwnedListingImagePath(item.image);
+                if (imagePath) {
+                    const { error: imageError } = await window.rentHubSupabase.storage.from('listing-images').remove([imagePath]);
+                    if (imageError) showAppStatus(`Listing deleted, but its photo could not be removed: ${imageError.message}`, 'error');
+                }
+                compareIds = compareIds.filter(id => id !== item.id);
+                updateCompareUI();
+                await loadSharedListings();
+            } catch (error) {
+                showAppStatus(`Unable to delete this listing: ${error.message}`, 'error');
+            }
+        }
+
+        function getOwnedListingImagePath(imageUrl) {
+            try {
+                const url = new URL(imageUrl);
+                const prefix = '/storage/v1/object/public/listing-images/';
+                if (!url.pathname.startsWith(prefix)) return null;
+                const path = decodeURIComponent(url.pathname.slice(prefix.length));
+                return path.startsWith(`${currentUser.id}/`) ? path : null;
+            } catch {
+                return null;
+            }
+        }
+
         // Finds (or creates) the renter's conversation with an owner about one listing, then opens it.
         // Returns true when the conversation is open.
         async function openConversationWithOwner(listingId, ownerId) {
@@ -2321,7 +2420,9 @@
             const reference = `#${booking.bookingId.slice(0, 8)} (${booking.itemName}, ${booking.startDate} → ${booking.endDate})`;
             const draft = purpose === 'cancel'
                 ? `Hi ${booking.owner}, I'd like to cancel my rental ${reference}. Could you please cancel it on your side?`
-                : `Hi ${booking.owner}, I'd like to change my rental ${reference}. Could we update it to: `;
+                : purpose === 'modify'
+                    ? `Hi ${booking.owner}, I'd like to change my rental ${reference}. Could we update it to: `
+                    : `Hi ${booking.owner}, about my rental ${reference}: `;
             closeBookingsDrawer();
             try {
                 const opened = await openConversationWithOwner(booking.itemId, booking.ownerId);
@@ -2510,6 +2611,16 @@
                                 <span>${item.isSample ? 'Example' : isOwnListing ? 'Your listing' : availableNow ? 'Request to rent' : escapeHTML(unavailableLabel(item))}</span>
                                 <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
                             </button>
+                            ${isOwnListing ? `
+                            <div class="grid grid-cols-2 gap-2">
+                                <a href="profile.html" class="inline-flex min-h-10 items-center justify-center rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100">
+                                    <i data-lucide="pencil" class="mr-1 inline h-3.5 w-3.5"></i>Edit
+                                </a>
+                                <button type="button" onclick="deleteOwnListing('${escapeHTML(item.id)}')" class="min-h-10 rounded-lg border border-rose-200 bg-white px-2 text-xs font-semibold text-rose-600 transition-colors hover:bg-rose-50">
+                                    <i data-lucide="trash-2" class="mr-1 inline h-3.5 w-3.5"></i>Delete
+                                </button>
+                            </div>
+                            ` : `
                             <div class="grid grid-cols-2 gap-2">
                                 <button type="button" onclick="toggleCartItem('${escapeHTML(item.backendListingId || '')}')" ${canAddToCart ? '' : 'disabled'} class="min-h-10 rounded-lg border px-2 text-xs font-semibold transition-colors ${canAddToCart ? inCart ? 'border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100' : 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400'}">
                                     <i data-lucide="${inCart ? 'check' : 'shopping-cart'}" class="mr-1 inline h-3.5 w-3.5"></i>${inCart ? 'In Cart' : 'Add to Cart'}
@@ -2518,6 +2629,7 @@
                                     <i data-lucide="message-circle" class="mr-1 inline h-3.5 w-3.5"></i>Message
                                 </button>
                             </div>
+                            `}
                         </div>
                     </article>
                 `;
@@ -2979,7 +3091,11 @@
                 .order('created_at', { ascending: false });
             if (error) throw error;
 
-            ownerRequests = data;
+            const changesByBooking = await loadLatestChangeRequests('owner_id');
+            const priority = request => request.changeRequest?.status === 'pending' ? 0 : request.status === 'pending' ? 1 : 2;
+            ownerRequests = data
+                .map(request => ({ ...request, changeRequest: changesByBooking.get(request.id) || null }))
+                .sort((a, b) => priority(a) - priority(b));
             renderOwnerRequests();
         }
 
@@ -3002,8 +3118,12 @@
                     pending: 'Needs your confirmation',
                     accepted: 'Accepted',
                     declined: 'Declined',
-                    cancelled: 'Cancelled by renter'
+                    cancelled: 'Cancelled'
                 };
+                const change = request.changeRequest;
+                const changeDays = change?.kind === 'modify'
+                    ? Math.round((new Date(`${change.new_end_date}T00:00:00Z`) - new Date(`${change.new_start_date}T00:00:00Z`)) / 86400000)
+                    : 0;
                 const statusClass = request.status === 'pending'
                     ? 'text-amber-700 bg-amber-100'
                     : request.status === 'accepted'
@@ -3029,6 +3149,29 @@
                             </div>
                         </div>
                         <p class="mt-3 text-xs text-slate-600">Handover: ${escapeHTML(request.handover)}</p>
+                        ${change?.status === 'pending' ? `
+                            <div class="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm">
+                                <p class="font-bold text-amber-900">${change.kind === 'cancel' ? 'The renter asks to cancel this rental' : 'The renter asks to change the dates'}</p>
+                                ${change.kind === 'modify' ? `<p class="mt-1 text-amber-900">New dates: <span class="font-semibold">${escapeHTML(change.new_start_date)} – ${escapeHTML(change.new_end_date)}</span> (${changeDays} day${changeDays === 1 ? '' : 's'})</p>` : ''}
+                                ${change.note ? `<p class="mt-1 whitespace-pre-wrap break-words text-xs text-amber-800">“${escapeHTML(change.note)}”</p>` : ''}
+                                <div class="mt-3 flex justify-end gap-2">
+                                    <button type="button" onclick="respondToChangeRequest('${escapeHTML(change.id)}', false)" class="min-h-10 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50">Decline</button>
+                                    <button type="button" onclick="respondToChangeRequest('${escapeHTML(change.id)}', true)" class="min-h-10 rounded-lg ${change.kind === 'cancel' ? 'bg-rose-600 hover:bg-rose-700' : 'bg-emerald-600 hover:bg-emerald-700'} px-3 text-xs font-bold text-white">${change.kind === 'cancel' ? 'Accept cancellation' : 'Accept new dates'}</button>
+                                </div>
+                            </div>
+                        ` : change && change.status !== 'pending' ? `
+                            <p class="mt-3 text-xs text-slate-500">You ${change.status} the renter's ${change.kind === 'cancel' ? 'cancellation' : 'date change'} request.</p>
+                        ` : ''}
+                        ${(request.status === 'pending' || request.status === 'accepted') && request.end_date > toDateInputValue(new Date()) ? `
+                            <div class="mt-3 grid grid-cols-2 gap-2">
+                                <button type="button" onclick="openOwnerChangeModal('${escapeHTML(request.id)}', 'modify')" class="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 hover:bg-slate-100">
+                                    <i data-lucide="calendar-cog" class="h-3.5 w-3.5"></i>Change dates
+                                </button>
+                                <button type="button" onclick="openOwnerChangeModal('${escapeHTML(request.id)}', 'cancel')" class="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-rose-200 bg-white px-2 text-xs font-semibold text-rose-600 hover:bg-rose-50">
+                                    <i data-lucide="calendar-x" class="h-3.5 w-3.5"></i>Cancel rental
+                                </button>
+                            </div>
+                        ` : ''}
                         ${request.status === 'pending' ? `
                             <div class="mt-4 flex justify-end gap-2">
                                 <button type="button" onclick="respondToBookingRequest('${escapeHTML(request.id)}', 'declined')" class="min-h-11 rounded-xl border border-slate-300 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">
@@ -3075,6 +3218,187 @@
             }
         }
 
+        // Owner accepts or declines a renter's cancel/change request (applied atomically in the database).
+        async function respondToChangeRequest(changeId, accept) {
+            if (!requireSignIn('respond to a change request')) return;
+            try {
+                const { error } = await window.rentHubSupabase.rpc('respond_to_booking_change', {
+                    p_request_id: changeId,
+                    p_accept: Boolean(accept)
+                });
+                if (error) throw error;
+            } catch (error) {
+                showAppStatus(`Unable to update this change request: ${error.message}`, 'error');
+            }
+            try {
+                await Promise.all([loadOwnerRequests(), updateOwnerRequestCount()]);
+                await refreshCurrentlyRentedListings();
+            } catch (refreshError) {
+                showAppStatus(`Your answer was saved, but the inbox could not refresh: ${refreshError.message}`, 'error');
+            }
+        }
+
+        // --- Renter: request a cancellation or new dates from the owner ---
+        let changeRequestContext = null;
+
+        function openChangeRequestModal(bookingId, kind) {
+            if (!requireSignIn('request a change to your rental')) return;
+            const booking = userBookings.find(item => item.bookingId === bookingId);
+            if (!booking || !['cancel', 'modify'].includes(kind)) return;
+            changeRequestContext = { bookingId, kind };
+            const isCancel = kind === 'cancel';
+            const today = toDateInputValue(new Date());
+            document.getElementById('change-request-title').textContent = isCancel ? 'Request cancellation' : 'Request new dates';
+            document.getElementById('change-request-subtitle').textContent =
+                `${booking.itemName} · ${booking.startDate} → ${booking.endDate}. ${booking.owner} will accept or decline.`;
+            document.getElementById('change-request-dates').classList.toggle('hidden', isCancel);
+            const startInput = document.getElementById('change-request-start');
+            const endInput = document.getElementById('change-request-end');
+            startInput.min = today;
+            startInput.value = booking.startDate >= today ? booking.startDate : today;
+            endInput.min = startInput.value;
+            endInput.value = booking.endDate;
+            startInput.required = !isCancel;
+            endInput.required = !isCancel;
+            document.getElementById('change-request-note-label').textContent = isCancel ? 'Reason (optional)' : 'Note to the owner (optional)';
+            document.getElementById('change-request-note').value = '';
+            document.getElementById('change-request-error').classList.add('hidden');
+            const submit = document.getElementById('change-request-submit');
+            submit.textContent = isCancel ? 'Send cancellation request' : 'Send date change request';
+            submit.className = `min-h-10 rounded-lg px-4 text-sm font-bold text-white ${isCancel ? 'bg-rose-600 hover:bg-rose-700' : 'bg-brand-600 hover:bg-brand-700'}`;
+            submit.disabled = false;
+            const modal = document.getElementById('change-request-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons({ root: modal });
+            (isCancel ? document.getElementById('change-request-note') : startInput).focus();
+        }
+
+        // Owner: change dates or cancel an active booking directly (same modal, owner mode).
+        function openOwnerChangeModal(bookingId, kind) {
+            if (!requireSignIn('manage this rental')) return;
+            const request = ownerRequests.find(item => item.id === bookingId);
+            if (!request || !['cancel', 'modify'].includes(kind)) return;
+            changeRequestContext = { bookingId, kind, role: 'owner' };
+            const isCancel = kind === 'cancel';
+            const today = toDateInputValue(new Date());
+            const renterName = request.renter?.display_name || 'The renter';
+            document.getElementById('change-request-title').textContent = isCancel ? 'Cancel this rental?' : 'Change rental dates';
+            document.getElementById('change-request-subtitle').textContent =
+                `${request.listing?.name || 'Listing'} · ${request.start_date} → ${request.end_date}. ${renterName} will see the update in My Rentals.`;
+            document.getElementById('change-request-dates').classList.toggle('hidden', isCancel);
+            const startInput = document.getElementById('change-request-start');
+            const endInput = document.getElementById('change-request-end');
+            // An ongoing rental can keep its original start date (e.g. to extend the return date).
+            startInput.min = request.start_date < today ? request.start_date : today;
+            startInput.value = request.start_date;
+            endInput.min = startInput.value;
+            endInput.value = request.end_date;
+            startInput.required = !isCancel;
+            endInput.required = !isCancel;
+            document.getElementById('change-request-note').closest('label').classList.add('hidden');
+            document.getElementById('change-request-error').classList.add('hidden');
+            const submit = document.getElementById('change-request-submit');
+            submit.textContent = isCancel ? 'Cancel rental' : 'Save new dates';
+            submit.className = `min-h-10 rounded-lg px-4 text-sm font-bold text-white ${isCancel ? 'bg-rose-600 hover:bg-rose-700' : 'bg-brand-600 hover:bg-brand-700'}`;
+            submit.disabled = false;
+            const modal = document.getElementById('change-request-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons({ root: modal });
+            (isCancel ? submit : startInput).focus();
+        }
+
+        async function submitOwnerChange() {
+            const { bookingId, kind } = changeRequestContext;
+            const request = ownerRequests.find(item => item.id === bookingId);
+            const errorBox = document.getElementById('change-request-error');
+            const showError = message => {
+                errorBox.textContent = message;
+                errorBox.classList.remove('hidden');
+            };
+            if (!request) return showError('This booking could not be found. Close this window and try again.');
+            const params = { p_booking_id: bookingId, p_cancel: kind === 'cancel' };
+            if (kind === 'modify') {
+                const start = document.getElementById('change-request-start').value;
+                const end = document.getElementById('change-request-end').value;
+                const today = toDateInputValue(new Date());
+                if (!start || !end || end <= start) return showError('Choose a return date after the start date.');
+                if (start < today && start !== request.start_date) return showError('The new start date cannot be in the past.');
+                if (end <= today) return showError('The new return date must be after today.');
+                if (start === request.start_date && end === request.end_date) return showError('Choose dates that differ from the current booking.');
+                params.p_start_date = start;
+                params.p_end_date = end;
+            }
+            const submit = document.getElementById('change-request-submit');
+            submit.disabled = true;
+            try {
+                const { error } = await window.rentHubSupabase.rpc('owner_change_booking', params);
+                if (error) throw error;
+                closeChangeRequestModal();
+                await Promise.all([loadOwnerRequests(), updateOwnerRequestCount()]);
+                await refreshCurrentlyRentedListings();
+            } catch (error) {
+                showError(`Unable to update this rental: ${error.message}`);
+                submit.disabled = false;
+            }
+        }
+
+        function closeChangeRequestModal() {
+            const modal = document.getElementById('change-request-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            document.getElementById('change-request-note').closest('label').classList.remove('hidden');
+            changeRequestContext = null;
+        }
+
+        async function submitChangeRequest(event) {
+            event.preventDefault();
+            if (!changeRequestContext || !requireSignIn('update this rental')) return;
+            if (changeRequestContext.role === 'owner') return submitOwnerChange();
+            const { bookingId, kind } = changeRequestContext;
+            const booking = userBookings.find(item => item.bookingId === bookingId);
+            const errorBox = document.getElementById('change-request-error');
+            const showError = message => {
+                errorBox.textContent = message;
+                errorBox.classList.remove('hidden');
+            };
+            if (!booking) return showError('This booking could not be found. Close this window and try again.');
+
+            const row = {
+                booking_id: bookingId,
+                renter_id: currentUser.id,
+                owner_id: booking.ownerId,
+                kind,
+                note: document.getElementById('change-request-note').value.trim()
+            };
+            if (kind === 'modify') {
+                const start = document.getElementById('change-request-start').value;
+                const end = document.getElementById('change-request-end').value;
+                if (!start || !end || end <= start) return showError('Choose a return date after the start date.');
+                if (start < toDateInputValue(new Date())) return showError('The new start date cannot be in the past.');
+                if (start === booking.startDate && end === booking.endDate) return showError('Choose dates that differ from your current booking.');
+                row.new_start_date = start;
+                row.new_end_date = end;
+            }
+
+            const submit = document.getElementById('change-request-submit');
+            submit.disabled = true;
+            try {
+                const { error } = await window.rentHubSupabase.from('booking_change_requests').insert(row);
+                if (error) {
+                    if (error.code === '23505') throw new Error('You already have a request waiting for the owner on this booking.');
+                    throw error;
+                }
+                closeChangeRequestModal();
+                await loadMyBookings();
+                renderBookingsDrawer();
+            } catch (error) {
+                showError(`Unable to send your request: ${error.message}`);
+                submit.disabled = false;
+            }
+        }
+
         async function cancelBooking(bookingId) {
             if (!requireSignIn('manage your reservations')) return;
 
@@ -3099,6 +3423,22 @@
             } catch (loadError) {
                 showAppStatus(`Unable to cancel the rental request: ${loadError.message}`, 'error');
             }
+        }
+
+        // Status line for the renter's latest cancel/change request on a booking.
+        function changeStatusHTML(booking) {
+            const change = booking.changeRequest;
+            if (!change) return '';
+            const what = change.kind === 'cancel'
+                ? 'cancellation'
+                : `date change to ${escapeHTML(change.new_start_date)} → ${escapeHTML(change.new_end_date)}`;
+            if (change.status === 'pending') {
+                return `<p class="rounded-lg bg-brand-50 px-3 py-2 text-xs font-medium text-brand-800">You requested a ${what}. Waiting for the owner to respond.</p>`;
+            }
+            if (change.status === 'declined') {
+                return `<p class="rounded-lg bg-slate-100 px-3 py-2 text-xs font-medium text-slate-700">The owner declined your ${what} request.</p>`;
+            }
+            return `<p class="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">The owner accepted your ${what} request.</p>`;
         }
 
         function renderBookingsDrawer() {
@@ -3159,17 +3499,23 @@
                             </button>
                         ` : ''}
                     </div>
-                    ${(b.status === 'pending' || b.status === 'accepted') && b.endDate > today ? `
+                    ${changeStatusHTML(b)}
+                    ${(b.status === 'pending' || b.status === 'accepted') && b.endDate > today && b.changeRequest?.status !== 'pending' ? `
                         <div class="grid ${b.status === 'accepted' ? 'grid-cols-2' : 'grid-cols-1'} gap-2">
-                            <button type="button" onclick="contactOwnerAboutBooking('${escapeHTML(b.bookingId)}', 'modify')" class="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 hover:bg-slate-100">
-                                <i data-lucide="calendar-cog" class="h-3.5 w-3.5"></i>Request changes
+                            <button type="button" onclick="openChangeRequestModal('${escapeHTML(b.bookingId)}', 'modify')" class="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 hover:bg-slate-100">
+                                <i data-lucide="calendar-cog" class="h-3.5 w-3.5"></i>Request new dates
                             </button>
                             ${b.status === 'accepted' ? `
-                            <button type="button" onclick="contactOwnerAboutBooking('${escapeHTML(b.bookingId)}', 'cancel')" class="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-rose-200 bg-white px-2 text-xs font-semibold text-rose-600 hover:bg-rose-50">
-                                <i data-lucide="message-circle-x" class="h-3.5 w-3.5"></i>Request cancellation
+                            <button type="button" onclick="openChangeRequestModal('${escapeHTML(b.bookingId)}', 'cancel')" class="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-rose-200 bg-white px-2 text-xs font-semibold text-rose-600 hover:bg-rose-50">
+                                <i data-lucide="calendar-x" class="h-3.5 w-3.5"></i>Request cancellation
                             </button>
                             ` : ''}
                         </div>
+                    ` : ''}
+                    ${(b.status === 'pending' || b.status === 'accepted') && b.endDate > today ? `
+                        <button type="button" onclick="contactOwnerAboutBooking('${escapeHTML(b.bookingId)}', 'message')" class="inline-flex min-h-9 items-center gap-1.5 px-1 text-xs font-semibold text-brand-600 hover:text-brand-700">
+                            <i data-lucide="message-circle" class="h-3.5 w-3.5"></i>Message owner
+                        </button>
                     ` : ''}
                     ${isActiveRental ? '<p class="rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">This listing is unavailable to other renters until the return date.</p>' : ''}
                     ${rentalHasEnded && b.review ? `
@@ -3450,7 +3796,9 @@
             const settingsModal = document.getElementById('settings-modal');
             const profileButton = document.getElementById('nav-profile');
             if (event.key === 'Escape') {
-                if (!settingsModal.classList.contains('hidden')) {
+                if (!document.getElementById('change-request-modal').classList.contains('hidden')) {
+                    closeChangeRequestModal();
+                } else if (!settingsModal.classList.contains('hidden')) {
                     closeSettingsModal();
                 } else if (!document.getElementById('chat-drawer').classList.contains('hidden')) {
                     closeChatDrawer();

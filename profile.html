@@ -273,6 +273,33 @@
             }
         }
 
+        // Deletes the listing (its bookings, reviews and chats are removed with it) and its uploaded photo.
+        async function deleteListing(listingId) {
+            const listing = myListings.find(item => item.id === listingId);
+            if (!listing) return;
+            const booked = rentedUntilByListing.has(String(listing.id));
+            const warning = booked
+                ? `"${listing.name}" is currently booked. Deleting it also removes that booking and its chats.\n\nDelete it permanently?`
+                : `Delete "${listing.name}" permanently? Its bookings, reviews and chats will be removed too.`;
+            if (!window.confirm(warning)) return;
+            try {
+                const { error } = await supabaseClient
+                    .from('listings')
+                    .delete()
+                    .eq('id', listingId)
+                    .eq('owner_id', currentUserId);
+                if (error) throw error;
+                const imagePath = getOwnedImagePath(listing.image_url, currentUserId);
+                if (imagePath) {
+                    const { error: imageError } = await supabaseClient.storage.from(imageBucket).remove([imagePath]);
+                    if (imageError) showStatus(`Listing deleted, but its photo could not be removed: ${imageError.message}`);
+                }
+                await loadMyListings();
+            } catch (error) {
+                showStatus(`Unable to delete this listing: ${error.message}`);
+            }
+        }
+
         function renderListings(listings) {
             const grid = document.getElementById('listing-grid');
             const emptyState = document.getElementById('empty-listings');
@@ -322,10 +349,16 @@
                                 <p class="text-right text-xs text-slate-500">Deposit ${formatPrice(listing.deposit_php)}</p>
                             </div>
                             <p class="mt-3 text-xs text-slate-400">${escapeHTML(formatDate(listing.created_at))}</p>
-                            <button type="button" onclick="openEditListing('${escapeHTML(listing.id)}')" class="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-brand-200 bg-brand-50 px-4 py-2.5 text-sm font-bold text-brand-700 hover:bg-brand-100">
-                                <i data-lucide="pencil" class="h-4 w-4"></i>
-                                Edit listing
-                            </button>
+                            <div class="mt-4 grid grid-cols-2 gap-2">
+                                <button type="button" onclick="openEditListing('${escapeHTML(listing.id)}')" class="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-brand-200 bg-brand-50 px-3 py-2.5 text-sm font-bold text-brand-700 hover:bg-brand-100">
+                                    <i data-lucide="pencil" class="h-4 w-4"></i>
+                                    Edit
+                                </button>
+                                <button type="button" onclick="deleteListing('${escapeHTML(listing.id)}')" class="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-rose-200 bg-white px-3 py-2.5 text-sm font-bold text-rose-600 hover:bg-rose-50">
+                                    <i data-lucide="trash-2" class="h-4 w-4"></i>
+                                    Delete
+                                </button>
+                            </div>
                         </div>
                     </article>
                 `;
