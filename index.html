@@ -1321,6 +1321,8 @@
         }
 
         function showAppStatus(message, type) {
+            // Success confirmations are intentionally silent; only problems are shown.
+            if (type === 'success') return;
             const banner = document.getElementById('app-status');
             const text = document.getElementById('app-status-message');
             text.textContent = message;

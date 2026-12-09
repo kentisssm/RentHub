@@ -506,7 +506,7 @@
 
             try {
                 await loadMyListings();
-                showStatus(`Listing updated successfully.${cleanupMessage}`);
+                if (cleanupMessage) showStatus(`Listing updated.${cleanupMessage}`);
             } catch (error) {
                 showStatus(`Listing updated, but the profile could not refresh: ${error.message}${cleanupMessage}`);
             } finally {
