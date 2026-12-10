@@ -180,3 +180,16 @@ html.dark .hdr-btn:hover, html.dark .group:hover > .hdr-btn, html.dark [aria-exp
 html.dark .hdr-avatar { background: rgba(37, 99, 235, 0.18); color: #bfdbfe; box-shadow: 0 0 0 2px #0f172a, 0 0 0 3px #334155; }
 html.dark .group:hover > .hdr-avatar, html.dark [aria-expanded="true"] > .hdr-avatar { box-shadow: 0 0 0 2px #0f172a, 0 0 0 4px #3b82f6; }
 html.dark .hdr-chevron { background: #1e293b; color: #cbd5e1; border-color: #334155; }
+
+/* "PH" beside the RentHub name: Philippine flag blue to red. */
+.ph-wordmark {
+    background-image: linear-gradient(90deg, #0038a8 0%, #0038a8 30%, #ce1126 70%, #ce1126 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+}
+/* Brighter flag colours so it stays readable on the dark background. */
+html.dark .ph-wordmark {
+    background-image: linear-gradient(90deg, #4f7dff 0%, #4f7dff 30%, #ff4d5e 70%, #ff4d5e 100%);
+}
