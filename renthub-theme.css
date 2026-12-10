@@ -193,3 +193,14 @@ html.dark .hdr-chevron { background: #1e293b; color: #cbd5e1; border-color: #334
 html.dark .ph-wordmark {
     background-image: linear-gradient(90deg, #4f7dff 0%, #4f7dff 30%, #ff4d5e 70%, #ff4d5e 100%);
 }
+
+/* The same flag gradient for text on a dark background (the homepage hero). */
+.ph-gradient-on-dark {
+    background-image: linear-gradient(90deg, #5b8cff 0%, #5b8cff 25%, #ff5a6a 75%, #ff5a6a 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+}
