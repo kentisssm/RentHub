@@ -662,7 +662,7 @@
                         <input id="settings-contact-value" ${isEmail
                             ? 'type="email" autocomplete="email" inputmode="email"'
                             : 'type="tel" autocomplete="tel" inputmode="tel" placeholder="09XX XXX XXXX"'} required class="${inputClass}">
-                        ${isEmail ? '<p class="mt-1.5 text-xs text-slate-500">After the first code, we also send a code to this new email to confirm it is yours.</p>' : ''}
+                        ${view.target === 'email' ? '<p class="mt-1.5 text-xs text-slate-500">After the first code, we also send a code to this new email to confirm it is yours.</p>' : ''}
                     </div>`
                 : `<p class="text-sm text-slate-700">Delete <strong class="font-semibold">${esc(contacts[view.target])}</strong> from your account? ${deleteNote(view.target, contacts)}</p>`;
             const destination = contacts.backup_email

@@ -215,8 +215,9 @@ Deno.serve(async request => {
                 throw new UserError(left > 0 ? `That code is not right. ${left} ${left === 1 ? 'try' : 'tries'} left.` : 'Too many wrong codes. Go back and request a new one.');
             }
 
-            // A new email address must confirm it belongs to the member before it is added.
-            const addsEmail = pending.operation === 'set' && pending.target.endsWith('email');
+            // A new login email must confirm it belongs to the member before it is used to sign in.
+            // A backup email only needs the code sent to the current email.
+            const addsEmail = pending.operation === 'set' && pending.target === 'email';
             if (addsEmail && pending.stage === 'current') {
                 const newCode = randomCode();
                 await admin.from('contact_change_requests').update({
@@ -267,6 +268,14 @@ Deno.serve(async request => {
                 await sendMail(contacts.email, 'Your RentHub PH login email was changed', [
                     `Your RentHub login email was changed to ${newEmail}.`,
                     'If you did not make this change, reply to this email or contact RentHub support right away.'
+                ]).catch(() => {});
+            }
+
+            // Let the new backup email know it was added.
+            if (target === 'backup_email' && pending.operation === 'set') {
+                await sendMail(pending.value, 'This email was added to a RentHub PH account', [
+                    `${contacts.email} added this address as the backup email of their RentHub account.`,
+                    'If this is not yours, you can ignore this email.'
                 ]).catch(() => {});
             }
 
