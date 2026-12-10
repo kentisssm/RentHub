@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <meta name="theme-color" content="#0f172a">
+    <title>ID Review | RentHub</title>
+    <link rel="stylesheet" href="renthub-theme.css">
+    <script src="renthub-theme.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabase-client.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: { brand: { 50: '#eff6ff', 100: '#dbeafe', 500: '#3b82f6', 600: '#2563eb', 700: '#1d4ed8', 900: '#1e3a8a' } }
+                }
+            }
+        };
+    </script>
+</head>
+<body class="min-h-screen bg-slate-50 font-sans text-slate-900 antialiased">
+    <header class="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
+        <div class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+            <a href="index.html" class="flex items-center gap-2.5">
+                <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-600 text-white"><i data-lucide="boxes" class="h-5 w-5"></i></span>
+                <span class="whitespace-nowrap text-xl font-extrabold tracking-tight">Rent<span class="text-brand-600">Hub</span> <span class="ph-wordmark">PH</span></span>
+            </a>
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-bold uppercase tracking-wider text-slate-600">
+                <i data-lucide="shield-check" class="h-4 w-4"></i>ID review
+            </span>
+        </div>
+    </header>
+
+    <main class="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+        <h1 class="text-2xl font-extrabold tracking-tight">Identity verification review</h1>
+        <p class="mt-1 text-sm text-slate-500">Compare each member's details with their ID photos. Clear matches are verified automatically; the rest wait here.</p>
+
+        <div id="admin-message" class="mt-6 hidden rounded-xl border px-4 py-3 text-sm"></div>
+
+        <div id="admin-content" class="hidden">
+            <nav class="mt-6 flex flex-wrap gap-2" aria-label="Filter by status">
+                <button type="button" data-filter="pending" class="filter-tab min-h-10 rounded-xl px-4 text-sm font-semibold">Under review <span data-count="pending"></span></button>
+                <button type="button" data-filter="verified" class="filter-tab min-h-10 rounded-xl px-4 text-sm font-semibold">Verified <span data-count="verified"></span></button>
+                <button type="button" data-filter="rejected" class="filter-tab min-h-10 rounded-xl px-4 text-sm font-semibold">Rejected <span data-count="rejected"></span></button>
+            </nav>
+            <div id="submissions" class="mt-5 space-y-5"></div>
+        </div>
+    </main>
+
+    <script>
+        const client = window.rentHubSupabase;
+        let submissions = [];
+        let filter = 'pending';
+
+        const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+        const formatDate = (value, withTime = false) => {
+            if (!value) return '—';
+            const date = withTime ? new Date(value) : new Date(`${value}T00:00:00`);
+            return date.toLocaleString('en-PH', withTime
+                ? { dateStyle: 'medium', timeStyle: 'short' }
+                : { dateStyle: 'medium' });
+        };
+
+        function showMessage(text, kind = 'info') {
+            const box = document.getElementById('admin-message');
+            box.textContent = text;
+            box.className = `mt-6 rounded-xl border px-4 py-3 text-sm ${{
+                info: 'border-slate-200 bg-white text-slate-700',
+                error: 'border-rose-200 bg-rose-50 text-rose-800',
+                success: 'border-emerald-200 bg-emerald-50 text-emerald-900'
+            }[kind]}`;
+        }
+
+        function field(label, value) {
+            return `<div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-500">${label}</dt><dd class="mt-0.5 break-words text-sm font-medium text-slate-900">${escapeHTML(value || '—')}</dd></div>`;
+        }
+
+        // Gemini's findings: a ✓/✗ per check, what it read from the ID, and why it was not auto-approved.
+        function aiPanel(check) {
+            if (!check) return '<p class="text-sm text-slate-500">No automatic check yet.</p>';
+            if (check.error) return `<p class="text-sm text-amber-800">The automatic check failed: ${escapeHTML(check.error)}</p>`;
+            const mark = ok => ok ? '<span class="font-bold text-emerald-600">✓</span>' : '<span class="font-bold text-rose-600">✗</span>';
+            const percent = value => {
+                const score = Math.round(Number(value) || 0);
+                const tone = score >= 80 ? 'text-emerald-700' : score >= 50 ? 'text-amber-700' : 'text-rose-700';
+                return `<span class="font-bold ${tone}">${score}%</span>`;
+            };
+            const checks = [
+                ['Real ID', check.is_id_document], ['ID type', check.id_type_matches],
+                ['Photo quality', check.image_quality_ok], ['Not expired', !check.expired]
+            ];
+            const scores = [['Name', check.name_match], ['ID number', check.id_number_match], ['Birth date', check.birth_date_match], ['Address', check.address_match]];
+            return `
+                <div class="flex flex-wrap items-baseline justify-between gap-2">
+                    <p class="text-sm text-slate-700">${escapeHTML(check.summary)}</p>
+                    ${check.match_score != null ? `<p class="text-sm">Match score ${percent(check.match_score)} <span class="text-xs text-slate-500">(auto-approves at ${escapeHTML(check.approve_at ?? 80)}%)</span></p>` : ''}
+                </div>
+                <ul class="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">
+                    ${scores.map(([label, value]) => `<li>${label} ${percent(value)}</li>`).join('')}
+                    ${checks.map(([label, ok]) => `<li>${mark(ok)} ${label}</li>`).join('')}
+                </ul>
+                <dl class="mt-3 grid grid-cols-1 gap-2 rounded-xl bg-slate-50 p-3 text-xs sm:grid-cols-2">
+                    <div><dt class="font-semibold text-slate-500">Name on ID</dt><dd>${escapeHTML(check.extracted_name || '—')}</dd></div>
+                    <div><dt class="font-semibold text-slate-500">Birth date on ID</dt><dd>${escapeHTML(check.extracted_birth_date || '—')}</dd></div>
+                    <div><dt class="font-semibold text-slate-500">ID number on ID</dt><dd>${escapeHTML(check.extracted_id_number || '—')}</dd></div>
+                    <div><dt class="font-semibold text-slate-500">Expiry on ID</dt><dd>${escapeHTML(check.extracted_expiry_date || '—')}</dd></div>
+                    <div class="sm:col-span-2"><dt class="font-semibold text-slate-500">Address on ID</dt><dd>${escapeHTML(check.extracted_address || '—')}</dd></div>
+                </dl>
+                ${check.review_reasons?.length ? `<ul class="mt-3 list-disc space-y-0.5 pl-5 text-sm text-amber-800">${check.review_reasons.map(reason => `<li>${escapeHTML(reason)}</li>`).join('')}</ul>` : ''}`;
+        }
+
+        function card(item) {
+            const name = [item.first_name, item.middle_name, item.last_name, item.suffix].filter(Boolean).join(' ');
+            const address = [item.address_line, item.barangay, item.city, item.province, item.postal_code].filter(Boolean).join(', ');
+            const photo = (url, label) => url
+                ? `<a href="${escapeHTML(url)}" target="_blank" rel="noopener" class="block overflow-hidden rounded-xl border border-slate-200 bg-slate-100"><img src="${escapeHTML(url)}" alt="${label}" class="h-48 w-full object-contain"></a><p class="mt-1 text-xs text-slate-500">${label} · opens full size</p>`
+                : '';
+            return `
+                <article class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm" data-user="${escapeHTML(item.user_id)}">
+                    <div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 p-5">
+                        <div>
+                            <h2 class="text-lg font-bold">${escapeHTML(name)}</h2>
+                            <p class="text-sm text-slate-500">Submitted ${escapeHTML(formatDate(item.submitted_at, true))}${item.reviewed_at ? ` · reviewed ${escapeHTML(formatDate(item.reviewed_at, true))}` : ''}</p>
+                        </div>
+                        <span class="rounded-full px-3 py-1 text-xs font-bold ${{ pending: 'bg-amber-100 text-amber-800', verified: 'bg-emerald-100 text-emerald-800', rejected: 'bg-rose-100 text-rose-800' }[item.status]}">${{ pending: 'Under review', verified: 'Verified', rejected: 'Rejected' }[item.status]}</span>
+                    </div>
+                    <div class="grid grid-cols-1 gap-6 p-5 lg:grid-cols-2">
+                        <div class="space-y-4">
+                            <dl class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                ${field('ID type', item.id_type)}
+                                ${field('ID number', item.id_number)}
+                                ${field('Birth date', formatDate(item.birth_date))}
+                                ${field('ID expiry', item.id_expiry ? formatDate(item.id_expiry) : 'No expiry')}
+                                ${field('Sex', item.sex)}
+                                ${field('Nationality', item.nationality)}
+                                ${field('Mobile number', item.phone)}
+                                <div class="sm:col-span-2">${field('Address', address)}</div>
+                            </dl>
+                            <section class="rounded-xl border border-slate-200 p-4">
+                                <h3 class="mb-2 flex items-center gap-1.5 text-sm font-bold"><i data-lucide="sparkles" class="h-4 w-4 text-brand-600"></i>Automatic check</h3>
+                                ${aiPanel(item.ai_check)}
+                            </section>
+                        </div>
+                        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+                            <div>${photo(item.frontUrl, 'Front of ID') || '<p class="text-sm text-rose-700">Front photo missing.</p>'}</div>
+                            <div>${photo(item.backUrl, 'Back of ID')}</div>
+                        </div>
+                    </div>
+                    <form class="review-form flex flex-col gap-3 border-t border-slate-200 bg-slate-50 p-5" data-user="${escapeHTML(item.user_id)}">
+                        ${item.review_note ? `<p class="text-sm text-slate-600">Current note: ${escapeHTML(item.review_note)}</p>` : ''}
+                        <label class="text-sm font-semibold text-slate-700" for="note-${escapeHTML(item.user_id)}">Note to the member <span class="font-normal text-slate-500">(required to reject)</span></label>
+                        <textarea id="note-${escapeHTML(item.user_id)}" name="note" rows="2" maxlength="500" placeholder="e.g., The name on your ID does not match. Please upload a clearer photo." class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10"></textarea>
+                        <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                            <button type="submit" value="rejected" class="min-h-11 rounded-xl border border-rose-300 bg-white px-4 text-sm font-bold text-rose-700 hover:bg-rose-50">Reject</button>
+                            <button type="submit" value="verified" class="min-h-11 rounded-xl bg-emerald-600 px-4 text-sm font-bold text-white hover:bg-emerald-700">Approve</button>
+                        </div>
+                    </form>
+                </article>`;
+        }
+
+        function render() {
+            for (const tab of document.querySelectorAll('.filter-tab')) {
+                const active = tab.dataset.filter === filter;
+                tab.classList.toggle('bg-brand-600', active);
+                tab.classList.toggle('text-white', active);
+                tab.classList.toggle('bg-white', !active);
+                tab.classList.toggle('border', !active);
+                tab.classList.toggle('border-slate-200', !active);
+                tab.classList.toggle('text-slate-700', !active);
+            }
+            for (const status of ['pending', 'verified', 'rejected']) {
+                const count = submissions.filter(item => item.status === status).length;
+                document.querySelector(`[data-count="${status}"]`).textContent = count ? `(${count})` : '';
+            }
+            const list = submissions.filter(item => item.status === filter);
+            const container = document.getElementById('submissions');
+            container.innerHTML = list.length
+                ? list.map(card).join('')
+                : `<p class="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">Nothing here.</p>`;
+            lucide.createIcons({ root: container });
+        }
+
+        async function loadSubmissions() {
+            const { data, error } = await client
+                .from('identity_verifications')
+                .select('*')
+                .order('submitted_at', { ascending: false });
+            if (error) throw error;
+            const paths = data.flatMap(item => [item.id_front_path, item.id_back_path]).filter(Boolean);
+            const { data: links } = paths.length
+                ? await client.storage.from('identity-documents').createSignedUrls(paths, 60 * 30)
+                : { data: [] };
+            const urlFor = path => links?.find(link => link.path === path)?.signedUrl || '';
+            submissions = data.map(item => ({ ...item, frontUrl: urlFor(item.id_front_path), backUrl: item.id_back_path ? urlFor(item.id_back_path) : '' }));
+            render();
+        }
+
+        document.querySelector('nav[aria-label="Filter by status"]').addEventListener('click', event => {
+            const tab = event.target.closest('[data-filter]');
+            if (!tab) return;
+            filter = tab.dataset.filter;
+            render();
+        });
+
+        document.getElementById('submissions').addEventListener('submit', async event => {
+            event.preventDefault();
+            const form = event.target;
+            const status = event.submitter?.value;
+            const note = form.elements.note.value.trim();
+            if (status === 'rejected' && !note) {
+                form.elements.note.focus();
+                return showMessage('Write a note telling the member why their ID was rejected.', 'error');
+            }
+            for (const button of form.querySelectorAll('button')) button.disabled = true;
+            const { error } = await client.rpc('review_identity_verification', { p_user_id: form.dataset.user, p_status: status, p_note: note });
+            if (error) {
+                for (const button of form.querySelectorAll('button')) button.disabled = false;
+                return showMessage(`The review could not be saved: ${error.message}`, 'error');
+            }
+            showMessage(status === 'verified' ? 'Approved. The member is now verified.' : 'Rejected. The member will see your note.', 'success');
+            await loadSubmissions().catch(loadError => showMessage(`Saved, but the list could not refresh: ${loadError.message}`, 'error'));
+        });
+
+        (async () => {
+            lucide.createIcons();
+            const { data: { session } } = await client.auth.getSession();
+            if (!session) {
+                showMessage('Sign in with an admin account to review IDs.', 'info');
+                document.getElementById('admin-message').insertAdjacentHTML('beforeend', ' <a href="login.html" class="font-bold text-brand-700 underline">Sign in</a>');
+                return;
+            }
+            const { data: isAdmin, error } = await client.rpc('is_admin');
+            if (error) return showMessage(`Admin access could not be checked: ${error.message}. Run the latest supabase-schema.sql.`, 'error');
+            if (!isAdmin) return showMessage('This account is not a RentHub admin.', 'error');
+            document.getElementById('admin-content').classList.remove('hidden');
+            try {
+                await loadSubmissions();
+            } catch (loadError) {
+                showMessage(`Submissions could not be loaded: ${loadError.message}`, 'error');
+            }
+        })();
+    </script>
+</body>
+</html>

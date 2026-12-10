@@ -1175,6 +1175,55 @@ create table if not exists public.identity_verifications (
     check (id_back_path is null or id_back_path like user_id::text || '/id-back.%')
 );
 
+-- Result of the automatic ID check (verify-identity Edge Function), shown to the reviewer.
+alter table public.identity_verifications add column if not exists ai_check jsonb;
+alter table public.identity_verifications add column if not exists ai_checked_at timestamptz;
+
+-- RentHub admins review identity verifications. Add one with:
+--   insert into public.app_admins (user_id) select id from auth.users where email = 'you@example.com';
+create table if not exists public.app_admins (
+    user_id uuid primary key references auth.users (id) on delete cascade,
+    added_at timestamptz not null default now()
+);
+alter table public.app_admins enable row level security;
+revoke all on public.app_admins from public, anon, authenticated;
+
+create or replace function public.is_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+    select exists (select 1 from public.app_admins where user_id = (select auth.uid()));
+$$;
+
+revoke all on function public.is_admin() from public;
+grant execute on function public.is_admin() to authenticated;
+
+-- Whether another account already uses this ID. Security definer: members cannot see others' rows.
+create or replace function public.identity_number_in_use(p_user_id uuid, p_id_type text, p_id_number text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+    select exists (
+        select 1 from public.identity_verifications other
+        where other.user_id <> p_user_id
+            and other.id_type = p_id_type
+            and other.status in ('pending', 'verified')
+            and upper(regexp_replace(other.id_number, '[^A-Za-z0-9]', '', 'g'))
+                = upper(regexp_replace(p_id_number, '[^A-Za-z0-9]', '', 'g'))
+    );
+$$;
+
+revoke all on function public.identity_number_in_use(uuid, text, text) from public, anon;
+-- The verification trigger runs as the member, so members need to call it (it only answers yes or no,
+-- which the "already used" error message tells them anyway).
+grant execute on function public.identity_number_in_use(uuid, text, text) to authenticated;
+
 create or replace function public.prepare_identity_verification()
 returns trigger
 language plpgsql
@@ -1204,7 +1253,7 @@ begin
         new.birth_date := settings.birth_date;
         new.phone := settings.phone;
 
-        -- A member's own change: the details must be valid, then it is verified automatically.
+        -- A member's own change: the details must be valid, then it waits for the ID check and review.
         if new.birth_date > current_date - interval '18 years' then
             raise exception 'You must be at least 18 years old to verify your identity.';
         end if;
@@ -1214,10 +1263,16 @@ begin
         if new.id_expiry is not null and new.id_expiry < current_date then
             raise exception 'This ID has expired. Please use a valid, unexpired ID.';
         end if;
-        new.status := 'verified';
+        -- One ID can belong to only one account.
+        if public.identity_number_in_use(new.user_id, new.id_type, new.id_number) then
+            raise exception 'This ID is already used by another RentHub account.';
+        end if;
+        new.status := 'pending';
         new.review_note := '';
-        new.reviewed_at := now();
+        new.reviewed_at := null;
         new.submitted_at := now();
+        new.ai_check := null;
+        new.ai_checked_at := null;
     elsif tg_op = 'UPDATE' and new.status is distinct from old.status then
         -- A reviewer's decision.
         new.reviewed_at := case when new.status = 'pending' then null else now() end;
@@ -1231,8 +1286,6 @@ create trigger prepare_identity_verification_before_write
 before insert or update on public.identity_verifications
 for each row execute function public.prepare_identity_verification();
 
--- Submissions left waiting while there was a review step: verify them.
-update public.identity_verifications set status = 'verified' where status = 'pending';
 
 alter table public.identity_verifications enable row level security;
 
@@ -1240,6 +1293,11 @@ drop policy if exists "Members can view their own verification" on public.identi
 create policy "Members can view their own verification"
 on public.identity_verifications for select to authenticated
 using (user_id = (select auth.uid()));
+
+drop policy if exists "Admins can view all verifications" on public.identity_verifications;
+create policy "Admins can view all verifications"
+on public.identity_verifications for select to authenticated
+using ((select public.is_admin()));
 
 drop policy if exists "Members can submit their own verification" on public.identity_verifications;
 create policy "Members can submit their own verification"
@@ -1260,6 +1318,36 @@ grant insert (user_id, first_name, middle_name, last_name, suffix, birth_date, s
 grant update (user_id, first_name, middle_name, last_name, suffix, birth_date, sex, nationality, phone,
     address_line, barangay, city, province, postal_code, id_type, id_number, id_expiry, id_front_path, id_back_path)
     on public.identity_verifications to authenticated;
+
+-- An admin approves or rejects a submission (the admin review page uses this).
+create or replace function public.review_identity_verification(p_user_id uuid, p_status text, p_note text default '')
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+    if not public.is_admin() then
+        raise exception 'Only RentHub admins can review identity verifications.';
+    end if;
+    if p_status not in ('verified', 'rejected') then
+        raise exception 'Choose approve or reject.';
+    end if;
+    if p_status = 'rejected' and coalesce(btrim(p_note), '') = '' then
+        raise exception 'Give the member a reason for the rejection.';
+    end if;
+    update public.identity_verifications
+    set status = p_status,
+        review_note = left(coalesce(btrim(p_note), ''), 500)
+    where user_id = p_user_id;
+    if not found then
+        raise exception 'That submission no longer exists.';
+    end if;
+end;
+$$;
+
+revoke all on function public.review_identity_verification(uuid, text, text) from public, anon;
+grant execute on function public.review_identity_verification(uuid, text, text) to authenticated;
 
 -- The only thing anyone else learns: which of the given members are verified.
 create or replace function public.get_verified_member_ids(p_user_ids uuid[])
@@ -1306,6 +1394,14 @@ on storage.objects for select to authenticated
 using (
     bucket_id = 'identity-documents'
     and (storage.foldername(name))[1] = (select auth.uid())::text
+);
+
+drop policy if exists "Admins can view ID photos" on storage.objects;
+create policy "Admins can view ID photos"
+on storage.objects for select to authenticated
+using (
+    bucket_id = 'identity-documents'
+    and (select public.is_admin())
 );
 
 drop policy if exists "Members can replace their own ID photos" on storage.objects;

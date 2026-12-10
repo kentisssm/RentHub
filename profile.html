@@ -421,12 +421,16 @@
                     <fieldset class="mt-6">
                         <legend class="text-sm font-bold uppercase tracking-wider text-slate-900">Address on your ID</legend>
                         <div class="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                            <div class="sm:col-span-2"><label for="kyc-address-line" class="kyc-label">House no., street, subdivision *</label><input id="kyc-address-line" required maxlength="160" autocomplete="address-line1" class="kyc-input"></div>
-                            <div class="sm:col-span-2"><label for="kyc-barangay" class="kyc-label">Barangay *</label><input id="kyc-barangay" required maxlength="80" class="kyc-input"></div>
-                            <div><label for="kyc-city" class="kyc-label">City / Municipality *</label><input id="kyc-city" required maxlength="80" autocomplete="address-level2" class="kyc-input"></div>
-                            <div><label for="kyc-province" class="kyc-label">Province *</label><input id="kyc-province" required maxlength="80" autocomplete="address-level1" class="kyc-input"></div>
+                            <div><label for="kyc-province" class="kyc-label">Province *</label><input id="kyc-province" required maxlength="80" autocomplete="off" list="kyc-province-options" placeholder="Choose or type your province" class="kyc-input"></div>
+                            <div><label for="kyc-city" class="kyc-label">City / Municipality *</label><input id="kyc-city" required maxlength="80" autocomplete="off" list="kyc-city-options" placeholder="Choose the province first" class="kyc-input"></div>
+                            <div class="sm:col-span-2"><label for="kyc-barangay" class="kyc-label">Barangay *</label><input id="kyc-barangay" required maxlength="80" autocomplete="off" list="kyc-barangay-options" placeholder="Choose the city or municipality first" class="kyc-input"></div>
+                            <div class="sm:col-span-2 xl:col-span-3"><label for="kyc-address-line" class="kyc-label">House no., street, subdivision *</label><input id="kyc-address-line" required maxlength="160" autocomplete="address-line1" class="kyc-input"></div>
                             <div><label for="kyc-postal-code" class="kyc-label">ZIP code *</label><input id="kyc-postal-code" required inputmode="numeric" maxlength="4" autocomplete="postal-code" placeholder="e.g., 3004" class="kyc-input"></div>
+                            <datalist id="kyc-province-options"></datalist>
+                            <datalist id="kyc-city-options"></datalist>
+                            <datalist id="kyc-barangay-options"></datalist>
                         </div>
+                        <p id="kyc-places-note" class="mt-2 hidden text-xs text-slate-500">The list of places could not load. You can still type your address.</p>
                     </fieldset>
 
                     <fieldset class="mt-6">
@@ -451,7 +455,7 @@
 
                     <label class="mt-6 flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
                         <input id="kyc-consent" type="checkbox" required class="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-brand-600 focus:ring-brand-500">
-                        <span>I confirm this information is true and belongs to me, and I agree to RentHub checking it against my ID.</span>
+                        <span>I confirm this information is true and belongs to me, and I agree to RentHub checking it against my ID. My ID photos and details are checked automatically by an AI service (Google Gemini) and may be reviewed by a RentHub admin.</span>
                     </label>
 
                     <p id="kyc-form-error" class="mt-4 hidden rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert"></p>
@@ -1622,6 +1626,7 @@
             document.getElementById('kyc-submit').querySelector('span').textContent = kycRecord ? 'Resubmit for verification' : 'Submit for verification';
             showKycError('');
             renderKycUploads();
+            refreshPlaceOptions();
             form.classList.remove('hidden');
             document.getElementById('kyc-status-card').classList.add('hidden');
         }
@@ -1714,6 +1719,7 @@
             }
             const values = {};
             for (const [column, id] of Object.entries(kycFields)) values[column] = document.getElementById(id).value.trim();
+            for (const column of ['address_line', 'barangay', 'city', 'province']) values[column] = formatAddress(values[column]);
             values.phone = values.phone.replace(/[\s-]/g, '');
             values.id_expiry = values.id_expiry || null;
             const missing = missingSettingsMessage(values);
@@ -1751,6 +1757,13 @@
                     if (kycChosen[side]) URL.revokeObjectURL(kycChosen[side].previewUrl);
                     kycChosen[side] = null;
                 }
+                // Automatic ID check: verifies clear matches straight away; anything else waits for an admin.
+                submit.querySelector('span').textContent = 'Checking your ID…';
+                try {
+                    await supabaseClient.functions.invoke('verify-identity', { body: {} });
+                } catch {
+                    // Not deployed or unavailable: the submission simply waits for an admin.
+                }
                 await loadIdentityVerification();
                 document.getElementById('identity-verification').scrollIntoView({ behavior: 'smooth', block: 'start' });
             } catch (error) {
@@ -1759,6 +1772,143 @@
                 submit.disabled = false;
             }
         }
+
+        // --- Address suggestions: provinces, then the province's cities/municipalities, then the barangays ---
+        // Names come from the Philippine Standard Geographic Code (PSGC) via https://psgc.gitlab.io/api.
+        // The fields stay free text, so the form still works if the list cannot load.
+        const PSGC_API = 'https://psgc.gitlab.io/api';
+        const METRO_MANILA = { code: 'ncr', name: 'Metro Manila' };
+        const placeRequests = new Map();
+        const placeLists = { province: [], city: [], barangay: [] };
+
+        function fetchPlaces(path) {
+            if (!placeRequests.has(path)) {
+                placeRequests.set(path, fetch(`${PSGC_API}${path}`)
+                    .then(response => {
+                        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                        return response.json();
+                    })
+                    .then(list => list.map(place => ({ code: place.code, name: place.name })))
+                    .catch(error => {
+                        placeRequests.delete(path); // try again next time
+                        throw error;
+                    }));
+            }
+            return placeRequests.get(path);
+        }
+
+        const placeKey = value => String(value || '').trim().toLowerCase();
+        const byName = (a, b) => a.name.localeCompare(b.name);
+
+        function fillPlaceOptions(kind, list) {
+            placeLists[kind] = list;
+            document.getElementById(`kyc-${kind}-options`).innerHTML = list
+                .map(place => `<option value="${escapeHTML(toAddressCase(place.name))}"></option>`)
+                .join('');
+        }
+
+        function findPlace(kind) {
+            let value = placeKey(document.getElementById(`kyc-${kind}`).value);
+            if (kind === 'province' && ['ncr', 'national capital region', 'metro manila (ncr)'].includes(value)) value = 'metro manila';
+            return value ? placeLists[kind].find(place => placeKey(place.name) === value) || null : null;
+        }
+
+        async function loadProvinceOptions() {
+            if (placeLists.province.length) return;
+            const provinces = await fetchPlaces('/provinces/');
+            fillPlaceOptions('province', [...provinces, METRO_MANILA].sort(byName));
+        }
+
+        async function loadCityOptions() {
+            const province = findPlace('province');
+            const input = document.getElementById('kyc-city');
+            if (!province) {
+                fillPlaceOptions('city', []);
+                input.placeholder = 'Choose the province first';
+                return;
+            }
+            const list = await fetchPlaces(province.code === METRO_MANILA.code
+                ? '/regions/130000000/cities-municipalities/'
+                : `/provinces/${province.code}/cities-municipalities/`);
+            if (findPlace('province')?.code !== province.code) return; // the province changed meanwhile
+            fillPlaceOptions('city', [...list].sort(byName));
+            input.placeholder = 'Choose or type your city or municipality';
+        }
+
+        async function loadBarangayOptions() {
+            const city = findPlace('city');
+            const input = document.getElementById('kyc-barangay');
+            if (!city) {
+                fillPlaceOptions('barangay', []);
+                input.placeholder = 'Choose the city or municipality first';
+                return;
+            }
+            const list = await fetchPlaces(`/cities-municipalities/${city.code}/barangays/`);
+            if (findPlace('city')?.code !== city.code) return;
+            fillPlaceOptions('barangay', [...list].sort(byName));
+            input.placeholder = 'Choose or type your barangay';
+        }
+
+        function showPlacesUnavailable() {
+            document.getElementById('kyc-places-note').classList.remove('hidden');
+        }
+
+        // When the form opens: load the lists that match the saved address, without changing it.
+        async function refreshPlaceOptions() {
+            try {
+                await loadProvinceOptions();
+                await loadCityOptions();
+                await loadBarangayOptions();
+                document.getElementById('kyc-places-note').classList.add('hidden');
+            } catch {
+                showPlacesUnavailable();
+            }
+        }
+
+        // Address fields are written in capital letters, like on an ID ("Bulacan" -> "BULACAN").
+        const ADDRESS_INPUTS = ['kyc-address-line', 'kyc-barangay', 'kyc-city', 'kyc-province'];
+        const toAddressCase = value => value.toLocaleUpperCase('en-PH');
+        const formatAddress = value => toAddressCase(value.trim().replace(/\s+/g, ' '));
+        for (const id of ADDRESS_INPUTS) {
+            const input = document.getElementById(id);
+            input.setAttribute('autocapitalize', 'characters');
+            input.addEventListener('input', () => {
+                const upper = toAddressCase(input.value);
+                if (upper === input.value) return;
+                const { selectionStart, selectionEnd } = input;
+                input.value = upper;
+                if (upper.length === input.value.length) input.setSelectionRange(selectionStart, selectionEnd); // keep the cursor in place
+            });
+            input.addEventListener('blur', () => {
+                const formatted = formatAddress(input.value);
+                if (formatted !== input.value) input.value = formatted;
+            });
+        }
+
+        // A new province or city clears the places below it that are not in the new list.
+        document.getElementById('kyc-province').addEventListener('change', async () => {
+            try {
+                await loadProvinceOptions();
+                await loadCityOptions();
+                const city = document.getElementById('kyc-city');
+                if (city.value && placeLists.city.length && !findPlace('city')) {
+                    city.value = '';
+                    document.getElementById('kyc-barangay').value = '';
+                }
+                await loadBarangayOptions();
+            } catch {
+                showPlacesUnavailable();
+            }
+        });
+        document.getElementById('kyc-city').addEventListener('change', async () => {
+            try {
+                await loadBarangayOptions();
+                const barangay = document.getElementById('kyc-barangay');
+                if (barangay.value && placeLists.barangay.length && !findPlace('barangay')) barangay.value = '';
+            } catch {
+                showPlacesUnavailable();
+            }
+        });
 
         document.getElementById('kyc-form').addEventListener('submit', submitKyc);
         document.getElementById('kyc-form').addEventListener('change', event => {
