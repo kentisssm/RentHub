@@ -46,6 +46,8 @@
         img, svg { max-width: 100%; }
         .kyc-label { display: block; margin-bottom: 0.375rem; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: #334155; }
         .kyc-input { display: block; width: 100%; min-height: 2.75rem; border-radius: 0.75rem; border: 1px solid #cbd5e1; background: #ffffff; padding: 0.625rem 0.875rem; font-size: 0.875rem; color: #0f172a; }
+        .kyc-input[readonly] { background: #f1f5f9; color: #475569; cursor: not-allowed; }
+        html.dark .kyc-input[readonly] { background: #1e293b; color: #a3b1c6; }
         .kyc-input:focus { outline: none; border-color: #3b82f6; box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.12); }
         :focus-visible { outline: 3px solid rgba(59, 130, 246, 0.45); outline-offset: 3px; }
         @media (max-width: 639px) {
@@ -251,25 +253,11 @@
                         </span>
                     </button>
                     <div id="profile-menu" class="hidden absolute right-0 top-full z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] space-y-1.5 rounded-2xl border border-slate-200 bg-white p-2.5 shadow-xl shadow-slate-900/10" aria-label="Account menu">
-                        <div class="rounded-xl border border-slate-100 bg-slate-50 p-3">
-                            <div class="flex items-center gap-3">
-                                <span id="profile-menu-avatar" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-100 text-lg font-bold text-brand-700">R</span>
-                                <div class="min-w-0">
-                                    <p class="flex min-w-0 items-center gap-1"><span id="profile-menu-name" class="truncate text-sm font-bold text-slate-900">RentHub member</span><span id="profile-menu-verified" class="hidden"></span></p>
-                                    <p id="profile-menu-email" class="truncate text-xs text-slate-500"></p>
-                                </div>
-                            </div>
-                            <div class="mt-3.5 grid grid-cols-2 gap-2.5">
-                                <a href="profile.html" class="flex min-h-10 items-center justify-center gap-2 rounded-lg bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-slate-200 hover:bg-slate-100">
-                                    <i data-lucide="user-round" class="h-4 w-4"></i>
-                                    Profile
-                                </a>
-                                <a href="profile.html?view=listings" class="flex min-h-10 items-center justify-center gap-2 rounded-lg bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-slate-200 hover:bg-slate-100">
-                                    <i data-lucide="package" class="h-4 w-4"></i>
-                                    Listing
-                                </a>
-                            </div>
-                        </div>
+                        <!-- Tap the card (photo and name) to open your profile, like Facebook. -->
+                        <a href="profile.html" class="flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50 p-3 shadow-sm transition-colors hover:bg-slate-100" title="View your profile">
+                            <span id="profile-menu-avatar" class="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand-100 text-lg font-bold text-brand-700">R</span>
+                            <span class="flex min-w-0 items-center gap-1"><span id="profile-menu-name" class="truncate text-base font-bold text-slate-900">RentHub member</span><span id="profile-menu-verified" class="hidden"></span></span>
+                        </a>
                         <div class="!my-2.5 border-t border-slate-100"></div>
                         <a href="index.html?open=rentals" class="flex min-h-11 w-full items-center gap-3 rounded-xl bg-slate-50 px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-slate-100">
                             <i data-lucide="calendar-check" class="h-5 w-5 text-slate-500"></i>
@@ -403,6 +391,10 @@
                 <form id="kyc-form" class="hidden rounded-2xl border border-slate-300/80 border-t-4 border-t-brand-600 bg-white p-5 shadow-md shadow-slate-900/[0.06] sm:p-7" novalidate>
                     <p class="rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800">
                         Type everything exactly as it appears on your ID, including your full middle name.
+                    </p>
+                    <p id="kyc-settings-note" class="mt-3 hidden items-start gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
+                        <i data-lucide="lock" class="mt-0.5 h-4 w-4 shrink-0 text-slate-500"></i>
+                        <span>Your name, birthday and mobile number come from Settings and can only be changed there. <button type="button" onclick="openSettings()" class="font-bold text-brand-700 underline underline-offset-2 hover:text-brand-800">Open Settings</button></span>
                     </p>
 
                     <fieldset class="mt-6">
@@ -1489,6 +1481,7 @@
             postal_code: 'kyc-postal-code', id_type: 'kyc-id-type', id_number: 'kyc-id-number', id_expiry: 'kyc-id-expiry'
         };
         let kycRecord = null;
+        let settingsDetails = null; // name, birthday and mobile number saved in Settings (account_details)
         let kycSavedUrls = { front: null, back: null };
         const kycChosen = { front: null, back: null }; // { file, previewUrl }
 
@@ -1621,6 +1614,7 @@
                     input.value = typeof currentUserMeta[column] === 'string' ? currentUserMeta[column] : '';
                 }
             }
+            applySettingsLocks();
             document.getElementById('kyc-birth-date').max = kycDateValue(new Date(new Date().setFullYear(new Date().getFullYear() - 18)));
             document.getElementById('kyc-id-expiry').min = kycDateValue(new Date());
             document.getElementById('kyc-consent').checked = false;
@@ -1641,7 +1635,48 @@
             document.getElementById('kyc-status-card').classList.remove('hidden');
         }
 
+        // Details saved in Settings; missing table (schema not run yet) just means nothing is locked.
+        async function loadSettingsDetails() {
+            const { data, error } = await supabaseClient
+                .from('account_details')
+                .select('first_name, middle_name, last_name, birth_date, phone')
+                .eq('user_id', currentUserId)
+                .maybeSingle();
+            settingsDetails = error ? null : data;
+        }
+
+        // Name, birthday and mobile number come only from Settings: always filled from it and read-only here.
+        const SETTINGS_FIELDS = ['first_name', 'middle_name', 'last_name', 'birth_date', 'phone'];
+        function applySettingsLocks() {
+            for (const column of SETTINGS_FIELDS) {
+                const input = document.getElementById(kycFields[column]);
+                const label = document.querySelector(`label[for="${kycFields[column]}"]`);
+                input.value = settingsDetails?.[column] || '';
+                input.readOnly = true;
+                input.tabIndex = -1;
+                input.placeholder = column === 'middle_name' ? '' : 'Add this in Settings';
+                input.title = 'Change this in Settings';
+                label?.querySelector('[data-lock]')?.remove();
+                label?.insertAdjacentHTML('beforeend', ' <span data-lock class="inline-flex align-middle text-slate-400" aria-label="(set in Settings)"><i data-lucide="lock" class="h-3 w-3"></i></span>');
+            }
+            const note = document.getElementById('kyc-settings-note');
+            note.classList.remove('hidden');
+            note.classList.add('flex');
+            lucide.createIcons({ root: document.getElementById('kyc-form') });
+        }
+
+        // Readonly inputs skip the browser's required checks, so check the Settings values here.
+        function missingSettingsMessage(values) {
+            if (!values.first_name || !values.last_name) return 'Add your first and last name in Settings > Personal details first.';
+            if (!values.birth_date) return 'Add your birthday in Settings > Personal details first.';
+            if (!values.phone) return 'Add your mobile number in Settings > Login and security first.';
+            const adult = new Date(new Date().setFullYear(new Date().getFullYear() - 18));
+            if (values.birth_date > kycDateValue(adult)) return 'You must be at least 18 years old to verify your identity. Check your birthday in Settings.';
+            return '';
+        }
+
         async function loadIdentityVerification() {
+            await loadSettingsDetails();
             const { data, error } = await supabaseClient
                 .from('identity_verifications')
                 .select('*')
@@ -1681,7 +1716,9 @@
             for (const [column, id] of Object.entries(kycFields)) values[column] = document.getElementById(id).value.trim();
             values.phone = values.phone.replace(/[\s-]/g, '');
             values.id_expiry = values.id_expiry || null;
-            if (!/^(\+639|09)\d{9}$/.test(values.phone)) return showKycError('Enter a Philippine mobile number like 09171234567.');
+            const missing = missingSettingsMessage(values);
+            if (missing) return showKycError(missing);
+            if (!/^(\+639|09)\d{9}$/.test(values.phone)) return showKycError('Your mobile number in Settings is not valid. Update it in Settings > Login and security.');
             if (!/^\d{4}$/.test(values.postal_code)) return showKycError('Enter your 4-digit ZIP code.');
             if (!kycChosen.front && !kycSavedUrls.front) return showKycError('Upload a photo of the front of your ID.');
 
@@ -1845,6 +1882,15 @@
                         document.getElementById('profile-name').textContent = displayName;
                     }
                 },
+                onDetailsSaved: () => {
+                    // Settings also update the identity verification: refresh it on your own profile page.
+                    if ((viewedUserId && viewedUserId !== headerAccount.user.id) || pageView === 'listings') return;
+                    if (document.getElementById('kyc-form').classList.contains('hidden')) {
+                        loadIdentityVerification().catch(error => showKycError(`Your verification details could not be refreshed: ${error.message}`));
+                    } else {
+                        loadSettingsDetails().then(applySettingsLocks);
+                    }
+                },
                 returnFocus: document.getElementById('nav-profile')
             });
         }
@@ -1853,7 +1899,6 @@
             headerAccount = { user, name };
             const initial = window.rentHubAvatars.initialOf(name);
             document.getElementById('profile-menu-name').textContent = name;
-            document.getElementById('profile-menu-email').textContent = user.email || '';
             document.getElementById('profile-menu-avatar').textContent = initial;
             document.getElementById('profile-button-avatar').textContent = initial;
             window.rentHubAvatars.loadVerified(supabaseClient, [user.id]).then(() => {

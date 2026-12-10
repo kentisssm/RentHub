@@ -971,6 +971,15 @@ with check (
     and (storage.foldername(name))[1] = (select auth.uid())::text
 );
 
+-- Owners can list their own photo files (used to clean them up when the account is deleted).
+drop policy if exists "Listing owners can view their own images" on storage.objects;
+create policy "Listing owners can view their own images"
+on storage.objects for select to authenticated
+using (
+    bucket_id = 'listing-images'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+);
+
 drop policy if exists "Listing owners can remove their own images" on storage.objects;
 create policy "Listing owners can remove their own images"
 on storage.objects for delete to authenticated
@@ -1171,8 +1180,30 @@ returns trigger
 language plpgsql
 set search_path = ''
 as $$
+declare
+    settings record;
 begin
     if current_user in ('authenticated', 'anon') then
+        -- Name, birthday and mobile number come only from Settings: they replace
+        -- whatever the verification form sent, and must be filled in there first.
+        select first_name, middle_name, last_name, birth_date, phone into settings
+        from public.account_details
+        where user_id = new.user_id;
+        if not found or coalesce(settings.first_name, '') = '' or coalesce(settings.last_name, '') = '' then
+            raise exception 'Add your first and last name in Settings > Personal details first.';
+        end if;
+        if settings.birth_date is null then
+            raise exception 'Add your birthday in Settings > Personal details first.';
+        end if;
+        if coalesce(settings.phone, '') = '' then
+            raise exception 'Add your mobile number in Settings > Login and security first.';
+        end if;
+        new.first_name := settings.first_name;
+        new.middle_name := coalesce(settings.middle_name, '');
+        new.last_name := settings.last_name;
+        new.birth_date := settings.birth_date;
+        new.phone := settings.phone;
+
         -- A member's own change: the details must be valid, then it is verified automatically.
         if new.birth_date > current_date - interval '18 years' then
             raise exception 'You must be at least 18 years old to verify your identity.';
@@ -1422,5 +1453,139 @@ $$;
 
 revoke all on function public.get_public_profile(uuid) from public;
 grant execute on function public.get_public_profile(uuid) to anon, authenticated;
+
+-- Account details edited in Settings: legal-style name parts, birthday and mobile number.
+-- Kept apart from profiles (which everyone can read) so only the member can see or change them.
+create table if not exists public.account_details (
+    user_id uuid primary key default auth.uid() references public.profiles (id) on delete cascade,
+    first_name text not null default '' check (char_length(first_name) <= 80),
+    middle_name text not null default '' check (char_length(middle_name) <= 80),
+    last_name text not null default '' check (char_length(last_name) <= 80),
+    birth_date date check (birth_date is null or birth_date >= date '1900-01-01'),
+    phone text not null default '' check (phone = '' or phone ~ '^(\+639|09)[0-9]{9}$'),
+    updated_at timestamptz not null default now()
+);
+
+create or replace function public.touch_account_details()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+    if new.birth_date is not null and new.birth_date > current_date then
+        raise exception 'Your birthday cannot be in the future.';
+    end if;
+    new.updated_at := now();
+    return new;
+end;
+$$;
+
+drop trigger if exists touch_account_details_before_write on public.account_details;
+create trigger touch_account_details_before_write
+before insert or update on public.account_details
+for each row execute function public.touch_account_details();
+
+alter table public.account_details enable row level security;
+
+drop policy if exists "Members can view their account details" on public.account_details;
+create policy "Members can view their account details"
+on public.account_details for select to authenticated
+using (user_id = (select auth.uid()));
+
+drop policy if exists "Members can add their account details" on public.account_details;
+create policy "Members can add their account details"
+on public.account_details for insert to authenticated
+with check (user_id = (select auth.uid()));
+
+drop policy if exists "Members can update their account details" on public.account_details;
+create policy "Members can update their account details"
+on public.account_details for update to authenticated
+using (user_id = (select auth.uid()))
+with check (user_id = (select auth.uid()));
+
+-- Changes saved in Settings are copied into the member's identity verification, which cannot edit them.
+create or replace function public.sync_identity_from_account_details()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+    update public.identity_verifications
+    set first_name = case when new.first_name <> '' and new.last_name <> '' then new.first_name else first_name end,
+        middle_name = case when new.first_name <> '' and new.last_name <> '' then new.middle_name else middle_name end,
+        last_name = case when new.first_name <> '' and new.last_name <> '' then new.last_name else last_name end,
+        birth_date = coalesce(new.birth_date, birth_date),
+        phone = case when new.phone <> '' then new.phone else phone end
+    where user_id = new.user_id;
+    return null;
+end;
+$$;
+
+drop trigger if exists sync_identity_from_account_details_after_write on public.account_details;
+create trigger sync_identity_from_account_details_after_write
+after insert or update on public.account_details
+for each row execute function public.sync_identity_from_account_details();
+
+revoke all on function public.sync_identity_from_account_details() from public, anon, authenticated;
+
+-- Backup contacts. A backup email can receive the confirmation codes for contact changes.
+alter table public.account_details add column if not exists backup_email text not null default '';
+alter table public.account_details add column if not exists backup_phone text not null default '';
+alter table public.account_details drop constraint if exists account_details_backup_email_check;
+alter table public.account_details add constraint account_details_backup_email_check
+    check (backup_email = '' or (char_length(backup_email) <= 254 and backup_email ~ '^[^\s@]+@[^\s@]+\.[^\s@]+$'));
+alter table public.account_details drop constraint if exists account_details_backup_phone_check;
+alter table public.account_details add constraint account_details_backup_phone_check
+    check (backup_phone = '' or backup_phone ~ '^(\+639|09)[0-9]{9}$');
+
+-- Mobile numbers and the backup email change only through the contact-verification Edge Function,
+-- after a code sent by email is confirmed, so members can read them here but not write them.
+revoke all on public.account_details from anon, authenticated;
+grant select on public.account_details to authenticated;
+grant insert (user_id, first_name, middle_name, last_name, birth_date) on public.account_details to authenticated;
+grant update (first_name, middle_name, last_name, birth_date) on public.account_details to authenticated;
+
+-- Pending contact changes waiting for their emailed code. Only the Edge Function (service role) uses it.
+create table if not exists public.contact_change_requests (
+    id uuid primary key default gen_random_uuid(),
+    user_id uuid not null references auth.users (id) on delete cascade,
+    target text not null check (target in ('email', 'backup_email', 'phone', 'backup_phone')),
+    operation text not null check (operation in ('set', 'delete')),
+    value text not null default '',
+    stage text not null default 'current' check (stage in ('current', 'new')),
+    sent_to text not null,
+    code_hash text not null,
+    attempts integer not null default 0,
+    expires_at timestamptz not null,
+    created_at timestamptz not null default now()
+);
+
+create index if not exists contact_change_requests_user_idx on public.contact_change_requests (user_id, created_at desc);
+
+alter table public.contact_change_requests enable row level security;
+revoke all on public.contact_change_requests from public, anon, authenticated;
+
+-- Settings > Manage Account > Delete account. Removes the signed-in member's login; everything tied to
+-- their profile (listings, bookings, chats, reviews, verification, settings) is deleted with it.
+-- The page removes the member's own uploaded files from storage first.
+create or replace function public.delete_my_account()
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+    me uuid := auth.uid();
+begin
+    if me is null then
+        raise exception 'Sign in to delete your account.';
+    end if;
+    delete from auth.users where id = me;
+end;
+$$;
+
+revoke all on function public.delete_my_account() from public, anon;
+grant execute on function public.delete_my_account() to authenticated;
 
 notify pgrst, 'reload schema';

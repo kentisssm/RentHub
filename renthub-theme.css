@@ -81,6 +81,8 @@ html.dark .placeholder\:text-slate-400::placeholder { color: #64748b; }
 html.dark .border-white { border-color: #0f172a; }
 html.dark .border-slate-100 { border-color: #1e293b; }
 html.dark .border-slate-200 { border-color: #2b384d; }
+html.dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]) { border-color: #2b384d; }
+html.dark .focus-visible\:bg-slate-50:focus-visible { background-color: #1e293b; }
 html.dark .border-slate-200\/80 { border-color: rgba(43, 56, 77, 0.8); }
 html.dark .border-slate-300 { border-color: #3a4a61; }
 html.dark .border-slate-300\/80 { border-color: rgba(58, 74, 97, 0.8); }

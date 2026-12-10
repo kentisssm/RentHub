@@ -334,7 +334,7 @@
                                 middle_name: middleName,
                                 last_name: lastName
                             },
-                            emailRedirectTo: `${window.location.origin}/index.html`
+                            emailRedirectTo: `${window.location.origin}/login.html?confirmed=1`
                         }
                     });
                 } else {
@@ -387,8 +387,33 @@
             }
         });
 
+        // Arriving from the "confirm your email" link: Supabase signs the new member in, but they
+        // should land on the sign-in form instead, so end that session and ask them to sign in.
+        async function handleEmailConfirmation() {
+            const hash = new URLSearchParams(window.location.hash.slice(1));
+            const fromConfirmLink = new URLSearchParams(window.location.search).has('confirmed') || hash.get('type') === 'signup';
+            if (!fromConfirmLink) return false;
+
+            const { data } = await supabaseClient.auth.getSession();
+            const email = data.session?.user?.email || '';
+            if (data.session) await supabaseClient.auth.signOut({ scope: 'local' });
+            history.replaceState(null, '', 'login.html');
+
+            setAccountMode('sign-in');
+            if (hash.get('error')) {
+                const reason = (hash.get('error_description') || '').replace(/\+/g, ' ');
+                showStatus(`This confirmation link could not be used${reason ? `: ${reason}` : ''}. If your email is already confirmed, just sign in.`, false);
+            } else {
+                if (email) emailInput.value = email;
+                showStatus('Your email is confirmed. Sign in to continue.', true);
+                (email ? passwordInput : emailInput).focus();
+            }
+            return true;
+        }
+
         async function redirectIfSignedIn() {
             try {
+                if (await handleEmailConfirmation()) return;
                 const { data, error } = await supabaseClient.auth.getSession();
                 if (error) {
                     showStatus(error.message, false);

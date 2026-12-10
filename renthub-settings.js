@@ -1,24 +1,70 @@
-// Account settings dialog (personal details, password, language), shared by the marketplace and the
-// profile page so Settings opens where the member is instead of sending them back to the marketplace.
+// Account settings dialog, shared by the marketplace and the profile page so Settings opens where the
+// member is. Sections:
+//   Personal Details   – first, middle and last name, birthday
+//   Login and Security – contact information (email and mobile number), password
+//   Manage Account     – delete the account
+//   Language
+// Names, birthday and mobile number are kept in account_details, which only the member can read.
 // Expects supabase-js, lucide and renthub-i18n.js.
 //
 // window.rentHubSettings.open({
 //     client,             // the Supabase client
 //     user,               // the signed-in auth user, or null (then only Language can be changed)
 //     displayName,        // the member's current display name
-//     onNameSaved,        // called with the new display name after it is saved
-//     onSignInRequired,   // called with a reason when a signed-out visitor picks Personal or Security
+//     onNameSaved,        // called with the new display name after the name is saved
+//     onDetailsSaved,     // called with the saved name/birthday/mobile details (they also update identity verification)
+//     onSignInRequired,   // called with a reason when a signed-out visitor picks a members-only section
 //     returnFocus         // element to focus when the dialog closes
 // })
 (function () {
-    const SECTIONS = ['personal', 'security', 'language'];
-    const inputClass = 'min-h-11 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10';
+    const SECTIONS = ['personal', 'security', 'account', 'language'];
+    const PHONE_PATTERN = /^(\+639|09)[0-9]{9}$/;
+    const inputClass = 'min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10';
+    const labelClass = 'mb-1.5 block text-sm font-semibold text-slate-700';
     const primaryButton = 'min-h-11 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-60';
     const tabClass = 'min-h-10 shrink-0 rounded-lg px-3 text-left text-sm font-semibold sm:w-full';
+    const cardClass = 'rounded-2xl border border-slate-200 bg-white p-4 sm:p-5';
+
+    const listClass = 'mt-5 divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-white';
+    const secondaryButton = 'min-h-11 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50';
 
     let options = {};
     let built = false;
+    let details = null; // the member's saved account_details row (or defaults)
     const $ = id => document.getElementById(id);
+
+    // A row showing an item's current value; pressing it opens that item's editor.
+    function row(key, label) {
+        return `
+            <button type="button" id="settings-row-${key}" data-settings-edit="${key}" class="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 focus-visible:bg-slate-50 sm:px-5">
+                <span class="min-w-0 flex-1">
+                    <span class="block text-sm font-semibold text-slate-900">${label}</span>
+                    <span data-settings-value="${key}" class="mt-0.5 block truncate text-sm text-slate-500"></span>
+                </span>
+                <i data-lucide="chevron-right" class="h-5 w-5 shrink-0 text-slate-400"></i>
+            </button>`;
+    }
+
+    // The form for one item, hidden until its row is pressed.
+    function editor(key, title, hint, fields, saveLabel = 'Save changes') {
+        return `
+            <form id="settings-edit-${key}" data-settings-editor="${key}" class="${cardClass} mt-5 hidden space-y-4" novalidate>
+                <div class="flex items-start gap-2">
+                    <button type="button" data-settings-back class="-ml-1.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100" aria-label="Back">
+                        <i data-lucide="arrow-left" class="h-5 w-5"></i>
+                    </button>
+                    <div class="min-w-0 pt-1">
+                        <h4 class="font-bold text-slate-900">${title}</h4>
+                        <p class="mt-0.5 text-xs text-slate-500">${hint}</p>
+                    </div>
+                </div>
+                ${fields}
+                <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                    <button type="button" data-settings-back class="${secondaryButton}">Cancel</button>
+                    <button type="submit" data-settings-save class="${primaryButton}">${saveLabel}</button>
+                </div>
+            </form>`;
+    }
 
     function markup() {
         return `
@@ -27,61 +73,98 @@
                 <header class="flex items-center justify-between border-b border-slate-200 px-5 py-4 sm:px-6">
                     <div>
                         <h2 id="settings-title" class="text-xl font-extrabold tracking-tight text-slate-900">Settings</h2>
-                        <p class="mt-1 text-sm text-slate-500">Manage your account and language preferences.</p>
+                        <p class="mt-1 text-sm text-slate-500">Manage your personal details, login and account.</p>
                     </div>
                     <button type="button" data-settings-close class="flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100" aria-label="Close settings">
                         <i data-lucide="x" class="h-5 w-5"></i>
                     </button>
                 </header>
-                <div class="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto sm:grid-cols-[12rem_minmax(0,1fr)] sm:overflow-hidden">
+                <div class="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto sm:grid-cols-[13rem_minmax(0,1fr)] sm:overflow-hidden">
                     <nav class="flex flex-wrap gap-2 border-b border-slate-200 p-3 sm:flex-col sm:border-b-0 sm:border-r sm:p-4" role="tablist" aria-label="Settings sections">
                         <button id="settings-tab-personal" type="button" role="tab" aria-controls="settings-panel-personal" data-settings-tab="personal" class="${tabClass}">Personal Details</button>
-                        <button id="settings-tab-security" type="button" role="tab" aria-controls="settings-panel-security" data-settings-tab="security" class="${tabClass}">Password and Security</button>
+                        <button id="settings-tab-security" type="button" role="tab" aria-controls="settings-panel-security" data-settings-tab="security" class="${tabClass}">Login and Security</button>
+                        <button id="settings-tab-account" type="button" role="tab" aria-controls="settings-panel-account" data-settings-tab="account" class="${tabClass}">Manage Account</button>
                         <button id="settings-tab-language" type="button" role="tab" aria-controls="settings-panel-language" data-settings-tab="language" class="${tabClass}">Language</button>
                     </nav>
-                    <div class="min-h-0 overflow-y-auto p-5 sm:p-6">
+                    <div class="min-h-0 overflow-y-auto bg-slate-50 p-5 sm:p-6">
                         <p id="settings-status" class="mb-5 hidden rounded-xl border px-4 py-3 text-sm" role="status" aria-live="polite"></p>
 
                         <section id="settings-panel-personal" role="tabpanel" aria-labelledby="settings-tab-personal">
                             <h3 class="text-lg font-bold text-slate-900">Personal Details</h3>
-                            <p class="mt-1 text-sm text-slate-500">Update the name and email used for your account.</p>
-                            <form id="settings-personal-form" class="mt-5 space-y-4">
+                            <p class="mt-1 text-sm text-slate-500">Your name is shown to other members as your first and last name. Your birthday stays private. These details are also used for your identity verification.</p>
+                            <div data-settings-list class="${listClass}">
+                                ${row('first', 'First name')}
+                                ${row('middle', 'Middle name')}
+                                ${row('last', 'Last name')}
+                                ${row('birthday', 'Birthday')}
+                            </div>
+                            ${editor('first', 'First name', 'Type it as it appears on your valid ID. Others see your first and last name.', `
                                 <div>
-                                    <label for="settings-display-name" class="mb-1.5 block text-sm font-semibold text-slate-700">Display name</label>
-                                    <input id="settings-display-name" type="text" required minlength="1" maxlength="80" autocomplete="name" class="${inputClass}">
-                                </div>
+                                    <label for="settings-first-name" class="${labelClass}">First name</label>
+                                    <input id="settings-first-name" type="text" required maxlength="80" autocomplete="given-name" class="${inputClass}">
+                                </div>`)}
+                            ${editor('middle', 'Middle name', 'Optional. Type your full middle name as it appears on your valid ID.', `
                                 <div>
-                                    <label for="settings-email" class="mb-1.5 block text-sm font-semibold text-slate-700">Email address</label>
-                                    <input id="settings-email" type="email" required autocomplete="email" class="${inputClass}">
-                                    <p class="mt-1.5 text-xs text-slate-500">Email changes take effect after you confirm the message sent to the new address.</p>
-                                </div>
-                                <button id="save-personal-details" type="submit" class="${primaryButton}">Save changes</button>
-                            </form>
+                                    <label for="settings-middle-name" class="${labelClass}">Middle name <span class="font-normal text-slate-500">(optional)</span></label>
+                                    <input id="settings-middle-name" type="text" maxlength="80" autocomplete="additional-name" class="${inputClass}">
+                                </div>`)}
+                            ${editor('last', 'Last name', 'Type it as it appears on your valid ID. Others see your first and last name.', `
+                                <div>
+                                    <label for="settings-last-name" class="${labelClass}">Last name</label>
+                                    <input id="settings-last-name" type="text" required maxlength="80" autocomplete="family-name" class="${inputClass}">
+                                </div>`)}
+                            ${editor('birthday', 'Birthday', 'Private. Used only for your identity verification.', `
+                                <div>
+                                    <label for="settings-birth-date" class="${labelClass}">Birthday</label>
+                                    <input id="settings-birth-date" type="date" min="1900-01-01" autocomplete="bday" class="${inputClass}">
+                                </div>`)}
                         </section>
 
                         <section id="settings-panel-security" class="hidden" role="tabpanel" aria-labelledby="settings-tab-security">
-                            <h3 class="text-lg font-bold text-slate-900">Password and Security</h3>
-                            <p class="mt-1 text-sm text-slate-500">Choose a new password with at least 8 characters.</p>
-                            <form id="settings-password-form" class="mt-5 space-y-4">
+                            <h3 class="text-lg font-bold text-slate-900">Login and Security</h3>
+                            <p class="mt-1 text-sm text-slate-500">Keep your contact information current and your account protected.</p>
+
+                            <div data-settings-list class="${listClass}">
+                                ${row('contact', 'Contact information')}
+                                ${row('password', 'Change password')}
+                            </div>
+                            <div id="settings-contact" class="mt-5 hidden"></div>
+                            ${editor('password', 'Change password', 'Use at least 8 characters.', `
                                 <div>
-                                    <label for="settings-new-password" class="mb-1.5 block text-sm font-semibold text-slate-700">New password</label>
+                                    <label for="settings-new-password" class="${labelClass}">New password</label>
                                     <input id="settings-new-password" type="password" required minlength="8" autocomplete="new-password" class="${inputClass}">
                                 </div>
                                 <div>
-                                    <label for="settings-confirm-password" class="mb-1.5 block text-sm font-semibold text-slate-700">Confirm new password</label>
+                                    <label for="settings-confirm-password" class="${labelClass}">Confirm new password</label>
                                     <input id="settings-confirm-password" type="password" required minlength="8" autocomplete="new-password" class="${inputClass}">
+                                </div>`, 'Update password')}
+                        </section>
+
+                        <section id="settings-panel-account" class="hidden" role="tabpanel" aria-labelledby="settings-tab-account">
+                            <h3 class="text-lg font-bold text-slate-900">Manage Account</h3>
+                            <p class="mt-1 text-sm text-slate-500">Control what happens to your RentHub account.</p>
+                            <div class="mt-5 rounded-2xl border border-rose-200 bg-white p-4 sm:p-5">
+                                <div class="flex items-start gap-3">
+                                    <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600"><i data-lucide="trash-2" class="h-5 w-5"></i></span>
+                                    <div class="min-w-0 flex-1">
+                                        <h4 class="font-bold text-slate-900">Delete account</h4>
+                                        <p class="mt-0.5 text-sm text-slate-600">Permanently delete your account, listings, rental requests, chats, reviews, photos and identity verification. This can't be undone.</p>
+                                        <button id="delete-account-button" type="button" class="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-rose-700">
+                                            <i data-lucide="trash-2" class="h-4 w-4"></i>
+                                            Delete account
+                                        </button>
+                                    </div>
                                 </div>
-                                <button id="save-account-password" type="submit" class="${primaryButton}">Update password</button>
-                            </form>
+                            </div>
                         </section>
 
                         <section id="settings-panel-language" class="hidden" role="tabpanel" aria-labelledby="settings-tab-language">
                             <h3 class="text-lg font-bold text-slate-900">Language</h3>
                             <p class="mt-1 text-sm text-slate-500">Choose the language used throughout RentHub.</p>
-                            <form id="settings-language-form" class="mt-5 space-y-4">
+                            <form id="settings-language-form" class="${cardClass} mt-5 space-y-4">
                                 <div>
-                                    <label for="settings-language" class="mb-1.5 block text-sm font-semibold text-slate-700">Interface language</label>
-                                    <select id="settings-language" class="${inputClass} bg-white">
+                                    <label for="settings-language" class="${labelClass}">Interface language</label>
+                                    <select id="settings-language" class="${inputClass}">
                                         <option value="en">English</option>
                                         <option value="fil">Filipino</option>
                                     </select>
@@ -92,6 +175,27 @@
                     </div>
                 </div>
             </section>
+        </div>
+
+        <div id="delete-account-modal" class="fixed inset-0 z-[70] hidden items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="delete-account-title">
+            <form id="delete-account-form" class="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl" novalidate>
+                <div class="flex items-start gap-4">
+                    <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600"><i data-lucide="triangle-alert" class="h-5 w-5"></i></span>
+                    <div class="min-w-0">
+                        <h2 id="delete-account-title" class="text-lg font-bold text-slate-900">Delete your account?</h2>
+                        <p class="mt-1 text-sm leading-relaxed text-slate-600">Everything in your account will be deleted permanently. Enter your password to confirm.</p>
+                    </div>
+                </div>
+                <div class="mt-5">
+                    <label for="delete-account-password" class="${labelClass}">Password</label>
+                    <input id="delete-account-password" type="password" required autocomplete="current-password" class="${inputClass}">
+                    <p id="delete-account-error" class="mt-2 hidden text-sm font-medium text-rose-700" role="alert"></p>
+                </div>
+                <div class="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                    <button type="button" data-delete-cancel class="min-h-11 rounded-xl border border-slate-300 bg-slate-50 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-100">Cancel</button>
+                    <button id="delete-account-confirm" type="submit" class="min-h-11 rounded-xl bg-rose-600 px-4 text-sm font-bold text-white hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-60">Delete account</button>
+                </div>
+            </form>
         </div>`;
     }
 
@@ -104,13 +208,37 @@
             if (event.target === modal || event.target.closest('[data-settings-close]')) close();
             const tab = event.target.closest('[data-settings-tab]');
             if (tab) setTab(tab.dataset.settingsTab);
+            const edit = event.target.closest('[data-settings-edit]');
+            if (edit) openEditor(edit.dataset.settingsEdit);
+            const back = event.target.closest('[data-settings-back]');
+            if (back) closeEditor(back.closest('[data-settings-editor]').dataset.settingsEditor);
+            if (event.target.closest('#settings-contact')) handleContactClick(event);
         });
-        $('settings-personal-form').addEventListener('submit', savePersonalDetails);
-        $('settings-password-form').addEventListener('submit', savePassword);
+        for (const key of ['first', 'middle', 'last']) $(`settings-edit-${key}`).addEventListener('submit', event => saveName(event, key));
+        $('settings-edit-birthday').addEventListener('submit', saveBirthday);
+        $('settings-contact').addEventListener('submit', handleContactSubmit);
+        $('settings-edit-password').addEventListener('submit', savePassword);
+        $('delete-account-button').addEventListener('click', openDeletePrompt);
+        $('delete-account-form').addEventListener('submit', deleteAccount);
+        $('delete-account-modal').addEventListener('click', event => {
+            if (event.target.id === 'delete-account-modal' || event.target.closest('[data-delete-cancel]')) closeDeletePrompt();
+        });
         $('settings-language-form').addEventListener('submit', saveLanguage);
         // Capture on window so Escape closes only this dialog, before the page's own Escape handling.
         window.addEventListener('keydown', event => {
-            if (event.key === 'Escape' && isOpen()) {
+            if (event.key !== 'Escape') return;
+            const openEditorForm = isOpen() && document.querySelector('[data-settings-editor]:not(.hidden)');
+            if (deletePromptOpen()) {
+                event.stopPropagation();
+                closeDeletePrompt();
+            } else if (isOpen() && !$('settings-contact').classList.contains('hidden')) {
+                event.stopPropagation();
+                contactBack();
+            } else if (openEditorForm) {
+                // Escape inside an editor goes back to the list first.
+                event.stopPropagation();
+                closeEditor(openEditorForm.dataset.settingsEditor);
+            } else if (isOpen()) {
                 event.stopPropagation();
                 close();
             }
@@ -124,10 +252,7 @@
     function open(nextOptions = {}) {
         build();
         options = nextOptions;
-        $('settings-display-name').value = options.displayName || '';
-        $('settings-email').value = options.user?.email || '';
         $('settings-language').value = window.rentHubI18n?.getLanguage?.() || 'en';
-        $('settings-password-form').reset();
         $('settings-status').classList.add('hidden');
         setTab(options.user ? 'personal' : 'language');
 
@@ -135,11 +260,85 @@
         modal.classList.remove('hidden');
         modal.classList.add('flex');
         lucide.createIcons({ root: modal });
-        (options.user ? $('settings-display-name') : $('settings-language')).focus();
+        if (options.user) {
+            fillDetails(defaultsFromName(options.displayName));
+            loadDetails();
+        }
+        (options.user ? $('settings-row-first') : $('settings-language')).focus();
+    }
+
+    // --- Rows and editors ---
+    const EDITOR_FIELDS = { first: 'first_name', middle: 'middle_name', last: 'last_name', birthday: 'birth_date' };
+
+    function formatBirthday(value) {
+        if (!value) return '';
+        const [year, month, day] = value.split('-').map(Number);
+        return new Date(year, month - 1, day).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+    }
+
+    function renderRows() {
+        if (!built) return;
+        const values = {
+            first: details?.first_name || 'Not set',
+            middle: details?.middle_name || 'Not added',
+            last: details?.last_name || 'Not set',
+            birthday: formatBirthday(details?.birth_date) || 'Not set',
+            contact: [options.user?.email, details?.phone || 'No mobile number'].filter(Boolean).join(' · '),
+            password: 'Use a strong password you don\'t use anywhere else'
+        };
+        for (const [key, text] of Object.entries(values)) {
+            const value = document.querySelector(`[data-settings-value="${key}"]`);
+            if (value) value.textContent = text;
+        }
+    }
+
+    function openEditor(key) {
+        if (!options.user) return options.onSignInRequired?.('change your account details');
+        if (key === 'contact') return openContact();
+        const form = $(`settings-edit-${key}`);
+        const panel = form.closest('[role="tabpanel"]');
+        resetEditors(panel);
+        form.reset();
+        if (EDITOR_FIELDS[key]) form.querySelector('input').value = details?.[EDITOR_FIELDS[key]] || '';
+        if (key === 'birthday') $('settings-birth-date').max = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+        panel.querySelector('[data-settings-list]').classList.add('hidden');
+        form.classList.remove('hidden');
+        $('settings-status').classList.add('hidden');
+        form.querySelector('input').focus();
+    }
+
+    function closeEditor(key) {
+        const form = $(`settings-edit-${key}`);
+        if (form.querySelector('[data-settings-save]').disabled) return; // not while saving
+        resetEditors(form.closest('[role="tabpanel"]'));
+        $(`settings-row-${key}`).focus();
+    }
+
+    // Back to the list of rows, with every editor in the panel closed.
+    function resetEditors(panel) {
+        for (const form of panel.querySelectorAll('[data-settings-editor]')) {
+            form.classList.add('hidden');
+            form.reset();
+        }
+        const contact = panel.querySelector('#settings-contact');
+        if (contact) {
+            contact.classList.add('hidden');
+            contact.innerHTML = '';
+        }
+        panel.querySelector('[data-settings-list]')?.classList.remove('hidden');
+    }
+
+    // After a save: back to the rows, showing the new values.
+    function finishEdit(key, message) {
+        renderRows();
+        resetEditors($(`settings-edit-${key}`).closest('[role="tabpanel"]'));
+        showStatus(message, true);
+        $(`settings-row-${key}`).focus({ preventScroll: true });
     }
 
     function close() {
         if (!built) return;
+        closeDeletePrompt(false);
         const modal = $('settings-modal');
         modal.classList.add('hidden');
         modal.classList.remove('flex');
@@ -148,7 +347,8 @@
 
     function setTab(active) {
         if (!options.user && active !== 'language') {
-            options.onSignInRequired?.(active === 'personal' ? 'edit your personal details' : 'change your password');
+            const reasons = { personal: 'edit your personal details', security: 'change your login details', account: 'manage your account' };
+            options.onSignInRequired?.(reasons[active]);
             return;
         }
         for (const section of SECTIONS) {
@@ -161,6 +361,7 @@
             tab.classList.toggle('text-slate-600', !selected);
             tab.classList.toggle('hover:bg-slate-200', !selected);
             $(`settings-panel-${section}`).classList.toggle('hidden', !selected);
+            resetEditors($(`settings-panel-${section}`));
         }
         $('settings-status').classList.add('hidden');
     }
@@ -171,65 +372,449 @@
         status.className = isSuccess
             ? 'mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900'
             : 'mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800';
+        status.scrollIntoView({ block: 'nearest' });
     }
 
-    async function savePersonalDetails(event) {
-        event.preventDefault();
-        const { client, user } = options;
-        if (!user) return options.onSignInRequired?.('update your personal details');
+    function setBusy(button, busy, busyText, idleText) {
+        button.disabled = busy;
+        button.textContent = busy ? busyText : idleText;
+    }
 
-        const displayName = $('settings-display-name').value.trim();
-        const email = $('settings-email').value.trim();
-        if (!displayName || displayName.length > 80) {
-            showStatus('Enter a display name between 1 and 80 characters.', false);
+    // --- Account details (first/middle/last name, birthday, mobile number) ---
+    // Until saved once, the display name is split into first and last name as a starting point.
+    function defaultsFromName(displayName) {
+        const parts = String(displayName || '').trim().split(/\s+/).filter(Boolean);
+        return {
+            first_name: parts.length > 1 ? parts.slice(0, -1).join(' ') : (parts[0] || ''),
+            middle_name: '',
+            last_name: parts.length > 1 ? parts[parts.length - 1] : '',
+            birth_date: null,
+            phone: ''
+        };
+    }
+
+    function fillDetails(row) {
+        details = row;
+        renderRows();
+    }
+
+    async function loadDetails() {
+        const userId = options.user.id;
+        const { data, error } = await options.client
+            .from('account_details')
+            .select('first_name, middle_name, last_name, birth_date, phone, backup_email, backup_phone')
+            .eq('user_id', userId)
+            .maybeSingle();
+        if (options.user?.id !== userId || !isOpen()) return;
+        if (error) {
+            showStatus('Names, birthday and mobile number need the latest supabase-schema.sql. Run it in the Supabase SQL Editor, then refresh.', false);
             return;
         }
+        if (data) {
+            fillDetails(data);
+            return;
+        }
+        // Nothing saved yet: start from the identity verification name and birthday, if any.
+        // (Mobile numbers are added under Contact information, confirmed by email.)
+        const { data: verification } = await options.client
+            .from('identity_verifications')
+            .select('first_name, middle_name, last_name, birth_date')
+            .eq('user_id', userId)
+            .maybeSingle();
+        if (verification && options.user?.id === userId && isOpen()) fillDetails({ ...details, ...verification });
+    }
 
-        const saveButton = $('save-personal-details');
-        const nameChanged = displayName !== (options.displayName || '');
-        const emailChanged = email.toLowerCase() !== (user.email || '').toLowerCase();
-        saveButton.disabled = true;
-        saveButton.textContent = 'Saving...';
-        let nameSaved = false;
+    async function saveDetails(changes) {
+        // Update the member's row, or add it the first time. (An upsert would also try to
+        // update user_id, which members are not allowed to change.)
+        const table = () => options.client.from('account_details');
+        let { data: updated, error } = await table()
+            .update(changes)
+            .eq('user_id', options.user.id)
+            .select('user_id');
+        if (!error && !updated?.length) {
+            // First save: keep the details shown so far (e.g. the name from sign-up) along with the change.
+            const shown = {
+                first_name: details?.first_name || '',
+                middle_name: details?.middle_name || '',
+                last_name: details?.last_name || '',
+                birth_date: details?.birth_date || null
+            };
+            ({ error } = await table().insert({ user_id: options.user.id, ...shown, ...changes }));
+        }
+        if (error) {
+            // Only a missing table means the schema has not been run; show anything else as it is.
+            if (error.code === '42P01' || error.code === 'PGRST205') {
+                throw new Error('Run the latest supabase-schema.sql in the Supabase SQL Editor to save these details.');
+            }
+            throw error;
+        }
+        details = { ...details, ...changes };
+        options.onDetailsSaved?.(details);
+    }
 
+    async function saveName(event, key) {
+        event.preventDefault();
+        if (!options.user) return options.onSignInRequired?.('update your personal details');
+
+        const column = EDITOR_FIELDS[key];
+        const labels = { first: 'first name', middle: 'middle name', last: 'last name' };
+        const value = $(`settings-edit-${key}`).querySelector('input').value.trim().replace(/\s+/g, ' ');
+        if (!value && key !== 'middle') return showStatus(`Enter your ${labels[key]}.`, false);
+        if (value.length > 80) return showStatus(`Your ${labels[key]} can be up to 80 characters.`, false);
+        if (value === (details?.[column] || '')) return closeEditor(key);
+
+        const button = $(`settings-edit-${key}`).querySelector('[data-settings-save]');
+        setBusy(button, true, 'Saving...', 'Save changes');
         try {
-            if (nameChanged) {
-                const { data, error } = await client
+            await saveDetails({ [column]: value });
+
+            // Other members see "First Last" as the display name.
+            const displayName = `${details.first_name || ''} ${details.last_name || ''}`.trim().slice(0, 80);
+            if (key !== 'middle' && details.first_name && details.last_name && displayName !== (options.displayName || '')) {
+                const { data, error } = await options.client
                     .from('profiles')
                     .update({ display_name: displayName })
-                    .eq('id', user.id)
+                    .eq('id', options.user.id)
                     .select('id')
                     .maybeSingle();
-                if (error) {
-                    throw new Error(`Could not save your profile. Apply the latest supabase-schema.sql if profile updates are not enabled. Details: ${error.message}`);
-                }
-                if (!data) throw new Error('Your profile was not updated. Refresh the page and try again.');
+                if (error) throw new Error(`Your details were saved, but your display name could not be updated: ${error.message}`);
+                if (!data) throw new Error('Your details were saved, but your display name was not updated. Refresh the page and try again.');
                 options.displayName = displayName;
                 options.onNameSaved?.(displayName);
-                nameSaved = true;
             }
-
-            if (emailChanged) {
-                const { error } = await client.auth.updateUser({ email });
-                if (error) {
-                    const prefix = nameSaved ? 'Your name was saved, but the email change could not be started.' : 'The email change could not be started.';
-                    throw new Error(`${prefix} Details: ${error.message}`);
-                }
-                showStatus(
-                    nameSaved
-                        ? 'Your name was saved. Check the new email address to confirm the change.'
-                        : 'Check the new email address to confirm the change.',
-                    true
-                );
-                return;
-            }
-
-            showStatus(nameSaved ? 'Personal details saved.' : 'No changes to save.', true);
+            setBusy(button, false, 'Saving...', 'Save changes');
+            finishEdit(key, `Your ${labels[key]} was saved.`);
         } catch (error) {
             showStatus(error.message, false);
         } finally {
-            saveButton.disabled = false;
-            saveButton.textContent = 'Save changes';
+            setBusy(button, false, 'Saving...', 'Save changes');
+        }
+    }
+
+    async function saveBirthday(event) {
+        event.preventDefault();
+        if (!options.user) return options.onSignInRequired?.('update your personal details');
+
+        const input = $('settings-birth-date');
+        const birthDate = input.value || null;
+        if (!birthDate && input.validity.badInput) return showStatus('Enter a complete date.', false);
+        if (birthDate && (birthDate < '1900-01-01' || birthDate > input.max)) {
+            return showStatus('Enter a real birthday that is not in the future.', false);
+        }
+        if (birthDate === (details?.birth_date || null)) return closeEditor('birthday');
+
+        const button = $('settings-edit-birthday').querySelector('[data-settings-save]');
+        setBusy(button, true, 'Saving...', 'Save changes');
+        try {
+            await saveDetails({ birth_date: birthDate });
+            setBusy(button, false, 'Saving...', 'Save changes');
+            finishEdit('birthday', 'Your birthday was saved.');
+        } catch (error) {
+            showStatus(error.message, false);
+        } finally {
+            setBusy(button, false, 'Saving...', 'Save changes');
+        }
+    }
+
+    // --- Contact information ---
+    // Login email, backup email, mobile number and backup number. Every change is confirmed with a
+    // 6-digit code emailed by the contact-verification Edge Function: first to the login email or the
+    // backup email (the member chooses), then, when a new email is being added, to that new address.
+    const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const CONTACTS = {
+        email: { label: 'Login email', icon: 'mail', noun: 'email' },
+        backup_email: { label: 'Backup email', icon: 'mail', noun: 'email' },
+        phone: { label: 'Mobile number', icon: 'smartphone', noun: 'number' },
+        backup_phone: { label: 'Backup number', icon: 'smartphone', noun: 'number' }
+    };
+    let contactView = { name: 'list' };
+
+    const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+
+    function currentContacts() {
+        return {
+            email: options.user?.email || '',
+            backup_email: details?.backup_email || '',
+            phone: details?.phone || '',
+            backup_phone: details?.backup_phone || ''
+        };
+    }
+
+    function contactHeader(title, hint = '', large = false) {
+        return `
+            <div class="flex items-start gap-2">
+                <button type="button" data-contact-back class="-ml-1.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100" aria-label="Back">
+                    <i data-lucide="arrow-left" class="h-5 w-5"></i>
+                </button>
+                <div class="min-w-0 pt-1">
+                    <h4 class="${large ? 'break-all text-xl font-extrabold' : 'font-bold'} text-slate-900">${esc(title)}</h4>
+                    ${hint ? `<p class="mt-0.5 text-xs text-slate-500">${hint}</p>` : ''}
+                </div>
+            </div>`;
+    }
+
+    function contactButtons(submitLabel) {
+        return `
+            <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                <button type="button" data-contact-back class="${secondaryButton}">Cancel</button>
+                <button type="submit" data-contact-submit class="${primaryButton}">${submitLabel}</button>
+            </div>`;
+    }
+
+    // What happens to a backup when the main email or number is deleted.
+    function deleteNote(target, contacts) {
+        if (target === 'email') {
+            return contacts.backup_email
+                ? `Your backup email <strong class="font-semibold text-slate-700">${esc(contacts.backup_email)}</strong> becomes your login email.`
+                : 'Add a backup email first. It becomes your login email when this one is deleted.';
+        }
+        if (target === 'phone' && contacts.backup_phone) {
+            return `Your backup number <strong class="font-semibold text-slate-700">${esc(contacts.backup_phone)}</strong> becomes your mobile number.`;
+        }
+        return '';
+    }
+
+    function contactMarkup(view) {
+        const contacts = currentContacts();
+
+        if (view.name === 'list') {
+            const rows = Object.keys(CONTACTS).filter(target => contacts[target]).map(target => `
+                <button type="button" data-contact-open="${target}" class="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 focus-visible:bg-slate-50 sm:px-5">
+                    <i data-lucide="${CONTACTS[target].icon}" class="h-5 w-5 shrink-0 text-slate-500"></i>
+                    <span class="min-w-0 flex-1">
+                        <span class="block truncate text-sm font-semibold text-slate-900">${esc(contacts[target])}</span>
+                        <span class="mt-0.5 block text-xs text-slate-500">${CONTACTS[target].label}</span>
+                    </span>
+                    <i data-lucide="chevron-right" class="h-5 w-5 shrink-0 text-slate-400"></i>
+                </button>`).join('');
+            const additions = [];
+            if (!contacts.backup_email) additions.push(['backup_email', 'Add backup email']);
+            if (!contacts.phone) additions.push(['phone', 'Add mobile number']);
+            else if (!contacts.backup_phone) additions.push(['backup_phone', 'Add backup number']);
+            const addRows = additions.map(([target, label]) => `
+                <button type="button" data-contact-add="${target}" class="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left text-sm font-semibold text-brand-700 hover:bg-slate-50 focus-visible:bg-slate-50 sm:px-5">
+                    <i data-lucide="plus" class="h-5 w-5 shrink-0"></i>${label}
+                </button>`).join('');
+            return `
+                ${contactHeader('Contact information', 'Your login email is used to sign in. Every change is confirmed with a code sent to your email.')}
+                <div class="${listClass}">${rows}</div>
+                ${addRows ? `<div class="${listClass} mt-3">${addRows}</div>` : ''}
+                <p class="mt-3 text-xs text-slate-500">With a backup email, you choose which email gets your confirmation codes.</p>`;
+        }
+
+        const info = CONTACTS[view.target];
+
+        if (view.name === 'detail') {
+            const canDelete = view.target !== 'email' || Boolean(contacts.backup_email);
+            const note = deleteNote(view.target, contacts);
+            return `
+                ${contactHeader(contacts[view.target], info.label, true)}
+                <div class="${listClass}">
+                    <button type="button" data-contact-start="set" class="flex min-h-14 w-full items-center px-4 text-left text-sm font-semibold text-brand-700 hover:bg-slate-50 focus-visible:bg-slate-50 sm:px-5">Update ${info.noun}</button>
+                    <button type="button" data-contact-start="delete" ${canDelete ? '' : 'disabled'} class="flex min-h-14 w-full items-center px-4 text-left text-sm font-semibold text-rose-600 hover:bg-slate-50 focus-visible:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 sm:px-5">Delete ${info.noun}</button>
+                </div>
+                ${note ? `<p class="mt-3 text-xs text-slate-500">${note}</p>` : ''}`;
+        }
+
+        if (view.name === 'start') {
+            const isEmail = info.noun === 'email';
+            const exists = Boolean(contacts[view.target]);
+            const title = view.operation === 'delete'
+                ? `Delete ${info.label.toLowerCase()}`
+                : `${exists ? 'Update' : 'Add'} ${info.label.toLowerCase()}`;
+            const field = view.operation === 'set'
+                ? `<div>
+                        <label for="settings-contact-value" class="${labelClass}">New ${isEmail ? 'email address' : 'mobile number'}</label>
+                        <input id="settings-contact-value" ${isEmail
+                            ? 'type="email" autocomplete="email" inputmode="email"'
+                            : 'type="tel" autocomplete="tel" inputmode="tel" placeholder="09XX XXX XXXX"'} required class="${inputClass}">
+                        ${isEmail ? '<p class="mt-1.5 text-xs text-slate-500">After the first code, we also send a code to this new email to confirm it is yours.</p>' : ''}
+                    </div>`
+                : `<p class="text-sm text-slate-700">Delete <strong class="font-semibold">${esc(contacts[view.target])}</strong> from your account? ${deleteNote(view.target, contacts)}</p>`;
+            const destination = contacts.backup_email
+                ? `<fieldset>
+                        <legend class="${labelClass}">Send the confirmation code to</legend>
+                        <div class="space-y-2">
+                            ${[['primary', contacts.email, 'Login email'], ['backup', contacts.backup_email, 'Backup email']].map(([value, address, label], index) => `
+                                <label class="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 px-3.5 py-3 hover:bg-slate-50">
+                                    <input type="radio" name="contact-via" value="${value}" ${index === 0 ? 'checked' : ''} class="h-4 w-4 accent-brand-600">
+                                    <span class="min-w-0">
+                                        <span class="block truncate text-sm font-semibold text-slate-900">${esc(address)}</span>
+                                        <span class="block text-xs text-slate-500">${label}</span>
+                                    </span>
+                                </label>`).join('')}
+                        </div>
+                    </fieldset>`
+                : `<p class="text-sm text-slate-600">We'll send a confirmation code to <strong class="font-semibold text-slate-900">${esc(contacts.email)}</strong>.</p>`;
+            return `
+                <form id="settings-contact-start" class="${cardClass} space-y-4" novalidate>
+                    ${contactHeader(title)}
+                    ${field}
+                    ${destination}
+                    ${contactButtons('Send code')}
+                </form>`;
+        }
+
+        // view.name === 'code'
+        const message = view.stage === 'new'
+            ? `Now confirm the new email. We sent a 6-digit code to <strong class="font-semibold text-slate-900">${esc(view.sentTo)}</strong>.`
+            : `We sent a 6-digit code to <strong class="font-semibold text-slate-900">${esc(view.sentTo)}</strong>.`;
+        return `
+            <form id="settings-contact-code" class="${cardClass} space-y-4" novalidate>
+                ${contactHeader('Enter the code')}
+                <p class="text-sm text-slate-600">${message}</p>
+                <div>
+                    <label for="settings-contact-code-input" class="${labelClass}">Confirmation code</label>
+                    <input id="settings-contact-code-input" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required class="${inputClass} text-center text-lg font-bold tracking-[0.4em]">
+                    <p class="mt-1.5 text-xs text-slate-500">It expires in 10 minutes. Can't find it? Check your spam folder.</p>
+                </div>
+                ${contactButtons('Confirm')}
+            </form>`;
+    }
+
+    function showContactView(view) {
+        contactView = view;
+        const box = $('settings-contact');
+        box.innerHTML = contactMarkup(view);
+        lucide.createIcons({ root: box });
+        (box.querySelector('input:not([type="radio"])') || box.querySelector('button:not([disabled])'))?.focus();
+    }
+
+    function openContact() {
+        const panel = $('settings-panel-security');
+        resetEditors(panel);
+        panel.querySelector('[data-settings-list]').classList.add('hidden');
+        $('settings-contact').classList.remove('hidden');
+        $('settings-status').classList.add('hidden');
+        showContactView({ name: 'list' });
+    }
+
+    function contactBusy() {
+        return Boolean($('settings-contact').querySelector('[data-contact-submit]:disabled'));
+    }
+
+    function contactBack() {
+        if (contactBusy()) return;
+        $('settings-status').classList.add('hidden');
+        const { name, target } = contactView;
+        if (name === 'list') {
+            resetEditors($('settings-panel-security'));
+            $('settings-row-contact').focus();
+        } else if (name === 'detail' || !currentContacts()[target]) {
+            showContactView({ name: 'list' });
+        } else {
+            showContactView({ name: 'detail', target });
+        }
+    }
+
+    function handleContactClick(event) {
+        if (event.target.closest('[data-contact-back]')) return contactBack();
+        const open = event.target.closest('[data-contact-open]');
+        if (open) return showContactView({ name: 'detail', target: open.dataset.contactOpen });
+        const add = event.target.closest('[data-contact-add]');
+        if (add) return showContactView({ name: 'start', target: add.dataset.contactAdd, operation: 'set' });
+        const start = event.target.closest('[data-contact-start]');
+        if (start && !start.disabled) {
+            $('settings-status').classList.add('hidden');
+            showContactView({ name: 'start', target: contactView.target, operation: start.dataset.contactStart });
+        }
+    }
+
+    async function callContactFunction(body) {
+        const { data, error } = await options.client.functions.invoke('contact-verification', { body });
+        if (error) {
+            let message = '';
+            try {
+                message = (await error.context?.json?.())?.error || '';
+            } catch {
+                // Not a JSON reply.
+            }
+            if (!message && (error.name === 'FunctionsFetchError' || error.context?.status === 404)) {
+                message = 'Contact changes are not set up yet. Deploy the contact-verification Edge Function in Supabase.';
+            }
+            throw new Error(message || error.message);
+        }
+        if (data?.error) throw new Error(data.error);
+        return data;
+    }
+
+    function contactSuccessMessage(target, operation, contacts) {
+        if (target === 'email') {
+            return operation === 'set'
+                ? `Your login email is now ${contacts.email}. Use it the next time you sign in.`
+                : `Your old login email was deleted. ${contacts.email} is your login email now.`;
+        }
+        const messages = {
+            backup_email: ['Backup email added.', 'Backup email removed.'],
+            phone: ['Mobile number saved.', 'Mobile number deleted.'],
+            backup_phone: ['Backup number added.', 'Backup number removed.']
+        };
+        return messages[target][operation === 'set' ? 0 : 1];
+    }
+
+    async function handleContactSubmit(event) {
+        event.preventDefault();
+        if (!options.user) return options.onSignInRequired?.('update your contact information');
+        const form = event.target;
+        const button = form.querySelector('[data-contact-submit]');
+        const { target, operation } = contactView;
+
+        if (form.id === 'settings-contact-start') {
+            const body = {
+                step: 'start',
+                target,
+                operation,
+                via: form.querySelector('input[name="contact-via"]:checked')?.value || 'primary'
+            };
+            if (operation === 'set') {
+                const raw = $('settings-contact-value').value.trim();
+                if (CONTACTS[target].noun === 'email') {
+                    if (!EMAIL_PATTERN.test(raw)) return showStatus('Enter a valid email address.', false);
+                    body.value = raw.toLowerCase();
+                } else {
+                    body.value = raw.replace(/[\s-]/g, '');
+                    if (!PHONE_PATTERN.test(body.value)) return showStatus('Enter a Philippine mobile number like 09XX XXX XXXX or +639XX XXX XXXX.', false);
+                }
+            }
+            setBusy(button, true, 'Sending...', 'Send code');
+            try {
+                const data = await callContactFunction(body);
+                $('settings-status').classList.add('hidden');
+                showContactView({ name: 'code', target, operation, requestId: data.request_id, sentTo: data.sent_to, stage: 'current' });
+            } catch (error) {
+                setBusy(button, false, 'Sending...', 'Send code');
+                showStatus(error.message, false);
+            }
+            return;
+        }
+
+        if (form.id === 'settings-contact-code') {
+            const code = $('settings-contact-code-input').value.replace(/\D/g, '');
+            if (code.length !== 6) return showStatus('Enter the 6-digit code from the email.', false);
+            setBusy(button, true, 'Confirming...', 'Confirm');
+            try {
+                const data = await callContactFunction({ step: 'verify', request_id: contactView.requestId, code });
+                if (data.next === 'new') {
+                    showContactView({ ...contactView, requestId: data.request_id, sentTo: data.sent_to, stage: 'new' });
+                    showStatus('Code confirmed. One more step: confirm the new email address.', true);
+                    return;
+                }
+                const contacts = data.contacts;
+                details = { ...details, phone: contacts.phone, backup_email: contacts.backup_email, backup_phone: contacts.backup_phone };
+                if (contacts.email && contacts.email !== options.user.email) {
+                    options.user = { ...options.user, email: contacts.email };
+                    options.client.auth.refreshSession().catch(() => {});
+                }
+                options.onDetailsSaved?.(details);
+                renderRows();
+                showContactView({ name: 'list' });
+                showStatus(contactSuccessMessage(target, operation, contacts), true);
+            } catch (error) {
+                setBusy(button, false, 'Confirming...', 'Confirm');
+                showStatus(error.message, false);
+                $('settings-contact-code-input')?.select();
+            }
         }
     }
 
@@ -238,24 +823,110 @@
         if (!options.user) return options.onSignInRequired?.('change your password');
 
         const password = $('settings-new-password').value;
-        if (password !== $('settings-confirm-password').value) {
-            showStatus('The passwords do not match.', false);
-            return;
-        }
+        if (password.length < 8) return showStatus('Use at least 8 characters for your password.', false);
+        if (password !== $('settings-confirm-password').value) return showStatus('The passwords do not match.', false);
 
-        const saveButton = $('save-account-password');
-        saveButton.disabled = true;
-        saveButton.textContent = 'Updating...';
+        const button = $('settings-edit-password').querySelector('[data-settings-save]');
+        setBusy(button, true, 'Updating...', 'Update password');
         try {
             const { error } = await options.client.auth.updateUser({ password });
             if (error) throw error;
-            $('settings-password-form').reset();
-            showStatus('Password updated.', true);
+            setBusy(button, false, 'Updating...', 'Update password');
+            finishEdit('password', 'Password updated.');
         } catch (error) {
             showStatus(`Unable to update your password: ${error.message}`, false);
         } finally {
-            saveButton.disabled = false;
-            saveButton.textContent = 'Update password';
+            setBusy(button, false, 'Updating...', 'Update password');
+        }
+    }
+
+    // --- Delete account ---
+    // Removes the member's own uploaded files, then delete_my_account() removes the login; the
+    // database deletes everything tied to the profile with it.
+    async function removeOwnFiles(bucket, folder) {
+        const { data, error } = await options.client.storage.from(bucket).list(folder, { limit: 1000 });
+        if (error || !data?.length) return;
+        const paths = data.filter(item => item.name && item.id).map(item => `${folder}/${item.name}`);
+        if (paths.length) await options.client.storage.from(bucket).remove(paths);
+    }
+
+    function deletePromptOpen() {
+        return built && !$('delete-account-modal').classList.contains('hidden');
+    }
+
+    function openDeletePrompt() {
+        if (!options.user) return options.onSignInRequired?.('delete your account');
+        const modal = $('delete-account-modal');
+        $('delete-account-form').reset();
+        $('delete-account-error').classList.add('hidden');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        lucide.createIcons({ root: modal });
+        $('delete-account-password').focus();
+    }
+
+    function closeDeletePrompt(restoreFocus = true) {
+        if (!built || $('delete-account-confirm').disabled) return; // not while deleting
+        const modal = $('delete-account-modal');
+        if (modal.classList.contains('hidden')) return;
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        $('delete-account-form').reset();
+        if (restoreFocus) $('delete-account-button').focus();
+    }
+
+    function showDeleteError(message) {
+        const error = $('delete-account-error');
+        error.textContent = message;
+        error.classList.remove('hidden');
+    }
+
+    async function deleteAccount(event) {
+        event.preventDefault();
+        if (!options.user) return options.onSignInRequired?.('delete your account');
+        const password = $('delete-account-password').value;
+        if (!password) return showDeleteError('Enter your password.');
+
+        const button = $('delete-account-confirm');
+        setBusy(button, true, 'Deleting...', 'Delete account');
+        const userId = options.user.id;
+        try {
+            // Confirm the password by signing in again with it.
+            const { error: passwordError } = await options.client.auth.signInWithPassword({ email: options.user.email, password });
+            if (passwordError) {
+                throw new Error(/invalid/i.test(passwordError.message) ? 'That password is incorrect.' : passwordError.message);
+            }
+
+            // Best effort: files left behind are only reachable by this account, which is being removed.
+            await Promise.all([
+                removeOwnFiles('listing-images', userId),
+                removeOwnFiles('profile-documents', userId),
+                removeOwnFiles('identity-documents', userId)
+            ].map(task => task.catch(() => {})));
+
+            const { error } = await options.client.rpc('delete_my_account');
+            if (error) {
+                if (/delete_my_account/.test(error.message)) {
+                    throw new Error('Run the latest supabase-schema.sql in the Supabase SQL Editor to turn on account deletion.');
+                }
+                throw error;
+            }
+            try {
+                await options.client.auth.signOut({ scope: 'local' });
+            } catch {
+                // The login no longer exists; the local session is cleared either way.
+            }
+            try {
+                localStorage.removeItem('renthub-cart');
+                localStorage.removeItem(`renthub-chat-read:${userId}`);
+            } catch {
+                // Storage unavailable: nothing to clear.
+            }
+            window.location.assign('index.html');
+        } catch (error) {
+            setBusy(button, false, 'Deleting...', 'Delete account');
+            showDeleteError(error.message);
+            $('delete-account-password').select();
         }
     }
 
