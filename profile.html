@@ -1753,7 +1753,10 @@
             if (!kycChosen.front && !kycSavedUrls.front) return showKycError('Upload a photo of the front of your ID.');
 
             const submit = document.getElementById('kyc-submit');
+            const submitLabel = submit.querySelector('span');
+            const idleLabel = submitLabel.textContent;
             submit.disabled = true;
+            submitLabel.textContent = 'Submitting…';
             showKycError('');
             const uploaded = [];
             const oldPaths = [kycRecord?.id_front_path, kycRecord?.id_back_path].filter(Boolean);
@@ -1781,19 +1784,24 @@
                     if (kycChosen[side]) URL.revokeObjectURL(kycChosen[side].previewUrl);
                     kycChosen[side] = null;
                 }
-                // Automatic ID check: it runs in the background and decides about a minute later.
-                try {
-                    await supabaseClient.functions.invoke('verify-identity', { body: {} });
-                } catch {
-                    // Not deployed or unavailable: the submission simply waits for an admin.
-                }
-                await loadIdentityVerification();
-                watchKycDecision();
+                // Close the form right away and show "Under review".
+                kycRecord = { ...(kycRecord || {}), user_id: currentUserId, ...values, id_front_path: paths.front, id_back_path: paths.back,
+                    status: 'pending', review_note: '', submitted_at: new Date().toISOString() };
+                updateVerifiedBadge();
+                renderKycStatus();
+                closeKycForm();
                 document.getElementById('identity-verification').scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+                // Automatic ID check: it runs in the background and decides about a minute later.
+                supabaseClient.functions.invoke('verify-identity', { body: {} })
+                    .catch(() => {}) // Not deployed or unavailable: the submission simply waits for an admin.
+                    .then(() => loadIdentityVerification())
+                    .catch(() => {});
             } catch (error) {
                 showKycError(`Your verification could not be submitted: ${error.message}`);
             } finally {
                 submit.disabled = false;
+                submitLabel.textContent = idleLabel;
             }
         }
 
