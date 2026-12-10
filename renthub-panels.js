@@ -144,7 +144,7 @@
                             </div>
                             <div class="min-w-0 flex-1 p-3">
                                 <h3 class="line-clamp-2 text-sm font-bold leading-snug text-slate-900">${escapeHTML(item.name)}</h3>
-                                <p class="mt-1 text-xs text-slate-500">₱${Math.round(Number(item.price_php) || 0).toLocaleString('en-PH')} / day · ${escapeHTML(status)}</p>
+                                <p class="mt-1 text-xs text-slate-500">${window.rentHubCurrency ? window.rentHubCurrency.format(item.price_php) : `₱${Math.round(Number(item.price_php) || 0).toLocaleString('en-PH')}`} / day · ${escapeHTML(status)}</p>
                                 <div class="mt-2 grid grid-cols-2 gap-2">
                                     ${available
                                         ? `<a href="index.html?rent=${encodeURIComponent(id)}" class="flex min-h-9 w-full items-center justify-center rounded-lg border border-brand-600 bg-brand-600 px-3 text-xs font-bold text-white hover:bg-brand-700">Rent</a>`

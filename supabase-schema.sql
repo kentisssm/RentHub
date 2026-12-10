@@ -1658,8 +1658,17 @@ $$;
 -- after a code sent by email is confirmed, so members can read them here but not write them.
 revoke all on public.account_details from anon, authenticated;
 grant select on public.account_details to authenticated;
-grant insert (user_id, first_name, middle_name, last_name, birth_date) on public.account_details to authenticated;
-grant update (first_name, middle_name, last_name, birth_date) on public.account_details to authenticated;
+-- Username: a second way to sign in besides the email. Lowercase letters, numbers, dots and
+-- underscores, 3 to 30 characters, unique. It stays private; the username-login Edge Function looks
+-- it up with the service role so a username never reveals the member's email.
+alter table public.account_details add column if not exists username text;
+alter table public.account_details drop constraint if exists account_details_username_format;
+alter table public.account_details add constraint account_details_username_format
+    check (username is null or username ~ '^[a-z0-9._]{3,30}$');
+create unique index if not exists account_details_username_key on public.account_details (username);
+
+grant insert (user_id, first_name, middle_name, last_name, birth_date, username) on public.account_details to authenticated;
+grant update (first_name, middle_name, last_name, birth_date, username) on public.account_details to authenticated;
 
 -- Pending contact changes waiting for their emailed code. Only the Edge Function (service role) uses it.
 create table if not exists public.contact_change_requests (

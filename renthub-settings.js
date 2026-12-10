@@ -1,7 +1,7 @@
 // Account settings dialog, shared by the marketplace and the profile page so Settings opens where the
 // member is. Sections:
 //   Personal Details   – first, middle and last name, birthday
-//   Login and Security – contact information (email and mobile number), password, two-step login
+//   Login and Security – username, contact information (email and mobile number), password, two-step login
 //   Manage Account     – delete the account
 //   Language
 // Names, birthday and mobile number are kept in account_details, which only the member can read.
@@ -128,12 +128,22 @@
                             <p class="mt-1 text-sm text-slate-500">Keep your contact information current and your account protected.</p>
 
                             <div data-settings-list class="${listClass}">
+                                ${row('username', 'Username')}
                                 ${row('contact', 'Contact information')}
                                 ${row('password', 'Change password')}
                                 ${row('twostep', 'Two-step login')}
                             </div>
                             <div id="settings-contact" class="mt-5 hidden"></div>
                             <div id="settings-twostep" class="mt-5 hidden"></div>
+                            ${editor('username', 'Username', 'Sign in with your username or your email. Use 3 to 30 lowercase letters, numbers, dots or underscores.', `
+                                <div>
+                                    <label for="settings-username" class="${labelClass}">Username</label>
+                                    <div class="relative">
+                                        <span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-400">@</span>
+                                        <input id="settings-username" type="text" maxlength="31" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="juandelacruz" class="${inputClass} pl-8">
+                                    </div>
+                                    <p class="mt-1.5 text-xs text-slate-500">Leave it empty to remove your username.</p>
+                                </div>`)}
                             ${editor('password', 'Change password', 'Use at least 8 characters.', `
                                 <div>
                                     <label for="settings-new-password" class="${labelClass}">New password</label>
@@ -232,6 +242,7 @@
         });
         for (const key of ['first', 'middle', 'last']) $(`settings-edit-${key}`).addEventListener('submit', event => saveName(event, key));
         $('settings-edit-birthday').addEventListener('submit', saveBirthday);
+        $('settings-edit-username').addEventListener('submit', saveUsername);
         $('settings-contact').addEventListener('submit', handleContactSubmit);
         $('settings-twostep').addEventListener('submit', handleTwoStepSubmit);
         $('settings-edit-password').addEventListener('submit', savePassword);
@@ -301,7 +312,7 @@
     }
 
     // --- Rows and editors ---
-    const EDITOR_FIELDS = { first: 'first_name', middle: 'middle_name', last: 'last_name', birthday: 'birth_date' };
+    const EDITOR_FIELDS = { first: 'first_name', middle: 'middle_name', last: 'last_name', birthday: 'birth_date', username: 'username' };
 
     function formatBirthday(value) {
         if (!value) return '';
@@ -317,6 +328,7 @@
             middle: details?.middle_name || 'Not added',
             last: details?.last_name || 'Not set',
             birthday: formatBirthday(details?.birth_date) || 'Not set',
+            username: details?.username ? `@${details.username}` : 'Not set',
             contact: [options.user?.email, details?.phone || 'No mobile number'].filter(Boolean).join(' · '),
             password: 'Use a strong password you don\'t use anywhere else',
             twostep: twoStepFactor ? 'On · Authenticator app' : 'Off'
@@ -459,7 +471,7 @@
         const userId = options.user.id;
         const { data, error } = await options.client
             .from('account_details')
-            .select('first_name, middle_name, last_name, birth_date, phone, backup_emails, backup_phones')
+            .select('first_name, middle_name, last_name, birth_date, phone, backup_emails, backup_phones, username')
             .eq('user_id', userId)
             .maybeSingle();
         if (options.user?.id !== userId || !isOpen()) return;
@@ -542,6 +554,35 @@
             }
             setBusy(button, false, 'Saving...', 'Save changes');
             finishEdit(key, `Your ${labels[key]} was saved.`);
+        } catch (error) {
+            showStatus(error.message, false);
+        } finally {
+            setBusy(button, false, 'Saving...', 'Save changes');
+        }
+    }
+
+    async function saveUsername(event) {
+        event.preventDefault();
+        if (!options.user) return options.onSignInRequired?.('change your username');
+        const value = $('settings-username').value.trim().toLowerCase().replace(/^@/, '');
+        if (value && !/^[a-z0-9._]{3,30}$/.test(value)) {
+            return showStatus('Use 3 to 30 lowercase letters, numbers, dots or underscores, with no spaces.', false);
+        }
+        if (value === (details?.username || '')) return closeEditor('username');
+
+        const button = $('settings-edit-username').querySelector('[data-settings-save]');
+        setBusy(button, true, 'Saving...', 'Save changes');
+        try {
+            try {
+                await saveDetails({ username: value || null });
+            } catch (error) {
+                if (error.code === '23505') throw new Error(`@${value} is already taken. Try another username.`);
+                if (error.code === '23514') throw new Error('Use 3 to 30 lowercase letters, numbers, dots or underscores, with no spaces.');
+                if (/username/.test(error.message)) throw new Error('Run the latest supabase-schema.sql in the Supabase SQL Editor to turn on usernames.');
+                throw error;
+            }
+            setBusy(button, false, 'Saving...', 'Save changes');
+            finishEdit('username', value ? `Your username is now @${value}. You can use it to sign in.` : 'Your username was removed.');
         } catch (error) {
             showStatus(error.message, false);
         } finally {

@@ -144,6 +144,9 @@
                     <span class="theme-icon-light" aria-hidden="true"><i data-lucide="moon" class="h-4 w-4"></i></span>
                     <span class="theme-icon-dark" aria-hidden="true"><i data-lucide="sun" class="h-4 w-4"></i></span>
                 </button>
+                <button type="button" data-currency-toggle aria-label="Show prices in US dollars ($)" title="Show prices in US dollars ($)" class="hdr-btn h-11 w-11 min-h-11 min-w-11 shrink-0 text-base font-extrabold">
+                    <span data-currency-symbol aria-hidden="true" class="hdr-accent text-lg leading-none">₱</span>
+                </button>
                 <a href="index.html" aria-label="Marketplace" title="Marketplace" class="hdr-btn h-11 min-h-11 min-w-11 gap-2 px-3 text-sm font-semibold">
                     <i data-lucide="store" class="hdr-accent h-4 w-4"></i>
                     <span class="hidden sm:inline">Marketplace</span>
@@ -629,14 +632,11 @@
             }
         }
 
+        // Prices are stored in pesos; the header toggle shows them in pesos or US dollars.
         function formatPrice(value) {
-            const locale = ({ fil: 'fil-PH', th: 'th-TH-u-ca-gregory' })[window.rentHubI18n.getLanguage()] || 'en-PH';
-            return new Intl.NumberFormat(locale, {
-                style: 'currency',
-                currency: 'PHP',
-                maximumFractionDigits: 0
-            }).format(Number(value));
+            return window.rentHubCurrency.format(value);
         }
+        document.addEventListener('renthub:currency', () => renderListings(myListings));
 
         function formatDate(value) {
             const date = new Date(value);

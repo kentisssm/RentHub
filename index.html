@@ -464,9 +464,6 @@
             header > .page-wrap > div:first-child > button:first-child > div:last-child > span:first-child {
                 font-size: 18px;
             }
-            #currency-label {
-                display: none;
-            }
             header > .page-wrap > div:first-child > div:last-child > button {
                 justify-content: center;
                 padding-left: 8px;
@@ -527,15 +524,9 @@
                         <span class="theme-icon-light" aria-hidden="true"><i data-lucide="moon" class="h-4 w-4"></i></span>
                         <span class="theme-icon-dark" aria-hidden="true"><i data-lucide="sun" class="h-4 w-4"></i></span>
                     </button>
-                    <!-- Currency Toggle (PHP / USD) -->
-                    <button
-                        id="currency-toggle"
-                        onclick="toggleCurrency()"
-                        title="Switch Currency (PHP / USD)"
-                        class="hdr-btn h-10 min-h-10 min-w-10 gap-1.5 px-3 text-xs font-bold"
-                    >
-                        <i data-lucide="coins" class="hdr-accent w-4 h-4"></i>
-                        <span id="currency-label">PHP (₱)</span>
+                    <!-- Currency toggle: pesos (₱) or US dollars ($), like the theme toggle -->
+                    <button type="button" id="currency-toggle" data-currency-toggle aria-label="Show prices in US dollars ($)" title="Show prices in US dollars ($)" class="hdr-btn h-10 w-10 min-h-10 min-w-10 shrink-0 text-base font-extrabold">
+                        <span data-currency-symbol aria-hidden="true" class="hdr-accent text-lg leading-none">₱</span>
                     </button>
 
                     <div id="chat-menu-container" class="relative">
@@ -1291,8 +1282,6 @@
     <!-- ===================================================================== -->
     <script>
         // --- 1. STATE & CONFIGURATION ---
-        const PHP_TO_USD = 0.0178; // Approx conversion rate for display toggle
-        let currentCurrency = 'PHP'; // 'PHP' or 'USD'
         let selectedCategory = 'All';
         let searchQuery = '';
         let compareIds = [];
@@ -1331,13 +1320,9 @@
         let renterRequestChannel = null;
 
         // --- 2. FORMATTING & UTILITY HELPERS ---
+        // Prices are stored in pesos; the header toggle shows them in pesos or US dollars.
         function formatPrice(amountPHP) {
-            if (currentCurrency === 'PHP') {
-                return '₱' + Math.round(amountPHP).toLocaleString('en-PH');
-            } else {
-                const usd = amountPHP * PHP_TO_USD;
-                return '$' + usd.toFixed(2);
-            }
+            return window.rentHubCurrency.format(amountPHP);
         }
 
         function escapeHTML(value) {
@@ -2060,9 +2045,7 @@
             else if (signedInPanels[panel] && currentUser) signedInPanels[panel]();
         }
 
-        function toggleCurrency() {
-            currentCurrency = currentCurrency === 'PHP' ? 'USD' : 'PHP';
-            document.getElementById('currency-label').textContent = currentCurrency === 'PHP' ? 'PHP (₱)' : 'USD ($)';
+        document.addEventListener('renthub:currency', () => {
             renderCatalog();
             renderBookingsDrawer();
             if (!document.getElementById('compare-modal').classList.contains('hidden')) {
@@ -2071,7 +2054,12 @@
             if (activeBookingItemId !== null && !document.getElementById('booking-modal').classList.contains('hidden')) {
                 recalculateBookingCost();
             }
-        }
+            if (detailItemId && !document.getElementById('listing-detail-modal').classList.contains('hidden')) {
+                renderListingDetail();
+            }
+            renderCartDrawer();
+            renderOwnerRequests();
+        });
 
         function getCategoryFallbackImage(category) {
             const map = {

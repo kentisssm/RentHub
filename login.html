@@ -163,10 +163,10 @@
                             </div>
 
                             <div>
-                                <label for="email" class="login-label">Email address</label>
+                                <label id="email-label" for="email" class="login-label">Email or username</label>
                                 <div class="relative">
-                                    <i data-lucide="mail" class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
-                                    <input id="email" name="email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="you@example.com" required class="login-input pl-10">
+                                    <i data-lucide="user-round" class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
+                                    <input id="email" name="email" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="you@example.com or username" required class="login-input pl-10">
                                 </div>
                             </div>
 
@@ -278,6 +278,25 @@
                 : 'index.html';
         }
 
+        // A username is looked up by the username-login Edge Function, which signs in and returns the session.
+        async function signInWithUsername(username, password) {
+            const { data, error } = await supabaseClient.functions.invoke('username-login', { body: { username, password } });
+            if (error) {
+                let message = '';
+                try {
+                    message = (await error.context?.json?.())?.error || '';
+                } catch {
+                    // Not a JSON reply.
+                }
+                if (!message && (error.name === 'FunctionsFetchError' || error.context?.status === 404)) {
+                    message = 'Signing in with a username is not set up yet. Use your email for now.';
+                }
+                return { data: {}, error: new Error(message || error.message) };
+            }
+            if (data?.error) return { data: {}, error: new Error(data.error) };
+            return supabaseClient.auth.setSession({ access_token: data.access_token, refresh_token: data.refresh_token });
+        }
+
         function showStatus(message, isSuccess) {
             statusMessage.textContent = message;
             statusMessage.classList.remove('hidden', 'border-amber-200', 'bg-amber-50', 'text-amber-900', 'border-emerald-200', 'bg-emerald-50', 'text-emerald-900');
@@ -299,6 +318,11 @@
             document.getElementById('password-hint').classList.toggle('hidden', !isSignUp);
             submitAccountLabel.textContent = isSignUp ? 'Create account' : 'Sign in';
             passwordInput.autocomplete = isSignUp ? 'new-password' : 'current-password';
+            // Signing in takes an email or a username; creating an account needs an email.
+            document.getElementById('email-label').textContent = isSignUp ? 'Email address' : 'Email or username';
+            emailInput.type = isSignUp ? 'email' : 'text';
+            emailInput.autocomplete = isSignUp ? 'email' : 'username';
+            emailInput.placeholder = isSignUp ? 'you@example.com' : 'you@example.com or username';
             document.getElementById('form-title').textContent = isSignUp ? 'Create your account' : 'Sign in to your account';
             document.getElementById('form-subtitle').textContent = isSignUp
                 ? 'It only takes a minute. Use your legal name so you can get verified later.'
@@ -328,8 +352,8 @@
 
         forgotPasswordButton.addEventListener('click', async () => {
             const email = emailInput.value.trim();
-            if (!email) {
-                showStatus('Enter your email address first so we can send a reset link.', false);
+            if (!email || !email.includes('@')) {
+                showStatus('Enter your email address (not your username) first so we can send a reset link.', false);
                 emailInput.focus();
                 return;
             }
@@ -376,6 +400,8 @@
                             emailRedirectTo: `${window.location.origin}/login.html?confirmed=1`
                         }
                     });
+                } else if (!email.includes('@')) {
+                    result = await signInWithUsername(email, password);
                 } else {
                     result = await supabaseClient.auth.signInWithPassword({ email, password });
                 }

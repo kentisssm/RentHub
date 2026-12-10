@@ -204,3 +204,12 @@ html.dark .ph-wordmark {
     -webkit-box-decoration-break: clone;
     box-decoration-break: clone;
 }
+
+/* Pop-ups: the page behind them stays still (set by renthub-theme.js). */
+html.scroll-locked,
+html.scroll-locked body {
+    overflow: hidden;
+}
+.fixed.inset-0 {
+    overscroll-behavior: contain;
+}
