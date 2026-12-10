@@ -60,14 +60,20 @@ function escapeHtml(value: string) {
 
 async function sendMail(to: string, subject: string, lines: string[], code?: string) {
     const from = Deno.env.get('MAIL_FROM') || 'RentHub PH <onboarding@resend.dev>';
-    const text = [...lines, ...(code ? ['', `Your code: ${code}`, '', `It expires in ${CODE_TTL_MINUTES} minutes.`] : []),
-        ...(code ? ['', 'If you did not ask for this, you can ignore this email and your account stays the same.'] : [])].join('\n');
-    const html = `<div style="font-family:Arial,sans-serif;font-size:15px;color:#0f172a;line-height:1.5">
-        <h2 style="margin:0 0 12px">RentHub PH</h2>
-        ${lines.map(line => `<p style="margin:0 0 10px">${escapeHtml(line)}</p>`).join('')}
-        ${code ? `<p style="margin:18px 0;font-size:30px;font-weight:bold;letter-spacing:6px">${code}</p>
-        <p style="margin:0 0 10px;color:#475569">It expires in ${CODE_TTL_MINUTES} minutes.</p>` : ''}
-        ${code ? '<p style="margin:18px 0 0;color:#64748b;font-size:13px">If you did not ask for this, you can ignore this email and your account stays the same.</p>' : ''}
+    const expires = `This request will expire in ${CODE_TTL_MINUTES} minutes.`;
+    const ignore = 'If you did not initiate this request, you can safely ignore this email and your account will remain unchanged.';
+    const text = [
+        ...(code ? ['Confirmation Email', ''] : []),
+        ...lines.flatMap(line => [line, '']),
+        ...(code ? ['Enter this code to confirm:', '', code, '', expires, '', ignore] : [])
+    ].join('\n').trim();
+    const html = `<div style="font-family:Arial,sans-serif;font-size:15px;color:#0f172a;line-height:1.5;max-width:520px">
+        <h2 style="margin:0 0 16px">${code ? 'Confirmation Email' : 'RentHub PH'}</h2>
+        ${lines.map(line => `<p style="margin:0 0 12px">${escapeHtml(line)}</p>`).join('')}
+        ${code ? `<p style="margin:20px 0 6px">Enter this code to confirm:</p>
+        <p style="margin:0 0 20px;font-size:30px;font-weight:bold;letter-spacing:6px">${code}</p>
+        <p style="margin:0 0 12px;color:#475569">${expires}</p>
+        <p style="margin:20px 0 0;color:#64748b;font-size:13px">${ignore}</p>` : ''}
     </div>`;
 
     const resendKey = Deno.env.get('RESEND_API_KEY');
@@ -106,6 +112,17 @@ function normalize(target: string, value: unknown) {
     return phone;
 }
 
+// The token was already checked by getUser(); this only reads its assurance level.
+function tokenAssurance(request: Request) {
+    try {
+        const token = (request.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
+        const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+        return JSON.parse(atob(payload.padEnd(Math.ceil(payload.length / 4) * 4, '='))).aal ?? 'aal1';
+    } catch {
+        return 'aal1';
+    }
+}
+
 function samePhone(a: string, b: string) {
     const local = (phone: string) => phone.replace(/^\+63/, '0');
     return Boolean(a && b) && local(a) === local(b);
@@ -122,6 +139,11 @@ Deno.serve(async request => {
         });
         const { data: { user } } = await userClient.auth.getUser();
         if (!user) throw new UserError('Sign in again to change your contact information.', 401);
+        // With two-step login on, a session that has not entered the authenticator code can't change contacts.
+        const hasTwoStep = (user.factors ?? []).some(factor => factor.status === 'verified');
+        if (hasTwoStep && tokenAssurance(request) !== 'aal2') {
+            throw new UserError('Enter the code from your authenticator app first. Sign out and sign in again.', 401);
+        }
 
         const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
         const { data: row } = await admin
@@ -188,12 +210,14 @@ Deno.serve(async request => {
             });
             if (error) throw error;
 
-            const what = operation === 'delete'
-                ? `delete your ${LABELS[target]}`
-                : `${contacts[target as keyof typeof contacts] ? 'change' : 'add'} your ${LABELS[target]} to ${value}`;
-            await sendMail(sendTo, 'Your RentHub PH confirmation code', [
-                `Someone, hopefully you, asked to ${what} on your RentHub account.`,
-                'Enter this code in RentHub to confirm it.'
+            const label = LABELS[target];
+            const request = operation === 'delete'
+                ? `A request was made to delete the ${label} on your RentHub account.`
+                : contacts[target as keyof typeof contacts]
+                    ? `A request was made to change the ${label} on your RentHub account to ${value}.`
+                    : `A request was made to link ${value} as the ${label} on your RentHub account.`;
+            await sendMail(sendTo, 'Confirmation Email', [
+                `${request} If this wasn't you, please review your security settings right away.`
             ], code);
             return reply({ request_id: id, sent_to: sendTo });
         }
@@ -227,9 +251,8 @@ Deno.serve(async request => {
                     code_hash: await hashCode(pending.id, newCode),
                     expires_at: new Date(Date.now() + CODE_TTL_MINUTES * 60_000).toISOString()
                 }).eq('id', pending.id);
-                await sendMail(pending.value, 'Confirm your email for RentHub PH', [
-                    `${contacts.email} asked to add this address as the ${LABELS[pending.target]} of their RentHub account.`,
-                    'Enter this code in RentHub to confirm this email address is yours.'
+                await sendMail(pending.value, 'Confirmation Email', [
+                    `A request was made to use ${pending.value} as the login email of the RentHub account ${contacts.email}. Confirm that this email address is yours.`
                 ], newCode);
                 return reply({ next: 'new', request_id: pending.id, sent_to: pending.value });
             }

@@ -1,7 +1,7 @@
 // Account settings dialog, shared by the marketplace and the profile page so Settings opens where the
 // member is. Sections:
 //   Personal Details   – first, middle and last name, birthday
-//   Login and Security – contact information (email and mobile number), password
+//   Login and Security – contact information (email and mobile number), password, two-step login
 //   Manage Account     – delete the account
 //   Language
 // Names, birthday and mobile number are kept in account_details, which only the member can read.
@@ -130,8 +130,10 @@
                             <div data-settings-list class="${listClass}">
                                 ${row('contact', 'Contact information')}
                                 ${row('password', 'Change password')}
+                                ${row('twostep', 'Two-step login')}
                             </div>
                             <div id="settings-contact" class="mt-5 hidden"></div>
+                            <div id="settings-twostep" class="mt-5 hidden"></div>
                             ${editor('password', 'Change password', 'Use at least 8 characters.', `
                                 <div>
                                     <label for="settings-new-password" class="${labelClass}">New password</label>
@@ -193,6 +195,10 @@
                 <div class="mt-5">
                     <label for="delete-account-password" class="${labelClass}">Password</label>
                     <input id="delete-account-password" type="password" required autocomplete="current-password" class="${inputClass}">
+                    <div id="delete-account-code-field" class="mt-4 hidden">
+                        <label for="delete-account-code" class="${labelClass}">Authenticator code</label>
+                        <input id="delete-account-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" class="${inputClass} text-center font-bold tracking-[0.3em]">
+                    </div>
                     <p id="delete-account-error" class="mt-2 hidden text-sm font-medium text-rose-700" role="alert"></p>
                 </div>
                 <div class="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
@@ -218,10 +224,12 @@
             const back = event.target.closest('[data-settings-back]');
             if (back) closeEditor(back.closest('[data-settings-editor]').dataset.settingsEditor);
             if (event.target.closest('#settings-contact')) handleContactClick(event);
+            if (event.target.closest('#settings-twostep')) handleTwoStepClick(event);
         });
         for (const key of ['first', 'middle', 'last']) $(`settings-edit-${key}`).addEventListener('submit', event => saveName(event, key));
         $('settings-edit-birthday').addEventListener('submit', saveBirthday);
         $('settings-contact').addEventListener('submit', handleContactSubmit);
+        $('settings-twostep').addEventListener('submit', handleTwoStepSubmit);
         $('settings-edit-password').addEventListener('submit', savePassword);
         $('delete-account-button').addEventListener('click', openDeletePrompt);
         $('delete-account-form').addEventListener('submit', deleteAccount);
@@ -236,6 +244,9 @@
             if (deletePromptOpen()) {
                 event.stopPropagation();
                 closeDeletePrompt();
+            } else if (isOpen() && !$('settings-twostep').classList.contains('hidden')) {
+                event.stopPropagation();
+                twoStepBack();
             } else if (isOpen() && mobileQuery.matches && mobileView === 'panel' && !openEditorForm && $('settings-contact').classList.contains('hidden')) {
                 // On phones, Escape in a section goes back to the list of sections.
                 event.stopPropagation();
@@ -270,9 +281,11 @@
         modal.classList.remove('hidden');
         modal.classList.add('flex');
         lucide.createIcons({ root: modal });
+        twoStepFactor = null;
         if (options.user) {
             fillDetails(defaultsFromName(options.displayName));
             loadDetails();
+            loadTwoStep();
         }
         if (mobileQuery.matches) $('settings-tab-personal').focus();
         else (options.user ? $('settings-row-first') : $('settings-language')).focus();
@@ -296,7 +309,8 @@
             last: details?.last_name || 'Not set',
             birthday: formatBirthday(details?.birth_date) || 'Not set',
             contact: [options.user?.email, details?.phone || 'No mobile number'].filter(Boolean).join(' · '),
-            password: 'Use a strong password you don\'t use anywhere else'
+            password: 'Use a strong password you don\'t use anywhere else',
+            twostep: twoStepFactor ? 'On · Authenticator app' : 'Off'
         };
         for (const [key, text] of Object.entries(values)) {
             const value = document.querySelector(`[data-settings-value="${key}"]`);
@@ -307,6 +321,7 @@
     function openEditor(key) {
         if (!options.user) return options.onSignInRequired?.('change your account details');
         if (key === 'contact') return openContact();
+        if (key === 'twostep') return openTwoStep();
         const form = $(`settings-edit-${key}`);
         const panel = form.closest('[role="tabpanel"]');
         resetEditors(panel);
@@ -332,10 +347,9 @@
             form.classList.add('hidden');
             form.reset();
         }
-        const contact = panel.querySelector('#settings-contact');
-        if (contact) {
-            contact.classList.add('hidden');
-            contact.innerHTML = '';
+        for (const box of panel.querySelectorAll('#settings-contact, #settings-twostep')) {
+            box.classList.add('hidden');
+            box.innerHTML = '';
         }
         panel.querySelector('[data-settings-list]')?.classList.remove('hidden');
     }
@@ -851,6 +865,182 @@
         }
     }
 
+    // --- Two-step login (authenticator app) ---
+    let twoStepFactor = null;     // the member's verified authenticator, or null when two-step login is off
+    let twoStepView = { name: 'status' };
+
+    async function loadTwoStep() {
+        const userId = options.user.id;
+        const { data, error } = await options.client.auth.mfa.listFactors();
+        if (error || options.user?.id !== userId) return;
+        twoStepFactor = data.totp[0] || null;
+        renderRows();
+    }
+
+    function twoStepMarkup(view) {
+        const header = (title, hint) => `
+            <div class="flex items-start gap-2">
+                <button type="button" data-twostep-back class="-ml-1.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100" aria-label="Back">
+                    <i data-lucide="arrow-left" class="h-5 w-5"></i>
+                </button>
+                <div class="min-w-0 pt-1">
+                    <h4 class="font-bold text-slate-900">${title}</h4>
+                    <p class="mt-0.5 text-xs leading-relaxed text-slate-500">${hint}</p>
+                </div>
+            </div>`;
+        const codeField = (id, label) => `
+            <div>
+                <label for="${id}" class="${labelClass}">${label}</label>
+                <input id="${id}" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required placeholder="123456" class="${inputClass} text-center text-lg font-bold tracking-[0.4em]">
+            </div>`;
+        const buttons = submitLabel => `
+            <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                <button type="button" data-twostep-back class="${secondaryButton}">Cancel</button>
+                <button type="submit" data-twostep-submit class="${primaryButton}">${submitLabel}</button>
+            </div>`;
+
+        if (view.name === 'setup') {
+            return `
+                <form id="settings-twostep-setup" class="${cardClass} space-y-4" novalidate>
+                    ${header('Turn on two-step login', 'Scan the QR code with an authenticator app, then enter the 6-digit code it shows.')}
+                    <ol class="list-decimal space-y-1 pl-5 text-sm text-slate-600">
+                        <li>Install an authenticator app, like Google Authenticator or Microsoft Authenticator.</li>
+                        <li>In the app, tap <strong class="font-semibold text-slate-900">+</strong> and scan this QR code.</li>
+                    </ol>
+                    <div class="flex justify-center">
+                        <img src="${esc(view.qr)}" alt="QR code for your authenticator app" class="h-48 w-48 rounded-xl border border-slate-200 bg-white p-2">
+                    </div>
+                    <p class="text-center text-xs text-slate-500">Can't scan it? Enter this key in the app instead:<br>
+                        <span class="mt-1 inline-block select-all break-all rounded-lg bg-slate-100 px-2 py-1 font-mono text-sm font-semibold text-slate-800">${esc(view.secret)}</span></p>
+                    ${codeField('settings-twostep-code', 'Code from the app')}
+                    ${buttons('Turn on')}
+                </form>`;
+        }
+        if (view.name === 'disable') {
+            return `
+                <form id="settings-twostep-disable" class="${cardClass} space-y-4" novalidate>
+                    ${header('Turn off two-step login', 'Enter the code from your authenticator app to confirm. Your account will then only need your password.')}
+                    ${codeField('settings-twostep-code', 'Code from the app')}
+                    ${buttons('Turn off')}
+                </form>`;
+        }
+        return `
+            <div class="${cardClass} space-y-4">
+                ${header('Two-step login', 'Each time you sign in, RentHub asks for your password and a 6-digit code from an app on your phone. Someone who learns your password still can\'t get in.')}
+                <div class="flex items-center gap-3 rounded-xl ${twoStepFactor ? 'bg-emerald-50 text-emerald-900' : 'bg-slate-50 text-slate-700'} px-4 py-3 text-sm">
+                    <i data-lucide="${twoStepFactor ? 'shield-check' : 'shield'}" class="h-5 w-5 shrink-0"></i>
+                    <span class="font-semibold">${twoStepFactor ? 'Two-step login is on.' : 'Two-step login is off.'}</span>
+                </div>
+                ${twoStepFactor
+                    ? '<p class="text-xs leading-relaxed text-slate-500">Keep the authenticator app on your phone. If you lose your phone, contact RentHub support from your account email to turn it off.</p>'
+                    : ''}
+                <div class="flex justify-end">
+                    <button type="button" data-twostep-action="${twoStepFactor ? 'disable' : 'enable'}" class="${twoStepFactor ? secondaryButton : primaryButton}">${twoStepFactor ? 'Turn off' : 'Turn on'}</button>
+                </div>
+            </div>`;
+    }
+
+    function showTwoStepView(view) {
+        twoStepView = view;
+        const box = $('settings-twostep');
+        box.innerHTML = twoStepMarkup(view);
+        lucide.createIcons({ root: box });
+        (box.querySelector('input') || box.querySelector('[data-twostep-action]'))?.focus();
+    }
+
+    function openTwoStep() {
+        const panel = $('settings-panel-security');
+        resetEditors(panel);
+        panel.querySelector('[data-settings-list]').classList.add('hidden');
+        $('settings-twostep').classList.remove('hidden');
+        $('settings-status').classList.add('hidden');
+        showTwoStepView({ name: 'status' });
+    }
+
+    function twoStepBusy() {
+        return Boolean($('settings-twostep').querySelector('[data-twostep-submit]:disabled, [data-twostep-action]:disabled'));
+    }
+
+    async function twoStepBack() {
+        if (twoStepBusy()) return;
+        $('settings-status').classList.add('hidden');
+        if (twoStepView.name === 'setup') {
+            // Drop the half-finished setup so it doesn't linger on the account.
+            options.client.auth.mfa.unenroll({ factorId: twoStepView.factorId }).catch(() => {});
+        }
+        if (twoStepView.name === 'status') {
+            resetEditors($('settings-panel-security'));
+            $('settings-row-twostep').focus();
+        } else {
+            showTwoStepView({ name: 'status' });
+        }
+    }
+
+    async function handleTwoStepClick(event) {
+        if (event.target.closest('[data-twostep-back]')) return twoStepBack();
+        const action = event.target.closest('[data-twostep-action]');
+        if (!action || action.disabled) return;
+        $('settings-status').classList.add('hidden');
+        if (action.dataset.twostepAction === 'disable') return showTwoStepView({ name: 'disable' });
+
+        action.disabled = true;
+        action.textContent = 'Preparing...';
+        try {
+            const mfa = options.client.auth.mfa;
+            // Clear any earlier setup that was never finished.
+            const { data: existing } = await mfa.listFactors();
+            for (const factor of existing?.all || []) {
+                if (factor.factor_type === 'totp' && factor.status !== 'verified') await mfa.unenroll({ factorId: factor.id });
+            }
+            const { data, error } = await mfa.enroll({ factorType: 'totp', friendlyName: 'RentHub PH', issuer: 'RentHub PH' });
+            if (error) throw error;
+            showTwoStepView({ name: 'setup', factorId: data.id, qr: data.totp.qr_code, secret: data.totp.secret });
+        } catch (error) {
+            action.disabled = false;
+            action.textContent = 'Turn on';
+            showStatus(/disabled|not enabled/i.test(error.message)
+                ? 'Two-step login is not turned on in Supabase yet. Enable TOTP under Authentication → Multi-Factor.'
+                : `Unable to start two-step login: ${error.message}`, false);
+        }
+    }
+
+    async function handleTwoStepSubmit(event) {
+        event.preventDefault();
+        if (!options.user) return options.onSignInRequired?.('change your login details');
+        const form = event.target;
+        const button = form.querySelector('[data-twostep-submit]');
+        const idle = button.textContent;
+        const code = $('settings-twostep-code').value.replace(/\D/g, '');
+        if (code.length !== 6) return showStatus('Enter the 6-digit code from your authenticator app.', false);
+
+        const turningOn = form.id === 'settings-twostep-setup';
+        const factorId = turningOn ? twoStepView.factorId : twoStepFactor?.id;
+        setBusy(button, true, turningOn ? 'Turning on...' : 'Turning off...', idle);
+        try {
+            const mfa = options.client.auth.mfa;
+            const { error } = await mfa.challengeAndVerify({ factorId, code });
+            if (error) {
+                throw new Error(/invalid|incorrect|expired/i.test(error.message)
+                    ? 'That code is not right. Codes change every 30 seconds, so enter the one showing now.'
+                    : error.message);
+            }
+            if (!turningOn) {
+                const { error: removeError } = await mfa.unenroll({ factorId });
+                if (removeError) throw removeError;
+                await options.client.auth.refreshSession().catch(() => {});
+            }
+            await loadTwoStep();
+            showTwoStepView({ name: 'status' });
+            showStatus(turningOn
+                ? 'Two-step login is on. Next time you sign in, enter the code from your authenticator app.'
+                : 'Two-step login is off.', true);
+        } catch (error) {
+            setBusy(button, false, '', idle);
+            showStatus(error.message, false);
+            $('settings-twostep-code')?.select();
+        }
+    }
+
     async function savePassword(event) {
         event.preventDefault();
         if (!options.user) return options.onSignInRequired?.('change your password');
@@ -892,6 +1082,7 @@
         const modal = $('delete-account-modal');
         $('delete-account-form').reset();
         $('delete-account-error').classList.add('hidden');
+        $('delete-account-code-field').classList.toggle('hidden', !twoStepFactor);
         modal.classList.remove('hidden');
         modal.classList.add('flex');
         lucide.createIcons({ root: modal });
@@ -919,6 +1110,8 @@
         if (!options.user) return options.onSignInRequired?.('delete your account');
         const password = $('delete-account-password').value;
         if (!password) return showDeleteError('Enter your password.');
+        const code = $('delete-account-code').value.replace(/\D/g, '');
+        if (twoStepFactor && code.length !== 6) return showDeleteError('Enter the 6-digit code from your authenticator app.');
 
         const button = $('delete-account-confirm');
         setBusy(button, true, 'Deleting...', 'Delete account');
@@ -928,6 +1121,11 @@
             const { error: passwordError } = await options.client.auth.signInWithPassword({ email: options.user.email, password });
             if (passwordError) {
                 throw new Error(/invalid/i.test(passwordError.message) ? 'That password is incorrect.' : passwordError.message);
+            }
+            // Signing in again needs the authenticator code too when two-step login is on.
+            if (twoStepFactor) {
+                const { error: codeError } = await options.client.auth.mfa.challengeAndVerify({ factorId: twoStepFactor.id, code });
+                if (codeError) throw new Error('That authenticator code is not right. Enter the one showing now.');
             }
 
             // Best effort: files left behind are only reachable by this account, which is being removed.

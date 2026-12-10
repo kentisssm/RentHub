@@ -191,6 +191,23 @@
                             </button>
                         </form>
 
+                        <form id="two-step-form" class="hidden space-y-4" novalidate>
+                            <div class="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700"><i data-lucide="smartphone" class="h-5 w-5"></i></span>
+                                <p class="text-sm leading-relaxed text-slate-600">Open your authenticator app (like Google Authenticator) and enter the 6-digit code for RentHub PH.</p>
+                            </div>
+                            <div>
+                                <label for="two-step-code" class="login-label">Authenticator code</label>
+                                <input id="two-step-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" required class="login-input text-center text-lg font-bold tracking-[0.4em]">
+                            </div>
+                            <button id="two-step-submit" type="submit" class="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-5 py-3 text-sm font-bold text-white shadow-md shadow-brand-600/20 transition hover:bg-brand-700 disabled:opacity-70">
+                                <span id="two-step-submit-label">Verify and continue</span>
+                                <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                            </button>
+                            <p class="text-xs leading-relaxed text-slate-500">Lost your phone? Contact RentHub support from your account email and we will turn off two-step login after checking it is you.</p>
+                            <button id="two-step-cancel" type="button" class="min-h-0 rounded-md px-1 text-sm font-semibold text-brand-700 hover:underline">Use a different account</button>
+                        </form>
+
                         <p id="login-status" class="mt-4 hidden rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-relaxed text-amber-900" role="status" aria-live="polite"></p>
                         <form id="recovery-form" class="hidden mt-5 space-y-4">
                             <div>
@@ -232,6 +249,28 @@
         const accountModeTabs = document.getElementById('account-mode-tabs');
         const recoveryForm = document.getElementById('recovery-form');
         let accountMode = 'sign-in';
+        const twoStepForm = document.getElementById('two-step-form');
+        const twoStepCode = document.getElementById('two-step-code');
+        let afterTwoStep = null;
+
+        // Two-step login: true when the member turned it on and this session still needs the app code.
+        async function needsTwoStep() {
+            const { data, error } = await supabaseClient.auth.mfa.getAuthenticatorAssuranceLevel();
+            return !error && data?.nextLevel === 'aal2' && data?.currentLevel !== 'aal2';
+        }
+
+        function showTwoStep(then) {
+            afterTwoStep = then;
+            accountModeTabs.classList.add('hidden');
+            document.getElementById('login-form').classList.add('hidden');
+            recoveryForm.classList.add('hidden');
+            twoStepForm.classList.remove('hidden');
+            document.getElementById('form-title').textContent = 'Two-step login';
+            document.getElementById('form-subtitle').textContent = 'One more step to keep your account safe.';
+            statusMessage.classList.add('hidden');
+            twoStepForm.reset();
+            twoStepCode.focus();
+        }
 
         function getPostLoginDestination() {
             return new URLSearchParams(window.location.search).get('next') === 'profile.html'
@@ -347,6 +386,10 @@
                 }
 
                 if (result.data.session) {
+                    if (await needsTwoStep()) {
+                        showTwoStep(() => window.location.assign(getPostLoginDestination()));
+                        return;
+                    }
                     window.location.assign(getPostLoginDestination());
                     return;
                 }
@@ -378,13 +421,70 @@
             }
         });
 
-        supabaseClient.auth.onAuthStateChange(event => {
-            if (event === 'PASSWORD_RECOVERY') {
-                accountModeTabs.classList.add('hidden');
-                document.getElementById('login-form').classList.add('hidden');
-                recoveryForm.classList.remove('hidden');
-                showStatus('Choose a new password for your account.', true);
+        function showRecovery() {
+            accountModeTabs.classList.add('hidden');
+            document.getElementById('login-form').classList.add('hidden');
+            twoStepForm.classList.add('hidden');
+            recoveryForm.classList.remove('hidden');
+            document.getElementById('form-title').textContent = 'Choose a new password';
+            showStatus('Choose a new password for your account.', true);
+        }
+
+        twoStepForm.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const code = twoStepCode.value.replace(/\D/g, '');
+            if (code.length !== 6) {
+                showStatus('Enter the 6-digit code from your authenticator app.', false);
+                twoStepCode.focus();
+                return;
             }
+            const button = document.getElementById('two-step-submit');
+            const label = document.getElementById('two-step-submit-label');
+            button.disabled = true;
+            label.textContent = 'Checking…';
+            try {
+                const { data: factors, error: listError } = await supabaseClient.auth.mfa.listFactors();
+                if (listError) throw listError;
+                const factor = factors.totp[0];
+                if (!factor) throw new Error('No authenticator app is set up for this account.');
+                const { error } = await supabaseClient.auth.mfa.challengeAndVerify({ factorId: factor.id, code });
+                if (error) {
+                    throw new Error(/invalid|incorrect|expired/i.test(error.message)
+                        ? 'That code is not right. Codes change every 30 seconds, so enter the one showing now.'
+                        : error.message);
+                }
+                statusMessage.classList.add('hidden');
+                afterTwoStep?.();
+            } catch (error) {
+                showStatus(error.message, false);
+                twoStepCode.select();
+            } finally {
+                button.disabled = false;
+                label.textContent = 'Verify and continue';
+            }
+        });
+
+        document.getElementById('two-step-cancel').addEventListener('click', async () => {
+            try {
+                await supabaseClient.auth.signOut({ scope: 'local' });
+            } catch {
+                // The local session is cleared either way.
+            }
+            twoStepForm.classList.add('hidden');
+            accountModeTabs.classList.remove('hidden');
+            document.getElementById('login-form').classList.remove('hidden');
+            passwordInput.value = '';
+            setAccountMode('sign-in');
+            emailInput.focus();
+        });
+
+        supabaseClient.auth.onAuthStateChange(event => {
+            if (event !== 'PASSWORD_RECOVERY') return;
+            // Run after the callback returns: auth calls inside it can stall.
+            setTimeout(async () => {
+                if (await needsTwoStep()) showTwoStep(showRecovery);
+                else showRecovery();
+            }, 0);
         });
 
         // Arriving from the "confirm your email" link: Supabase signs the new member in, but they
@@ -420,7 +520,10 @@
                     return;
                 }
                 const isPasswordRecovery = new URLSearchParams(window.location.hash.slice(1)).get('type') === 'recovery';
-                if (data.session && !isPasswordRecovery) window.location.replace(getPostLoginDestination());
+                if (data.session && !isPasswordRecovery) {
+                    if (await needsTwoStep()) showTwoStep(() => window.location.replace(getPostLoginDestination()));
+                    else window.location.replace(getPostLoginDestination());
+                }
             } catch (error) {
                 showStatus(`Unable to contact the account service: ${error.message}`, false);
             }

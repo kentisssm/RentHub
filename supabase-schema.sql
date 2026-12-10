@@ -1684,4 +1684,43 @@ $$;
 revoke all on function public.delete_my_account() from public, anon;
 grant execute on function public.delete_my_account() to authenticated;
 
+-- Two-step login (authenticator app). A member who turned it on must also enter the app code
+-- before their session can read or change anything: a password alone is not enough.
+create or replace function public.two_step_satisfied()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+    select coalesce(auth.jwt() ->> 'aal', 'aal1') = 'aal2'
+        or not exists (
+            select 1 from auth.mfa_factors
+            where user_id = auth.uid() and status = 'verified'
+        );
+$$;
+
+revoke all on function public.two_step_satisfied() from public;
+grant execute on function public.two_step_satisfied() to anon, authenticated;
+
+do $$
+declare
+    t record;
+begin
+    for t in select tablename from pg_tables where schemaname = 'public' loop
+        execute format('drop policy if exists "Two-step login required" on public.%I', t.tablename);
+        execute format(
+            'create policy "Two-step login required" on public.%I as restrictive for all to authenticated '
+            'using ((select public.two_step_satisfied())) with check ((select public.two_step_satisfied()))',
+            t.tablename);
+    end loop;
+end;
+$$;
+
+drop policy if exists "Two-step login required" on storage.objects;
+create policy "Two-step login required"
+on storage.objects as restrictive for all to authenticated
+using ((select public.two_step_satisfied()))
+with check ((select public.two_step_satisfied()));
+
 notify pgrst, 'reload schema';
