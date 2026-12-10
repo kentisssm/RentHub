@@ -22,7 +22,7 @@
     const inputClass = 'min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10';
     const labelClass = 'mb-1.5 block text-sm font-semibold text-slate-700';
     const primaryButton = 'min-h-11 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-60';
-    const tabClass = 'min-h-10 shrink-0 rounded-lg px-3 text-left text-sm font-semibold sm:w-full';
+    const tabClass = 'flex min-h-14 w-full items-center gap-3 rounded-xl px-4 text-left text-sm font-semibold sm:min-h-10 sm:rounded-lg sm:px-3';
     const cardClass = 'rounded-2xl border border-slate-200 bg-white p-4 sm:p-5';
 
     const listClass = 'mt-5 divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-white';
@@ -80,13 +80,16 @@
                     </button>
                 </header>
                 <div class="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto sm:grid-cols-[13rem_minmax(0,1fr)] sm:overflow-hidden">
-                    <nav class="flex flex-wrap gap-2 border-b border-slate-200 p-3 sm:flex-col sm:border-b-0 sm:border-r sm:p-4" role="tablist" aria-label="Settings sections">
-                        <button id="settings-tab-personal" type="button" role="tab" aria-controls="settings-panel-personal" data-settings-tab="personal" class="${tabClass}">Personal Details</button>
-                        <button id="settings-tab-security" type="button" role="tab" aria-controls="settings-panel-security" data-settings-tab="security" class="${tabClass}">Login and Security</button>
-                        <button id="settings-tab-account" type="button" role="tab" aria-controls="settings-panel-account" data-settings-tab="account" class="${tabClass}">Manage Account</button>
-                        <button id="settings-tab-language" type="button" role="tab" aria-controls="settings-panel-language" data-settings-tab="language" class="${tabClass}">Language</button>
+                    <nav id="settings-nav" class="flex flex-col gap-2 p-4 sm:flex sm:border-r sm:border-slate-200" role="tablist" aria-label="Settings sections">
+                        <button id="settings-tab-personal" type="button" role="tab" aria-controls="settings-panel-personal" data-settings-tab="personal" class="${tabClass}"><i data-lucide="user-round" class="h-5 w-5 shrink-0 sm:hidden"></i><span class="flex-1">Personal Details</span><i data-lucide="chevron-right" class="h-5 w-5 shrink-0 text-slate-400 sm:hidden"></i></button>
+                        <button id="settings-tab-security" type="button" role="tab" aria-controls="settings-panel-security" data-settings-tab="security" class="${tabClass}"><i data-lucide="shield-check" class="h-5 w-5 shrink-0 sm:hidden"></i><span class="flex-1">Login and Security</span><i data-lucide="chevron-right" class="h-5 w-5 shrink-0 text-slate-400 sm:hidden"></i></button>
+                        <button id="settings-tab-account" type="button" role="tab" aria-controls="settings-panel-account" data-settings-tab="account" class="${tabClass}"><i data-lucide="user-cog" class="h-5 w-5 shrink-0 sm:hidden"></i><span class="flex-1">Manage Account</span><i data-lucide="chevron-right" class="h-5 w-5 shrink-0 text-slate-400 sm:hidden"></i></button>
+                        <button id="settings-tab-language" type="button" role="tab" aria-controls="settings-panel-language" data-settings-tab="language" class="${tabClass}"><i data-lucide="languages" class="h-5 w-5 shrink-0 sm:hidden"></i><span class="flex-1">Language</span><i data-lucide="chevron-right" class="h-5 w-5 shrink-0 text-slate-400 sm:hidden"></i></button>
                     </nav>
-                    <div class="min-h-0 overflow-y-auto bg-slate-50 p-5 sm:p-6">
+                    <div id="settings-content" class="min-h-0 overflow-y-auto bg-slate-50 p-5 sm:block sm:p-6">
+                        <button type="button" data-settings-menu class="-ml-1 mb-4 inline-flex min-h-10 items-center gap-1.5 rounded-lg px-1 text-sm font-semibold text-slate-600 hover:text-slate-900 sm:hidden">
+                            <i data-lucide="arrow-left" class="h-5 w-5"></i>All settings
+                        </button>
                         <p id="settings-status" class="mb-5 hidden rounded-xl border px-4 py-3 text-sm" role="status" aria-live="polite"></p>
 
                         <section id="settings-panel-personal" role="tabpanel" aria-labelledby="settings-tab-personal">
@@ -167,6 +170,7 @@
                                     <select id="settings-language" class="${inputClass}">
                                         <option value="en">English</option>
                                         <option value="fil">Filipino</option>
+                                        <option value="th">ไทย (Thai)</option>
                                     </select>
                                 </div>
                                 <button id="save-language-preference" type="submit" class="${primaryButton}">Save language</button>
@@ -207,7 +211,8 @@
         modal.addEventListener('click', event => {
             if (event.target === modal || event.target.closest('[data-settings-close]')) close();
             const tab = event.target.closest('[data-settings-tab]');
-            if (tab) setTab(tab.dataset.settingsTab);
+            if (tab && setTab(tab.dataset.settingsTab)) showMobileView('panel');
+            if (event.target.closest('[data-settings-menu]')) showMobileView('menu');
             const edit = event.target.closest('[data-settings-edit]');
             if (edit) openEditor(edit.dataset.settingsEdit);
             const back = event.target.closest('[data-settings-back]');
@@ -231,6 +236,10 @@
             if (deletePromptOpen()) {
                 event.stopPropagation();
                 closeDeletePrompt();
+            } else if (isOpen() && mobileQuery.matches && mobileView === 'panel' && !openEditorForm && $('settings-contact').classList.contains('hidden')) {
+                // On phones, Escape in a section goes back to the list of sections.
+                event.stopPropagation();
+                showMobileView('menu');
             } else if (isOpen() && !$('settings-contact').classList.contains('hidden')) {
                 event.stopPropagation();
                 contactBack();
@@ -255,6 +264,7 @@
         $('settings-language').value = window.rentHubI18n?.getLanguage?.() || 'en';
         $('settings-status').classList.add('hidden');
         setTab(options.user ? 'personal' : 'language');
+        showMobileView('menu', false);
 
         const modal = $('settings-modal');
         modal.classList.remove('hidden');
@@ -264,7 +274,8 @@
             fillDetails(defaultsFromName(options.displayName));
             loadDetails();
         }
-        (options.user ? $('settings-row-first') : $('settings-language')).focus();
+        if (mobileQuery.matches) $('settings-tab-personal').focus();
+        else (options.user ? $('settings-row-first') : $('settings-language')).focus();
     }
 
     // --- Rows and editors ---
@@ -273,7 +284,8 @@
     function formatBirthday(value) {
         if (!value) return '';
         const [year, month, day] = value.split('-').map(Number);
-        return new Date(year, month - 1, day).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+        const locale = ({ fil: 'fil-PH', th: 'th-TH-u-ca-gregory' })[window.rentHubI18n?.getLanguage?.()] || 'en-PH';
+        return new Date(year, month - 1, day).toLocaleDateString(locale, { year: 'numeric', month: 'long', day: 'numeric' });
     }
 
     function renderRows() {
@@ -349,7 +361,7 @@
         if (!options.user && active !== 'language') {
             const reasons = { personal: 'edit your personal details', security: 'change your login details', account: 'manage your account' };
             options.onSignInRequired?.(reasons[active]);
-            return;
+            return false;
         }
         for (const section of SECTIONS) {
             const selected = section === active;
@@ -364,6 +376,27 @@
             resetEditors($(`settings-panel-${section}`));
         }
         $('settings-status').classList.add('hidden');
+        return true;
+    }
+
+    // Phones show either the list of sections or one open section; wider screens show both side by side.
+    const mobileQuery = window.matchMedia('(max-width: 639px)');
+    let mobileView = 'menu';
+
+    function showMobileView(view, moveFocus = true) {
+        mobileView = view;
+        const nav = $('settings-nav');
+        const content = $('settings-content');
+        nav.classList.toggle('hidden', view === 'panel');
+        nav.classList.toggle('flex', view !== 'panel');
+        content.classList.toggle('hidden', view === 'menu');
+        if (!moveFocus || !mobileQuery.matches) return;
+        if (view === 'panel') {
+            content.scrollTop = 0;
+            content.querySelector('[data-settings-menu]').focus();
+        } else {
+            nav.querySelector('[aria-selected="true"]')?.focus();
+        }
     }
 
     function showStatus(message, isSuccess) {
@@ -934,6 +967,7 @@
         event.preventDefault();
         try {
             window.rentHubI18n.setLanguage($('settings-language').value);
+            renderRows();
             showStatus('Language updated.', true);
         } catch (error) {
             showStatus(`Unable to save the language preference: ${error.message}`, false);

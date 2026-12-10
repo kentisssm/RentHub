@@ -136,7 +136,7 @@
                 </span>
                 <span class="hidden text-left min-[440px]:block">
                     <span class="block text-xl font-extrabold tracking-tight text-slate-900">Rent<span class="text-brand-600">Hub</span></span>
-                    <span class="hidden sm:block text-[10px] font-semibold uppercase tracking-wider text-slate-400 -mt-1">Centralized Marketplace</span>
+                    <span class="hidden sm:block text-[10px] font-semibold uppercase tracking-wider text-slate-400 -mt-1">Your Centralized Rental Marketplace</span>
                 </span>
             </a>
             <div class="flex items-center gap-2">
@@ -626,7 +626,7 @@
         }
 
         function formatPrice(value) {
-            const locale = window.rentHubI18n.getLanguage() === 'fil' ? 'fil-PH' : 'en-PH';
+            const locale = ({ fil: 'fil-PH', th: 'th-TH-u-ca-gregory' })[window.rentHubI18n.getLanguage()] || 'en-PH';
             return new Intl.NumberFormat(locale, {
                 style: 'currency',
                 currency: 'PHP',
@@ -637,7 +637,7 @@
         function formatDate(value) {
             const date = new Date(value);
             const language = window.rentHubI18n.getLanguage();
-            const locale = language === 'fil' ? 'fil-PH' : 'en-PH';
+            const locale = ({ fil: 'fil-PH', th: 'th-TH-u-ca-gregory' })[language] || 'en-PH';
             return Number.isNaN(date.getTime())
                 ? ''
                 : `Posted ${new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(date)}`;
@@ -1066,7 +1066,7 @@
         function formatUpdatedAt(value) {
             const date = new Date(value);
             if (Number.isNaN(date.getTime())) return '';
-            const locale = window.rentHubI18n.getLanguage() === 'fil' ? 'fil-PH' : 'en-PH';
+            const locale = ({ fil: 'fil-PH', th: 'th-TH-u-ca-gregory' })[window.rentHubI18n.getLanguage()] || 'en-PH';
             return `Updated ${new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(date)}`;
         }
 
@@ -1493,7 +1493,7 @@
         function kycFormatDate(value, withTime = false) {
             const date = new Date(withTime ? value : `${value}T00:00:00`);
             if (Number.isNaN(date.getTime())) return '';
-            const locale = window.rentHubI18n.getLanguage() === 'fil' ? 'fil-PH' : 'en-PH';
+            const locale = ({ fil: 'fil-PH', th: 'th-TH-u-ca-gregory' })[window.rentHubI18n.getLanguage()] || 'en-PH';
             return new Intl.DateTimeFormat(locale, withTime ? { dateStyle: 'medium', timeStyle: 'short' } : { dateStyle: 'long' }).format(date);
         }
 

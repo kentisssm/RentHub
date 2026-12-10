@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>RentHub | Centralized Peer-to-Peer & Business Rental Marketplace</title>
+    <title>RentHub | Centralized Rental Marketplace</title>
     <meta name="theme-color" content="#ffffff">
     <link rel="stylesheet" href="renthub-theme.css">
     <script src="renthub-theme.js"></script>
@@ -501,7 +501,7 @@
                     </div>
                     <div class="text-left">
                         <span class="text-xl font-extrabold tracking-tight text-slate-900">Rent<span class="text-brand-600">Hub</span></span>
-                        <span class="hidden sm:block text-[10px] font-semibold uppercase tracking-wider text-slate-400 -mt-1">Centralized Marketplace</span>
+                        <span class="hidden sm:block text-[10px] font-semibold uppercase tracking-wider text-slate-400 -mt-1">Your Centralized Rental Marketplace</span>
                     </div>
                 </button>
 
@@ -1676,6 +1676,22 @@
             return booking.status === 'accepted' && !booking.completedAt && booking.startDate <= today && booking.endDate >= today;
         }
 
+        // Listings the signed-in member has an accepted rental for that has not ended or been returned yet.
+        function listingsInUseByMe() {
+            return new Set(userBookings.filter(booking => isUnreturnedRental(booking)).map(booking => String(booking.itemId)));
+        }
+
+        // Once the owner accepts the rental, the item leaves the cart until the rental is over.
+        function removeInUseFromCart() {
+            const inUse = listingsInUseByMe();
+            const kept = cartIds.filter(id => !inUse.has(id));
+            if (kept.length === cartIds.length) return;
+            cartIds = kept;
+            persistCart();
+            renderCartDrawer();
+            renderCatalog();
+        }
+
         // An accepted rental counts until its return date, whether it has started yet or not.
         function isUnreturnedRental(booking, today = toDateInputValue(new Date())) {
             return booking.status === 'accepted' && !booking.completedAt && booking.endDate >= today;
@@ -1758,6 +1774,7 @@
                 changeRequest: changesByBooking.get(request.id) || null
             }));
             updateActiveRentalsBadge();
+            removeInUseFromCart();
             if (!document.getElementById('bookings-drawer').classList.contains('hidden')) {
                 const container = document.getElementById('bookings-list-container');
                 const focused = document.activeElement;
@@ -2191,6 +2208,10 @@
             const id = String(listingId);
             const listing = rentalItems.find(item => String(item.backendListingId) === id);
             if (!listing || !listingAvailableNow(listing) || listing.ownerId === currentUser?.id) return;
+            if (!cartIds.includes(id) && listingsInUseByMe().has(id)) {
+                showAppStatus('The owner already accepted your rental of this item, so it cannot be added to your cart until the rental is over.', 'error');
+                return;
+            }
             cartIds = cartIds.includes(id) ? cartIds.filter(cartId => cartId !== id) : [...cartIds, id];
             persistCart();
             renderCatalog();

@@ -1,0 +1,35 @@
+{
+  "hosting": [
+    {
+      "site": "renthubph",
+      "public": ".",
+      "ignore": [
+        "firebase.json",
+        ".firebaserc",
+        ".git",
+        ".git/**",
+        "**/.*",
+        "**/.*/**",
+        "**/node_modules/**",
+        "supabase/**",
+        "supabase-schema.sql",
+        "README.md"
+      ],
+      "cleanUrls": false,
+      "headers": [
+        {
+          "source": "**/*.@(html|js|css)",
+          "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+        }
+      ]
+    },
+    {
+      "site": "renthub-c829c",
+      "public": ".",
+      "ignore": ["**"],
+      "redirects": [
+        { "source": "/:path*", "destination": "https://renthubph.web.app/:path", "type": 301 }
+      ]
+    }
+  ]
+}
