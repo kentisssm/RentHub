@@ -723,11 +723,9 @@
                 <!-- Sort menu: the chosen value lives in #sort-select, which renderCatalog() reads. -->
                 <div id="sort-menu-container" class="relative shrink-0">
                     <input type="hidden" id="sort-select" value="featured">
-                    <button id="sort-menu-button" type="button" onclick="toggleSortMenu()" aria-haspopup="menu" aria-expanded="false" aria-controls="sort-menu" class="inline-flex min-h-10 items-center gap-2 rounded-xl border-2 border-slate-300 bg-white px-3.5 text-sm font-bold text-slate-800 shadow-sm shadow-slate-900/[0.06] transition-colors hover:border-brand-300 hover:bg-slate-50">
+                    <button id="sort-menu-button" type="button" onclick="toggleSortMenu()" aria-haspopup="menu" aria-expanded="false" aria-controls="sort-menu" aria-label="Sort" title="Sort" class="relative inline-flex h-10 w-10 min-h-10 min-w-10 items-center justify-center rounded-xl border-2 border-slate-300 bg-white text-slate-800 shadow-sm shadow-slate-900/[0.06] transition-colors hover:border-brand-300 hover:bg-slate-50">
                         <i data-lucide="arrow-up-down" class="h-4 w-4 text-brand-600"></i>
-                        <span>Sort</span>
-                        <span id="sort-active-dot" class="hidden h-2 w-2 rounded-full bg-brand-600" title="Custom sort applied"></span>
-                        <i data-lucide="chevron-down" class="sort-chevron h-4 w-4 text-slate-500 transition-transform"></i>
+                        <span id="sort-active-dot" class="absolute -right-1 -top-1 hidden h-2.5 w-2.5 rounded-full border-2 border-white bg-brand-600" title="Custom sort applied"></span>
                     </button>
                     <div id="sort-menu" role="menu" aria-labelledby="sort-menu-button" class="absolute right-0 top-full z-50 mt-2 hidden w-60 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-900/10">
                         <button type="button" role="menuitemradio" data-sort-value="featured" aria-checked="true" class="sort-option flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-semibold">
