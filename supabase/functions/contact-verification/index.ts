@@ -1,12 +1,15 @@
 // RentHub contact-verification Edge Function.
 //
 // Every change to a member's contact information is confirmed with a 6-digit code sent by email:
-//   1. "start"  – the code goes to the member's login email or, if they choose, their backup email.
-//   2. "verify" – a right code applies the change. When the change adds a new email address (a new
-//                 login email or a backup email), a second code is sent to that new address first,
-//                 and the change is applied only once that one is confirmed too.
+//   1. "start"  – the code goes to the member's login email or, if they choose, one of their backup emails.
+//                 With two-step login on, via "authenticator" confirms with an authenticator code the member
+//                 entered in the last 5 minutes instead, and the change is applied right away.
+//   2. "verify" – a right code applies the change. A new login email gets a second code of its own
+//                 first, and the change is applied only once that one is confirmed too.
 //
 // Targets: email (login email), backup_email, phone (mobile number), backup_phone.
+// Members can have up to MAX_BACKUPS backup emails and MAX_BACKUPS backup numbers; for those, "item"
+// names the backup being updated or deleted (empty when adding one).
 // Operations: set (add or update) and delete.
 //
 // Mail is sent with Resend when RESEND_API_KEY is set, otherwise over SMTP (SMTP_HOST, SMTP_PORT,
@@ -18,6 +21,8 @@ import { createClient } from 'jsr:@supabase/supabase-js@2';
 const CODE_TTL_MINUTES = 10;
 const MAX_ATTEMPTS = 5;
 const MAX_REQUESTS_PER_15_MIN = 5;
+const MAX_BACKUPS = 5;
+const AUTHENTICATOR_WINDOW_SECONDS = 5 * 60;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_PATTERN = /^(\+639|09)[0-9]{9}$/;
 const TARGETS = ['email', 'backup_email', 'phone', 'backup_phone'];
@@ -112,15 +117,27 @@ function normalize(target: string, value: unknown) {
     return phone;
 }
 
-// The token was already checked by getUser(); this only reads its assurance level.
-function tokenAssurance(request: Request) {
+// The token was already checked by getUser(); these only read its claims.
+function tokenClaims(request: Request) {
     try {
         const token = (request.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
         const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-        return JSON.parse(atob(payload.padEnd(Math.ceil(payload.length / 4) * 4, '='))).aal ?? 'aal1';
+        return JSON.parse(atob(payload.padEnd(Math.ceil(payload.length / 4) * 4, '=')));
     } catch {
-        return 'aal1';
+        return {};
     }
+}
+
+function tokenAssurance(request: Request) {
+    return tokenClaims(request).aal ?? 'aal1';
+}
+
+// True when the member entered an authenticator code in the last few minutes (Supabase records it in "amr").
+function recentAuthenticatorCode(request: Request) {
+    const methods = tokenClaims(request).amr;
+    const now = Date.now() / 1000;
+    return Array.isArray(methods) && methods.some(entry =>
+        entry?.method === 'totp' && now - Number(entry.timestamp) <= AUTHENTICATOR_WINDOW_SECONDS);
 }
 
 function samePhone(a: string, b: string) {
@@ -148,41 +165,146 @@ Deno.serve(async request => {
         const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
         const { data: row } = await admin
             .from('account_details')
-            .select('backup_email, phone, backup_phone')
+            .select('phone, backup_emails, backup_phones')
             .eq('user_id', user.id)
             .maybeSingle();
         const contacts = {
             email: (user.email || '').toLowerCase(),
-            backup_email: row?.backup_email || '',
-            phone: row?.phone || '',
-            backup_phone: row?.backup_phone || ''
+            phone: (row?.phone || '') as string,
+            backup_emails: (row?.backup_emails || []) as string[],
+            backup_phones: (row?.backup_phones || []) as string[]
         };
+        const allEmails = [contacts.email, ...contacts.backup_emails];
+        const allPhones = [contacts.phone, ...contacts.backup_phones].filter(Boolean);
         const body = await request.json().catch(() => ({}));
+
+        // Applies a confirmed change and replies with the member's contacts.
+        // deno-lint-ignore no-explicit-any
+        const applyChange = async (pending: any) => {
+            const target = pending.target as string;
+            const item = (pending.item || '') as string;
+            let phone = contacts.phone;
+            let backupEmails = [...contacts.backup_emails];
+            let backupPhones = [...contacts.backup_phones];
+            let newEmail = '';
+            if (target === 'email') {
+                // Deleting the login email: the first backup email takes its place.
+                newEmail = pending.operation === 'set' ? pending.value : contacts.backup_emails[0];
+                if (!newEmail) throw new UserError('Add a backup email first. It becomes your login email when this one is deleted.');
+                const { error } = await admin.auth.admin.updateUserById(user.id, { email: newEmail, email_confirm: true });
+                if (error) {
+                    throw new UserError(/already|registered|exists/i.test(error.message)
+                        ? 'That email is already used by another RentHub account.'
+                        : `Your login email could not be changed: ${error.message}`);
+                }
+                backupEmails = backupEmails.filter(address => address !== newEmail);
+            } else if (target === 'phone') {
+                // Deleting the mobile number: the first backup number takes its place.
+                phone = pending.operation === 'set' ? pending.value : (backupPhones.shift() ?? '');
+            } else {
+                const list = target === 'backup_email' ? backupEmails : backupPhones;
+                const at = item ? list.indexOf(item) : -1;
+                if (item && at < 0) throw new UserError(`That ${LABELS[target]} is no longer on your account. Go back and try again.`);
+                if (pending.operation === 'delete') list.splice(at, 1);
+                else if (at >= 0) list[at] = pending.value;
+                else if (list.length >= MAX_BACKUPS) throw new UserError(`You can have up to ${MAX_BACKUPS} ${LABELS[target]}s. Delete one first.`);
+                else list.push(pending.value);
+            }
+
+            const details = { phone, backup_emails: backupEmails, backup_phones: backupPhones };
+            const { error: saveError } = row
+                ? await admin.from('account_details').update(details).eq('user_id', user.id)
+                : await admin.from('account_details').insert({ user_id: user.id, ...details });
+            if (saveError) throw saveError;
+            if (pending.id) await admin.from('contact_change_requests').delete().eq('id', pending.id);
+
+            // Let the old login email know it is no longer used to sign in.
+            if (target === 'email') {
+                await sendMail(contacts.email, 'Your RentHub PH login email was changed', [
+                    `Your RentHub login email was changed to ${newEmail}.`,
+                    'If you did not make this change, reply to this email or contact RentHub support right away.'
+                ]).catch(() => {});
+            }
+
+            // Let the new backup email know it was added.
+            if (target === 'backup_email' && pending.operation === 'set') {
+                await sendMail(pending.value, 'This email was added to a RentHub PH account', [
+                    `${contacts.email} added this address as the backup email of their RentHub account.`,
+                    'If this is not yours, you can ignore this email.'
+                ]).catch(() => {});
+            }
+
+            const { data: fresh } = await admin
+                .from('account_details')
+                .select('phone, backup_emails, backup_phones')
+                .eq('user_id', user.id)
+                .maybeSingle();
+            const { data: { user: updated } } = await admin.auth.admin.getUserById(user.id);
+            return reply({
+                done: true,
+                contacts: {
+                    email: updated?.email || contacts.email,
+                    phone: fresh?.phone || '',
+                    backup_emails: fresh?.backup_emails || [],
+                    backup_phones: fresh?.backup_phones || []
+                }
+            });
+        };
 
         if (body.step === 'start') {
             const target = String(body.target);
             const operation = String(body.operation);
             if (!TARGETS.includes(target) || !['set', 'delete'].includes(operation)) throw new UserError('Unknown contact change.');
 
+            // For a backup: the one being updated or deleted (empty when adding a new one).
+            const backups = target === 'backup_email' ? contacts.backup_emails : contacts.backup_phones;
+            const item = target.startsWith('backup_') ? String(body.item ?? '') : '';
+            if (item && !backups.includes(item)) throw new UserError(`That ${LABELS[target]} is no longer on your account. Go back and try again.`);
+            const existing = target === 'email' ? contacts.email : target === 'phone' ? contacts.phone : item;
+
             let value = '';
             if (operation === 'set') {
                 value = normalize(target, body.value);
                 if (target === 'email' && value === contacts.email) throw new UserError('That is already your login email.');
-                if (target.endsWith('email') && (value === contacts.email || value === contacts.backup_email)) {
-                    throw new UserError('That email is already on your account.');
-                }
-                if (!target.endsWith('email') && (samePhone(value, contacts.phone) || samePhone(value, contacts.backup_phone))) {
+                if (target.endsWith('email') && allEmails.includes(value)) throw new UserError('That email is already on your account.');
+                if (!target.endsWith('email') && allPhones.some(phone => samePhone(value, phone))) {
                     throw new UserError('That number is already on your account.');
                 }
+                if (target.startsWith('backup_') && !item && backups.length >= MAX_BACKUPS) {
+                    throw new UserError(`You can have up to ${MAX_BACKUPS} ${LABELS[target]}s. Delete one first.`);
+                }
             } else {
-                if (target === 'email' && !contacts.backup_email) throw new UserError('Add a backup email first. It becomes your login email when this one is deleted.');
-                if (target !== 'email' && !contacts[target as keyof typeof contacts]) throw new UserError(`There is no ${LABELS[target]} to delete.`);
+                if (target === 'email' && !contacts.backup_emails.length) throw new UserError('Add a backup email first. It becomes your login email when this one is deleted.');
+                if (!existing) throw new UserError(`There is no ${LABELS[target]} to delete.`);
             }
 
-            const via = body.via === 'backup' ? 'backup' : 'primary';
-            if (via === 'backup' && !contacts.backup_email) throw new UserError('You have no backup email yet.');
-            const sendTo = via === 'backup' ? contacts.backup_email : contacts.email;
-            if (!sendTo) throw new UserError('Your account has no email address to send the code to.');
+            const via = String(body.via ?? 'primary').toLowerCase();
+
+            // Confirmed with the authenticator app instead of an emailed code.
+            if (via === 'authenticator') {
+                if (!hasTwoStep) throw new UserError('Turn on two-step login first to confirm with your authenticator app.');
+                if (!recentAuthenticatorCode(request)) throw new UserError('Enter the code from your authenticator app again, then retry.', 401);
+                if (target === 'email' && operation === 'set') {
+                    // A new login email still confirms it belongs to the member.
+                    await admin.from('contact_change_requests').update({ expires_at: new Date().toISOString() }).eq('user_id', user.id);
+                    const id = crypto.randomUUID();
+                    const newCode = randomCode();
+                    const { error } = await admin.from('contact_change_requests').insert({
+                        id, user_id: user.id, target, operation, value, item, stage: 'new', sent_to: value,
+                        code_hash: await hashCode(id, newCode),
+                        expires_at: new Date(Date.now() + CODE_TTL_MINUTES * 60_000).toISOString()
+                    });
+                    if (error) throw error;
+                    await sendMail(value, 'Confirmation Email', [
+                        `A request was made to use ${value} as the login email of the RentHub account ${contacts.email}. Confirm that this email address is yours.`
+                    ], newCode);
+                    return reply({ next: 'new', request_id: id, sent_to: value });
+                }
+                return await applyChange({ target, operation, value, item });
+            }
+
+            const sendTo = via === 'primary' ? contacts.email : contacts.backup_emails.find(address => address === via);
+            if (!sendTo) throw new UserError('Choose your login email or one of your backup emails for the code.');
 
             const since = new Date(Date.now() - 15 * 60_000).toISOString();
             const { count } = await admin
@@ -203,6 +325,7 @@ Deno.serve(async request => {
                 target,
                 operation,
                 value,
+                item,
                 stage: 'current',
                 sent_to: sendTo,
                 code_hash: await hashCode(id, code),
@@ -212,8 +335,8 @@ Deno.serve(async request => {
 
             const label = LABELS[target];
             const request = operation === 'delete'
-                ? `A request was made to delete the ${label} on your RentHub account.`
-                : contacts[target as keyof typeof contacts]
+                ? `A request was made to delete the ${label} ${existing} from your RentHub account.`
+                : existing
                     ? `A request was made to change the ${label} on your RentHub account to ${value}.`
                     : `A request was made to link ${value} as the ${label} on your RentHub account.`;
             await sendMail(sendTo, 'Confirmation Email', [
@@ -257,66 +380,8 @@ Deno.serve(async request => {
                 return reply({ next: 'new', request_id: pending.id, sent_to: pending.value });
             }
 
-            // Apply the change.
-            const details: Record<string, string> = {};
-            const target = pending.target as keyof typeof contacts;
-            if (target === 'email') {
-                const newEmail = pending.operation === 'set' ? pending.value : contacts.backup_email;
-                const { error } = await admin.auth.admin.updateUserById(user.id, { email: newEmail, email_confirm: true });
-                if (error) {
-                    throw new UserError(/already|registered|exists/i.test(error.message)
-                        ? 'That email is already used by another RentHub account.'
-                        : `Your login email could not be changed: ${error.message}`);
-                }
-                if (pending.operation === 'delete' || newEmail === contacts.backup_email) details.backup_email = '';
-            } else if (target === 'phone' && pending.operation === 'delete') {
-                // The backup number, if any, takes the deleted number's place.
-                details.phone = contacts.backup_phone;
-                details.backup_phone = '';
-            } else {
-                details[target] = pending.operation === 'set' ? pending.value : '';
-            }
+            return await applyChange(pending);
 
-            if (Object.keys(details).length) {
-                const { error } = row
-                    ? await admin.from('account_details').update(details).eq('user_id', user.id)
-                    : await admin.from('account_details').insert({ user_id: user.id, ...details });
-                if (error) throw error;
-            }
-            await admin.from('contact_change_requests').delete().eq('id', pending.id);
-
-            // Let the old login email know it is no longer used to sign in.
-            if (target === 'email') {
-                const newEmail = pending.operation === 'set' ? pending.value : contacts.backup_email;
-                await sendMail(contacts.email, 'Your RentHub PH login email was changed', [
-                    `Your RentHub login email was changed to ${newEmail}.`,
-                    'If you did not make this change, reply to this email or contact RentHub support right away.'
-                ]).catch(() => {});
-            }
-
-            // Let the new backup email know it was added.
-            if (target === 'backup_email' && pending.operation === 'set') {
-                await sendMail(pending.value, 'This email was added to a RentHub PH account', [
-                    `${contacts.email} added this address as the backup email of their RentHub account.`,
-                    'If this is not yours, you can ignore this email.'
-                ]).catch(() => {});
-            }
-
-            const { data: fresh } = await admin
-                .from('account_details')
-                .select('backup_email, phone, backup_phone')
-                .eq('user_id', user.id)
-                .maybeSingle();
-            const { data: { user: updated } } = await admin.auth.admin.getUserById(user.id);
-            return reply({
-                done: true,
-                contacts: {
-                    email: updated?.email || contacts.email,
-                    backup_email: fresh?.backup_email || '',
-                    phone: fresh?.phone || '',
-                    backup_phone: fresh?.backup_phone || ''
-                }
-            });
         }
 
         throw new UserError('Unknown step.');

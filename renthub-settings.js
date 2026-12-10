@@ -206,6 +206,10 @@
                     <button id="delete-account-confirm" type="submit" class="min-h-11 rounded-xl bg-rose-600 px-4 text-sm font-bold text-white hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-60">Delete account</button>
                 </div>
             </form>
+        </div>
+
+        <div id="settings-verify-modal" class="fixed inset-0 z-[70] hidden items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="settings-verify-title">
+            <div id="settings-verify-box" class="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl"></div>
         </div>`;
     }
 
@@ -237,6 +241,8 @@
             if (event.target.id === 'delete-account-modal' || event.target.closest('[data-delete-cancel]')) closeDeletePrompt();
         });
         $('settings-language-form').addEventListener('submit', saveLanguage);
+        $('settings-verify-modal').addEventListener('click', handleVerifyClick);
+        $('settings-verify-modal').addEventListener('submit', handleVerifyCode);
         // Capture on window so Escape closes only this dialog, before the page's own Escape handling.
         window.addEventListener('keydown', event => {
             if (event.key !== 'Escape') return;
@@ -244,6 +250,9 @@
             if (deletePromptOpen()) {
                 event.stopPropagation();
                 closeDeletePrompt();
+            } else if (verifyPopupOpen()) {
+                event.stopPropagation();
+                closeVerifyPopup();
             } else if (isOpen() && !$('settings-twostep').classList.contains('hidden')) {
                 event.stopPropagation();
                 twoStepBack();
@@ -365,6 +374,7 @@
     function close() {
         if (!built) return;
         closeDeletePrompt(false);
+        closeVerifyPopup(false);
         const modal = $('settings-modal');
         modal.classList.add('hidden');
         modal.classList.remove('flex');
@@ -449,7 +459,7 @@
         const userId = options.user.id;
         const { data, error } = await options.client
             .from('account_details')
-            .select('first_name, middle_name, last_name, birth_date, phone, backup_email, backup_phone')
+            .select('first_name, middle_name, last_name, birth_date, phone, backup_emails, backup_phones')
             .eq('user_id', userId)
             .maybeSingle();
         if (options.user?.id !== userId || !isOpen()) return;
@@ -565,10 +575,11 @@
     }
 
     // --- Contact information ---
-    // Login email, backup email, mobile number and backup number. Every change is confirmed with a
-    // 6-digit code emailed by the contact-verification Edge Function: first to the login email or the
-    // backup email (the member chooses), then, when a new email is being added, to that new address.
+    // Login email, mobile number, and up to MAX_BACKUPS backup emails and backup numbers. Every change is
+    // confirmed with a 6-digit code emailed by the contact-verification Edge Function to the login email or
+    // a backup email (the member chooses); a new login email also confirms with a code of its own.
     const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const MAX_BACKUPS = 5;
     const CONTACTS = {
         email: { label: 'Login email', icon: 'mail', noun: 'email' },
         backup_email: { label: 'Backup email', icon: 'mail', noun: 'email' },
@@ -582,10 +593,18 @@
     function currentContacts() {
         return {
             email: options.user?.email || '',
-            backup_email: details?.backup_email || '',
             phone: details?.phone || '',
-            backup_phone: details?.backup_phone || ''
+            backup_emails: Array.isArray(details?.backup_emails) ? details.backup_emails : [],
+            backup_phones: Array.isArray(details?.backup_phones) ? details.backup_phones : []
         };
+    }
+
+    // The address or number a view is about: the login email or mobile number, or the chosen backup.
+    function contactValue(target, item, contacts = currentContacts()) {
+        if (target === 'email') return contacts.email;
+        if (target === 'phone') return contacts.phone;
+        const list = target === 'backup_email' ? contacts.backup_emails : contacts.backup_phones;
+        return list.includes(item) ? item : '';
     }
 
     function contactHeader(title, hint = '', large = false) {
@@ -612,51 +631,62 @@
     // What happens to a backup when the main email or number is deleted.
     function deleteNote(target, contacts) {
         if (target === 'email') {
-            return contacts.backup_email
-                ? `Your backup email <strong class="font-semibold text-slate-700">${esc(contacts.backup_email)}</strong> becomes your login email.`
+            return contacts.backup_emails[0]
+                ? `Your backup email <strong class="font-semibold text-slate-700">${esc(contacts.backup_emails[0])}</strong> becomes your login email.`
                 : 'Add a backup email first. It becomes your login email when this one is deleted.';
         }
-        if (target === 'phone' && contacts.backup_phone) {
-            return `Your backup number <strong class="font-semibold text-slate-700">${esc(contacts.backup_phone)}</strong> becomes your mobile number.`;
+        if (target === 'phone' && contacts.backup_phones[0]) {
+            return `Your backup number <strong class="font-semibold text-slate-700">${esc(contacts.backup_phones[0])}</strong> becomes your mobile number.`;
         }
         return '';
+    }
+
+    function contactRow(target, value) {
+        return `
+            <button type="button" data-contact-open="${target}" data-contact-item="${esc(value)}" class="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 focus-visible:bg-slate-50 sm:px-5">
+                <i data-lucide="${CONTACTS[target].icon}" class="h-5 w-5 shrink-0 text-slate-500"></i>
+                <span class="min-w-0 flex-1">
+                    <span class="block truncate text-sm font-semibold text-slate-900">${esc(value)}</span>
+                    <span class="mt-0.5 block text-xs text-slate-500">${CONTACTS[target].label}</span>
+                </span>
+                <i data-lucide="chevron-right" class="h-5 w-5 shrink-0 text-slate-400"></i>
+            </button>`;
     }
 
     function contactMarkup(view) {
         const contacts = currentContacts();
 
         if (view.name === 'list') {
-            const rows = Object.keys(CONTACTS).filter(target => contacts[target]).map(target => `
-                <button type="button" data-contact-open="${target}" class="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 focus-visible:bg-slate-50 sm:px-5">
-                    <i data-lucide="${CONTACTS[target].icon}" class="h-5 w-5 shrink-0 text-slate-500"></i>
-                    <span class="min-w-0 flex-1">
-                        <span class="block truncate text-sm font-semibold text-slate-900">${esc(contacts[target])}</span>
-                        <span class="mt-0.5 block text-xs text-slate-500">${CONTACTS[target].label}</span>
-                    </span>
-                    <i data-lucide="chevron-right" class="h-5 w-5 shrink-0 text-slate-400"></i>
-                </button>`).join('');
+            const rows = [
+                contacts.email ? contactRow('email', contacts.email) : '',
+                ...contacts.backup_emails.map(value => contactRow('backup_email', value)),
+                contacts.phone ? contactRow('phone', contacts.phone) : '',
+                ...contacts.backup_phones.map(value => contactRow('backup_phone', value))
+            ].join('');
             const additions = [];
-            if (!contacts.backup_email) additions.push(['backup_email', 'Add backup email']);
-            if (!contacts.phone) additions.push(['phone', 'Add mobile number']);
-            else if (!contacts.backup_phone) additions.push(['backup_phone', 'Add backup number']);
-            const addRows = additions.map(([target, label]) => `
+            if (contacts.backup_emails.length < MAX_BACKUPS) additions.push(['backup_email', 'Add backup email', contacts.backup_emails.length]);
+            if (!contacts.phone) additions.push(['phone', 'Add mobile number', -1]);
+            else if (contacts.backup_phones.length < MAX_BACKUPS) additions.push(['backup_phone', 'Add backup number', contacts.backup_phones.length]);
+            const addRows = additions.map(([target, label, count]) => `
                 <button type="button" data-contact-add="${target}" class="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left text-sm font-semibold text-brand-700 hover:bg-slate-50 focus-visible:bg-slate-50 sm:px-5">
-                    <i data-lucide="plus" class="h-5 w-5 shrink-0"></i>${label}
+                    <i data-lucide="plus" class="h-5 w-5 shrink-0"></i><span class="flex-1">${label}</span>
+                    ${count >= 0 ? `<span class="text-xs font-medium text-slate-400">${count}/${MAX_BACKUPS}</span>` : ''}
                 </button>`).join('');
             return `
                 ${contactHeader('Contact information', 'Your login email is used to sign in. Every change is confirmed with a code sent to your email.')}
                 <div class="${listClass}">${rows}</div>
                 ${addRows ? `<div class="${listClass} mt-3">${addRows}</div>` : ''}
-                <p class="mt-3 text-xs text-slate-500">With a backup email, you choose which email gets your confirmation codes.</p>`;
+                <p class="mt-3 text-xs text-slate-500">You can add up to 5 backup emails and 5 backup numbers. With a backup email, you choose which email gets your confirmation codes.</p>`;
         }
 
         const info = CONTACTS[view.target];
+        const current = contactValue(view.target, view.item, contacts);
 
         if (view.name === 'detail') {
-            const canDelete = view.target !== 'email' || Boolean(contacts.backup_email);
+            const canDelete = view.target !== 'email' || contacts.backup_emails.length > 0;
             const note = deleteNote(view.target, contacts);
             return `
-                ${contactHeader(contacts[view.target], info.label, true)}
+                ${contactHeader(current, info.label, true)}
                 <div class="${listClass}">
                     <button type="button" data-contact-start="set" class="flex min-h-14 w-full items-center px-4 text-left text-sm font-semibold text-brand-700 hover:bg-slate-50 focus-visible:bg-slate-50 sm:px-5">Update ${info.noun}</button>
                     <button type="button" data-contact-start="delete" ${canDelete ? '' : 'disabled'} class="flex min-h-14 w-full items-center px-4 text-left text-sm font-semibold text-rose-600 hover:bg-slate-50 focus-visible:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 sm:px-5">Delete ${info.noun}</button>
@@ -666,10 +696,9 @@
 
         if (view.name === 'start') {
             const isEmail = info.noun === 'email';
-            const exists = Boolean(contacts[view.target]);
             const title = view.operation === 'delete'
                 ? `Delete ${info.label.toLowerCase()}`
-                : `${exists ? 'Update' : 'Add'} ${info.label.toLowerCase()}`;
+                : `${current ? 'Update' : 'Add'} ${info.label.toLowerCase()}`;
             const field = view.operation === 'set'
                 ? `<div>
                         <label for="settings-contact-value" class="${labelClass}">New ${isEmail ? 'email address' : 'mobile number'}</label>
@@ -678,28 +707,12 @@
                             : 'type="tel" autocomplete="tel" inputmode="tel" placeholder="09XX XXX XXXX"'} required class="${inputClass}">
                         ${view.target === 'email' ? '<p class="mt-1.5 text-xs text-slate-500">After the first code, we also send a code to this new email to confirm it is yours.</p>' : ''}
                     </div>`
-                : `<p class="text-sm text-slate-700">Delete <strong class="font-semibold">${esc(contacts[view.target])}</strong> from your account? ${deleteNote(view.target, contacts)}</p>`;
-            const destination = contacts.backup_email
-                ? `<fieldset>
-                        <legend class="${labelClass}">Send the confirmation code to</legend>
-                        <div class="space-y-2">
-                            ${[['primary', contacts.email, 'Login email'], ['backup', contacts.backup_email, 'Backup email']].map(([value, address, label], index) => `
-                                <label class="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 px-3.5 py-3 hover:bg-slate-50">
-                                    <input type="radio" name="contact-via" value="${value}" ${index === 0 ? 'checked' : ''} class="h-4 w-4 accent-brand-600">
-                                    <span class="min-w-0">
-                                        <span class="block truncate text-sm font-semibold text-slate-900">${esc(address)}</span>
-                                        <span class="block text-xs text-slate-500">${label}</span>
-                                    </span>
-                                </label>`).join('')}
-                        </div>
-                    </fieldset>`
-                : `<p class="text-sm text-slate-600">We'll send a confirmation code to <strong class="font-semibold text-slate-900">${esc(contacts.email)}</strong>.</p>`;
+                : `<p class="text-sm text-slate-700">Delete <strong class="font-semibold">${esc(current)}</strong> from your account? ${deleteNote(view.target, contacts)}</p>`;
             return `
                 <form id="settings-contact-start" class="${cardClass} space-y-4" novalidate>
                     ${contactHeader(title)}
                     ${field}
-                    ${destination}
-                    ${contactButtons('Send code')}
+                    ${contactButtons('Continue')}
                 </form>`;
         }
 
@@ -744,27 +757,27 @@
     function contactBack() {
         if (contactBusy()) return;
         $('settings-status').classList.add('hidden');
-        const { name, target } = contactView;
+        const { name, target, item } = contactView;
         if (name === 'list') {
             resetEditors($('settings-panel-security'));
             $('settings-row-contact').focus();
-        } else if (name === 'detail' || !currentContacts()[target]) {
+        } else if (name === 'detail' || !contactValue(target, item)) {
             showContactView({ name: 'list' });
         } else {
-            showContactView({ name: 'detail', target });
+            showContactView({ name: 'detail', target, item });
         }
     }
 
     function handleContactClick(event) {
         if (event.target.closest('[data-contact-back]')) return contactBack();
         const open = event.target.closest('[data-contact-open]');
-        if (open) return showContactView({ name: 'detail', target: open.dataset.contactOpen });
+        if (open) return showContactView({ name: 'detail', target: open.dataset.contactOpen, item: open.dataset.contactItem });
         const add = event.target.closest('[data-contact-add]');
         if (add) return showContactView({ name: 'start', target: add.dataset.contactAdd, operation: 'set' });
         const start = event.target.closest('[data-contact-start]');
         if (start && !start.disabled) {
             $('settings-status').classList.add('hidden');
-            showContactView({ name: 'start', target: contactView.target, operation: start.dataset.contactStart });
+            showContactView({ name: 'start', target: contactView.target, item: contactView.item, operation: start.dataset.contactStart });
         }
     }
 
@@ -793,9 +806,9 @@
                 : `Your old login email was deleted. ${contacts.email} is your login email now.`;
         }
         const messages = {
-            backup_email: ['Backup email added.', 'Backup email removed.'],
+            backup_email: ['Backup email saved.', 'Backup email removed.'],
             phone: ['Mobile number saved.', 'Mobile number deleted.'],
-            backup_phone: ['Backup number added.', 'Backup number removed.']
+            backup_phone: ['Backup number saved.', 'Backup number removed.']
         };
         return messages[target][operation === 'set' ? 0 : 1];
     }
@@ -805,15 +818,10 @@
         if (!options.user) return options.onSignInRequired?.('update your contact information');
         const form = event.target;
         const button = form.querySelector('[data-contact-submit]');
-        const { target, operation } = contactView;
+        const { target, operation, item } = contactView;
 
         if (form.id === 'settings-contact-start') {
-            const body = {
-                step: 'start',
-                target,
-                operation,
-                via: form.querySelector('input[name="contact-via"]:checked')?.value || 'primary'
-            };
+            const body = { step: 'start', target, operation, item: target.startsWith('backup_') ? item || '' : '' };
             if (operation === 'set') {
                 const raw = $('settings-contact-value').value.trim();
                 if (CONTACTS[target].noun === 'email') {
@@ -824,15 +832,10 @@
                     if (!PHONE_PATTERN.test(body.value)) return showStatus('Enter a Philippine mobile number like 09XX XXX XXXX or +639XX XXX XXXX.', false);
                 }
             }
-            setBusy(button, true, 'Sending...', 'Send code');
-            try {
-                const data = await callContactFunction(body);
-                $('settings-status').classList.add('hidden');
-                showContactView({ name: 'code', target, operation, requestId: data.request_id, sentTo: data.sent_to, stage: 'current' });
-            } catch (error) {
-                setBusy(button, false, 'Sending...', 'Send code');
-                showStatus(error.message, false);
-            }
+            $('settings-status').classList.add('hidden');
+            // More than one way to confirm: let the member choose in a pop-up.
+            if (twoStepFactor || currentContacts().backup_emails.length) return openVerifyPopup(body);
+            await sendContactCode({ ...body, via: 'primary' }, button);
             return;
         }
 
@@ -847,21 +850,181 @@
                     showStatus('Code confirmed. One more step: confirm the new email address.', true);
                     return;
                 }
-                const contacts = data.contacts;
-                details = { ...details, phone: contacts.phone, backup_email: contacts.backup_email, backup_phone: contacts.backup_phone };
-                if (contacts.email && contacts.email !== options.user.email) {
-                    options.user = { ...options.user, email: contacts.email };
-                    options.client.auth.refreshSession().catch(() => {});
-                }
-                options.onDetailsSaved?.(details);
-                renderRows();
-                showContactView({ name: 'list' });
-                showStatus(contactSuccessMessage(target, operation, contacts), true);
+                finishContactChange(data.contacts, target, operation);
             } catch (error) {
                 setBusy(button, false, 'Confirming...', 'Confirm');
                 showStatus(error.message, false);
                 $('settings-contact-code-input')?.select();
             }
+        }
+    }
+
+    // Emails a code for the change and shows where to enter it.
+    async function sendContactCode(body, button) {
+        const { target, operation, item } = contactView;
+        if (button) setBusy(button, true, 'Sending...', 'Continue');
+        try {
+            const data = await callContactFunction(body);
+            $('settings-status').classList.add('hidden');
+            showContactView({ name: 'code', target, item, operation, requestId: data.request_id, sentTo: data.sent_to, stage: 'current' });
+            return true;
+        } catch (error) {
+            if (button) setBusy(button, false, 'Sending...', 'Continue');
+            showStatus(error.message, false);
+            return false;
+        }
+    }
+
+    function finishContactChange(contacts, target, operation) {
+        details = { ...details, phone: contacts.phone, backup_emails: contacts.backup_emails, backup_phones: contacts.backup_phones };
+        if (contacts.email && contacts.email !== options.user.email) {
+            options.user = { ...options.user, email: contacts.email };
+            options.client.auth.refreshSession().catch(() => {});
+        }
+        options.onDetailsSaved?.(details);
+        renderRows();
+        showContactView({ name: 'list' });
+        showStatus(contactSuccessMessage(target, operation, contacts), true);
+    }
+
+    // --- Choose how to verify a contact change: an emailed code or the authenticator app ---
+    let verifyRequest = null; // the change waiting for the member's choice
+
+    function verifyPopupOpen() {
+        return built && !$('settings-verify-modal').classList.contains('hidden');
+    }
+
+    function verifyOption(attributes, icon, title, subtitle) {
+        return `
+            <button type="button" ${attributes} class="flex min-h-16 w-full items-center gap-3 rounded-xl border border-slate-200 px-4 py-3 text-left hover:bg-slate-50 focus-visible:bg-slate-50 disabled:opacity-60">
+                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700"><i data-lucide="${icon}" class="h-5 w-5"></i></span>
+                <span class="min-w-0 flex-1">
+                    <span class="block truncate text-sm font-semibold text-slate-900">${esc(title)}</span>
+                    <span class="mt-0.5 block text-xs text-slate-500">${subtitle}</span>
+                </span>
+                <i data-lucide="chevron-right" class="h-5 w-5 shrink-0 text-slate-400"></i>
+            </button>`;
+    }
+
+    function renderVerifyPopup(step) {
+        const box = $('settings-verify-box');
+        const contacts = currentContacts();
+        if (step === 'authenticator') {
+            box.innerHTML = `
+                <form id="settings-verify-code-form" class="space-y-4" novalidate>
+                    <div class="flex items-start gap-2">
+                        <button type="button" data-verify-back class="-ml-1.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100" aria-label="Back">
+                            <i data-lucide="arrow-left" class="h-5 w-5"></i>
+                        </button>
+                        <div class="min-w-0 pt-1">
+                            <h2 id="settings-verify-title" class="text-lg font-bold text-slate-900">Enter authenticator code</h2>
+                            <p class="mt-0.5 text-sm text-slate-500">Open your authenticator app and enter the 6-digit code for RentHub PH.</p>
+                        </div>
+                    </div>
+                    <div>
+                        <label for="settings-verify-code" class="${labelClass}">Code from the app</label>
+                        <input id="settings-verify-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required placeholder="123456" class="${inputClass} text-center text-lg font-bold tracking-[0.4em]">
+                        <p id="settings-verify-error" class="mt-2 hidden text-sm font-medium text-rose-700" role="alert"></p>
+                    </div>
+                    <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                        <button type="button" data-verify-close class="${secondaryButton}">Cancel</button>
+                        <button type="submit" id="settings-verify-submit" class="${primaryButton}">Verify</button>
+                    </div>
+                </form>`;
+        } else {
+            const choices = [
+                twoStepFactor ? verifyOption('data-verify-method="authenticator"', 'smartphone', 'Authenticator app', 'Enter the 6-digit code from your app') : '',
+                verifyOption('data-verify-email="primary"', 'mail', contacts.email, 'Email a code to your login email'),
+                ...contacts.backup_emails.map(address => verifyOption(`data-verify-email="${esc(address)}"`, 'mail', address, 'Email a code to this backup email'))
+            ].join('');
+            box.innerHTML = `
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <h2 id="settings-verify-title" class="text-lg font-bold text-slate-900">Choose how to verify</h2>
+                        <p class="mt-0.5 text-sm text-slate-500">Confirm it's you before we save this change.</p>
+                    </div>
+                    <button type="button" data-verify-close class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100" aria-label="Close">
+                        <i data-lucide="x" class="h-5 w-5"></i>
+                    </button>
+                </div>
+                <div class="mt-5 space-y-2">${choices}</div>
+                <p id="settings-verify-error" class="mt-3 hidden text-sm font-medium text-rose-700" role="alert"></p>`;
+        }
+        lucide.createIcons({ root: box });
+        (box.querySelector('input') || box.querySelector('[data-verify-method], [data-verify-email]'))?.focus();
+    }
+
+    function openVerifyPopup(body) {
+        verifyRequest = body;
+        const modal = $('settings-verify-modal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        renderVerifyPopup('choose');
+    }
+
+    function closeVerifyPopup(restoreFocus = true) {
+        if (!built || !verifyPopupOpen() || $('settings-verify-modal').querySelector('button:disabled')) return;
+        const modal = $('settings-verify-modal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        $('settings-verify-box').innerHTML = '';
+        verifyRequest = null;
+        if (restoreFocus) $('settings-contact').querySelector('[data-contact-submit]')?.focus();
+    }
+
+    function showVerifyError(message) {
+        const error = $('settings-verify-error');
+        error.textContent = message;
+        error.classList.remove('hidden');
+    }
+
+    async function handleVerifyClick(event) {
+        if (event.target.id === 'settings-verify-modal' || event.target.closest('[data-verify-close]')) return closeVerifyPopup();
+        if (event.target.closest('[data-verify-back]')) return renderVerifyPopup('choose');
+        if (event.target.closest('[data-verify-method="authenticator"]')) return renderVerifyPopup('authenticator');
+        const emailChoice = event.target.closest('[data-verify-email]');
+        if (!emailChoice || emailChoice.disabled) return;
+        const buttons = $('settings-verify-box').querySelectorAll('button');
+        buttons.forEach(button => { button.disabled = true; });
+        emailChoice.querySelector('.text-xs').textContent = 'Sending code...';
+        const body = { ...verifyRequest, via: emailChoice.dataset.verifyEmail };
+        const sent = await sendContactCode(body, null);
+        buttons.forEach(button => { button.disabled = false; });
+        if (sent) closeVerifyPopup(false);
+        else {
+            renderVerifyPopup('choose');
+            showVerifyError($('settings-status').textContent);
+            $('settings-status').classList.add('hidden');
+        }
+    }
+
+    async function handleVerifyCode(event) {
+        event.preventDefault();
+        const code = $('settings-verify-code').value.replace(/\D/g, '');
+        if (code.length !== 6) return showVerifyError('Enter the 6-digit code from your authenticator app.');
+        const button = $('settings-verify-submit');
+        setBusy(button, true, 'Verifying...', 'Verify');
+        const { target, operation, item } = contactView;
+        try {
+            const { error } = await options.client.auth.mfa.challengeAndVerify({ factorId: twoStepFactor.id, code });
+            if (error) {
+                throw new Error(/invalid|incorrect|expired/i.test(error.message)
+                    ? 'That code is not right. Codes change every 30 seconds, so enter the one showing now.'
+                    : error.message);
+            }
+            const data = await callContactFunction({ ...verifyRequest, via: 'authenticator' });
+            setBusy(button, false, 'Verifying...', 'Verify');
+            closeVerifyPopup(false);
+            if (data.next === 'new') {
+                showContactView({ name: 'code', target, item, operation, requestId: data.request_id, sentTo: data.sent_to, stage: 'new' });
+                showStatus('Verified. One more step: confirm the new email address.', true);
+                return;
+            }
+            finishContactChange(data.contacts, target, operation);
+        } catch (error) {
+            setBusy(button, false, 'Verifying...', 'Verify');
+            showVerifyError(error.message);
+            $('settings-verify-code').select();
         }
     }
 

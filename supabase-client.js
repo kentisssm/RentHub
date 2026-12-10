@@ -6,11 +6,14 @@ window.rentHubSupabase = window.supabase.createClient(
 
 // Two-step login: a member who turned it on but has not entered the authenticator code yet
 // (for example, they closed the sign-in page after the password) is sent back to finish signing in.
-if (!/\/login\.html$/.test(window.location.pathname)) {
-    window.rentHubSupabase.auth.mfa.getAuthenticatorAssuranceLevel().then(({ data }) => {
+// Pages wait for rentHubTwoStepCheck (false while leaving for the sign-in page) before loading account data.
+window.rentHubTwoStepCheck = /\/login\.html$/.test(window.location.pathname)
+    ? Promise.resolve(true)
+    : window.rentHubSupabase.auth.mfa.getAuthenticatorAssuranceLevel().then(({ data }) => {
         if (data && data.nextLevel === 'aal2' && data.currentLevel !== 'aal2') {
             const next = /\/profile\.html$/.test(window.location.pathname) ? '?next=profile.html' : '';
             window.location.replace(`login.html${next}`);
+            return false;
         }
-    }).catch(() => {});
-}
+        return true;
+    }).catch(() => true);

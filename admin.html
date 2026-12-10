@@ -238,6 +238,7 @@
                 document.getElementById('admin-message').insertAdjacentHTML('beforeend', ' <a href="login.html" class="font-bold text-brand-700 underline">Sign in</a>');
                 return;
             }
+            if (!(await window.rentHubTwoStepCheck)) return;
             const { data: isAdmin, error } = await client.rpc('is_admin');
             if (error) return showMessage(`Admin access could not be checked: ${error.message}. Run the latest supabase-schema.sql.`, 'error');
             if (!isAdmin) return showMessage('This account is not a RentHub admin.', 'error');

@@ -1955,6 +1955,8 @@
                 if (error) throw error;
 
                 const user = data.session?.user;
+                // Two-step login not finished yet: the page is moving to the sign-in page.
+                if (user && !(await window.rentHubTwoStepCheck)) return;
                 window.rentHubPanels.init({ client: supabaseClient, user: user || null, onError: showStatus, onSignInRequired: () => window.location.assign('login.html?next=profile.html') });
                 if (viewedUserId && viewedUserId !== user?.id) {
                     if (user) {

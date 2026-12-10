@@ -1967,6 +1967,8 @@
             } catch (error) {
                 showAppStatus(`Unable to check your sign-in session: ${error.message}`, 'error');
             }
+            // Two-step login not finished yet: the page is moving to the sign-in page.
+            if (currentUser && !(await window.rentHubTwoStepCheck)) return;
 
             updateAuthNavigation();
 

@@ -1625,17 +1625,36 @@ for each row execute function public.sync_identity_from_account_details();
 
 revoke all on function public.sync_identity_from_account_details() from public, anon, authenticated;
 
--- Backup contacts. A backup email can receive the confirmation codes for contact changes.
-alter table public.account_details add column if not exists backup_email text not null default '';
-alter table public.account_details add column if not exists backup_phone text not null default '';
-alter table public.account_details drop constraint if exists account_details_backup_email_check;
-alter table public.account_details add constraint account_details_backup_email_check
-    check (backup_email = '' or (char_length(backup_email) <= 254 and backup_email ~ '^[^\s@]+@[^\s@]+\.[^\s@]+$'));
-alter table public.account_details drop constraint if exists account_details_backup_phone_check;
-alter table public.account_details add constraint account_details_backup_phone_check
-    check (backup_phone = '' or backup_phone ~ '^(\+639|09)[0-9]{9}$');
+-- Backup contacts: up to 5 backup emails and 5 backup numbers. A backup email can receive the
+-- confirmation codes for contact changes. The contact-verification Edge Function checks each value.
+alter table public.account_details add column if not exists backup_emails text[] not null default '{}';
+alter table public.account_details add column if not exists backup_phones text[] not null default '{}';
+alter table public.account_details drop constraint if exists account_details_backup_emails_limit;
+alter table public.account_details add constraint account_details_backup_emails_limit
+    check (cardinality(backup_emails) <= 5);
+alter table public.account_details drop constraint if exists account_details_backup_phones_limit;
+alter table public.account_details add constraint account_details_backup_phones_limit
+    check (cardinality(backup_phones) <= 5);
 
--- Mobile numbers and the backup email change only through the contact-verification Edge Function,
+-- Earlier versions kept a single backup email and number: move them into the lists.
+do $$
+begin
+    if exists (select 1 from information_schema.columns
+               where table_schema = 'public' and table_name = 'account_details' and column_name = 'backup_email') then
+        execute $sql$update public.account_details set backup_emails = array[backup_email]
+                     where backup_email <> '' and cardinality(backup_emails) = 0$sql$;
+        alter table public.account_details drop column backup_email;
+    end if;
+    if exists (select 1 from information_schema.columns
+               where table_schema = 'public' and table_name = 'account_details' and column_name = 'backup_phone') then
+        execute $sql$update public.account_details set backup_phones = array[backup_phone]
+                     where backup_phone <> '' and cardinality(backup_phones) = 0$sql$;
+        alter table public.account_details drop column backup_phone;
+    end if;
+end;
+$$;
+
+-- Mobile numbers and backup contacts change only through the contact-verification Edge Function,
 -- after a code sent by email is confirmed, so members can read them here but not write them.
 revoke all on public.account_details from anon, authenticated;
 grant select on public.account_details to authenticated;
@@ -1656,6 +1675,9 @@ create table if not exists public.contact_change_requests (
     expires_at timestamptz not null,
     created_at timestamptz not null default now()
 );
+
+-- For a backup email or number: which one is being updated or deleted (empty when adding one).
+alter table public.contact_change_requests add column if not exists item text not null default '';
 
 create index if not exists contact_change_requests_user_idx on public.contact_change_requests (user_id, created_at desc);
 
