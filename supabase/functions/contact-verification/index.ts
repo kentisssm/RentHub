@@ -59,11 +59,11 @@ function escapeHtml(value: string) {
 }
 
 async function sendMail(to: string, subject: string, lines: string[], code?: string) {
-    const from = Deno.env.get('MAIL_FROM') || 'RentHub <onboarding@resend.dev>';
+    const from = Deno.env.get('MAIL_FROM') || 'RentHub PH <onboarding@resend.dev>';
     const text = [...lines, ...(code ? ['', `Your code: ${code}`, '', `It expires in ${CODE_TTL_MINUTES} minutes.`] : []),
         ...(code ? ['', 'If you did not ask for this, you can ignore this email and your account stays the same.'] : [])].join('\n');
     const html = `<div style="font-family:Arial,sans-serif;font-size:15px;color:#0f172a;line-height:1.5">
-        <h2 style="margin:0 0 12px">RentHub</h2>
+        <h2 style="margin:0 0 12px">RentHub PH</h2>
         ${lines.map(line => `<p style="margin:0 0 10px">${escapeHtml(line)}</p>`).join('')}
         ${code ? `<p style="margin:18px 0;font-size:30px;font-weight:bold;letter-spacing:6px">${code}</p>
         <p style="margin:0 0 10px;color:#475569">It expires in ${CODE_TTL_MINUTES} minutes.</p>` : ''}
@@ -91,7 +91,7 @@ async function sendMail(to: string, subject: string, lines: string[], code?: str
         secure: port === 465,
         auth: { user: Deno.env.get('SMTP_USER'), pass: Deno.env.get('SMTP_PASS') }
     });
-    await transport.sendMail({ from: Deno.env.get('MAIL_FROM') || Deno.env.get('SMTP_USER'), to, subject, text, html });
+    await transport.sendMail({ from: Deno.env.get('MAIL_FROM') || { name: 'RentHub PH', address: Deno.env.get('SMTP_USER')! }, to, subject, text, html });
 }
 
 function normalize(target: string, value: unknown) {
@@ -191,7 +191,7 @@ Deno.serve(async request => {
             const what = operation === 'delete'
                 ? `delete your ${LABELS[target]}`
                 : `${contacts[target as keyof typeof contacts] ? 'change' : 'add'} your ${LABELS[target]} to ${value}`;
-            await sendMail(sendTo, 'Your RentHub confirmation code', [
+            await sendMail(sendTo, 'Your RentHub PH confirmation code', [
                 `Someone, hopefully you, asked to ${what} on your RentHub account.`,
                 'Enter this code in RentHub to confirm it.'
             ], code);
@@ -226,7 +226,7 @@ Deno.serve(async request => {
                     code_hash: await hashCode(pending.id, newCode),
                     expires_at: new Date(Date.now() + CODE_TTL_MINUTES * 60_000).toISOString()
                 }).eq('id', pending.id);
-                await sendMail(pending.value, 'Confirm your email for RentHub', [
+                await sendMail(pending.value, 'Confirm your email for RentHub PH', [
                     `${contacts.email} asked to add this address as the ${LABELS[pending.target]} of their RentHub account.`,
                     'Enter this code in RentHub to confirm this email address is yours.'
                 ], newCode);
@@ -264,7 +264,7 @@ Deno.serve(async request => {
             // Let the old login email know it is no longer used to sign in.
             if (target === 'email') {
                 const newEmail = pending.operation === 'set' ? pending.value : contacts.backup_email;
-                await sendMail(contacts.email, 'Your RentHub login email was changed', [
+                await sendMail(contacts.email, 'Your RentHub PH login email was changed', [
                     `Your RentHub login email was changed to ${newEmail}.`,
                     'If you did not make this change, reply to this email or contact RentHub support right away.'
                 ]).catch(() => {});

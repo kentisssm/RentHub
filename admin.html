@@ -41,7 +41,7 @@
 
     <main class="mx-auto max-w-6xl px-4 py-8 sm:px-6">
         <h1 class="text-2xl font-extrabold tracking-tight">Identity verification review</h1>
-        <p class="mt-1 text-sm text-slate-500">Compare each member's details with their ID photos. Clear matches are verified automatically; the rest wait here.</p>
+        <p class="mt-1 text-sm text-slate-500">Each submission is checked automatically about a minute after it is sent: 80% or more is verified, lower is declined with the reasons. You can still approve or reject any of them here; submissions the check could not run on wait under review.</p>
 
         <div id="admin-message" class="mt-6 hidden rounded-xl border px-4 py-3 text-sm"></div>
 
@@ -86,6 +86,7 @@
         // Gemini's findings: a ✓/✗ per check, what it read from the ID, and why it was not auto-approved.
         function aiPanel(check) {
             if (!check) return '<p class="text-sm text-slate-500">No automatic check yet.</p>';
+            if (check.state === 'checking') return '<p class="text-sm text-slate-600">The automatic check is still running (about a minute after submitting).</p>';
             if (check.error) return `<p class="text-sm text-amber-800">The automatic check failed: ${escapeHTML(check.error)}</p>`;
             const mark = ok => ok ? '<span class="font-bold text-emerald-600">✓</span>' : '<span class="font-bold text-rose-600">✗</span>';
             const percent = value => {

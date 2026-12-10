@@ -1,9 +1,10 @@
 // RentHub verify-identity Edge Function.
 //
-// Called by the profile page right after a member submits identity verification. It sends the ID photos
-// and the typed details to Gemini, which reads the ID and reports what matches. The submission becomes
-// "verified" only when everything important clearly matches; otherwise it stays "pending" for an admin to
-// review, with Gemini's findings saved in identity_verifications.ai_check.
+// Called by the profile page right after a member submits identity verification. It answers at once and
+// keeps working in the background: Gemini reads the ID and rates how well it matches the typed details.
+// About a minute after the submission (HOLD_MS), the result is saved: "verified" when it matches, otherwise
+// "rejected" with the reasons in review_note so the member can fix and resubmit. If Gemini cannot be
+// reached, it stays "pending" for an admin. Gemini's findings are saved in identity_verifications.ai_check.
 //
 // Auto-approval: Gemini rates how well each detail matches (0-100). The weighted match score
 // (name 35%, ID number 30%, birth date 25%, address 10%) must reach AUTO_APPROVE_SCORE (default 80),
@@ -16,6 +17,7 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { encodeBase64 } from 'jsr:@std/encoding@1/base64';
 
+const HOLD_MS = 60_000; // the member sees "Under review" for about a minute before the result
 const WEIGHTS = { name_match: 0.35, id_number_match: 0.30, birth_date_match: 0.25, address_match: 0.10 };
 
 const cors = {
@@ -23,6 +25,10 @@ const cors = {
     'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
     'Access-Control-Allow-Methods': 'POST, OPTIONS'
 };
+
+declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void } | undefined;
+
+const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 function reply(body: unknown, status = 200) {
     return new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
@@ -109,15 +115,47 @@ Deno.serve(async request => {
             .maybeSingle();
         if (rowError) throw rowError;
         if (!row) return reply({ error: 'Submit your identity verification first.' }, 400);
+        const decidesAt = new Date(new Date(row.submitted_at).getTime() + HOLD_MS).toISOString();
         // Only new submissions are checked, once each.
         if (row.status !== 'pending' || (row.ai_checked_at && row.ai_checked_at >= row.submitted_at)) {
-            return reply({ status: row.status, checked: Boolean(row.ai_checked_at) });
+            return reply({ status: row.status, checking: row.status === 'pending' && row.ai_check?.state === 'checking', decides_at: decidesAt });
         }
 
         const apiKey = Deno.env.get('GEMINI_API_KEY');
-        if (!apiKey) return reply({ status: 'pending', checked: false, note: 'GEMINI_API_KEY is not set; an admin will review it.' });
+        if (!apiKey) return reply({ status: 'pending', checking: false, note: 'GEMINI_API_KEY is not set; an admin will review it.' });
         const model = Deno.env.get('GEMINI_MODEL') || 'gemini-flash-latest';
 
+        // Mark it as being checked, so a second call does not start another check.
+        const { data: claimed } = await admin.from('identity_verifications')
+            .update({ ai_check: { state: 'checking', model }, ai_checked_at: new Date().toISOString() })
+            .eq('user_id', user.id)
+            .eq('submitted_at', row.submitted_at)
+            .eq('status', 'pending')
+            .select('user_id');
+        if (!claimed?.length) return reply({ status: row.status, checking: true, decides_at: decidesAt });
+
+        const work = checkInBackground(admin, row, user.id, apiKey, model);
+        if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(work);
+        else await work;
+        return reply({ status: 'pending', checking: true, decides_at: decidesAt });
+    } catch (error) {
+        return reply({ error: error instanceof Error ? error.message : String(error) }, 500);
+    }
+});
+
+// Gemini's check, then the decision once the minute is up.
+async function checkInBackground(admin: ReturnType<typeof createClient>, row: Record<string, any>, userId: string, apiKey: string, model: string) {
+    const holdUntil = new Date(row.submitted_at).getTime() + HOLD_MS;
+    const save = async (changes: Record<string, unknown>) => {
+        const wait = holdUntil - Date.now();
+        if (wait > 0) await sleep(wait);
+        await admin.from('identity_verifications')
+            .update({ ...changes, ai_checked_at: new Date().toISOString() })
+            .eq('user_id', userId)
+            .eq('submitted_at', row.submitted_at) // skip if the member resubmitted meanwhile
+            .eq('status', 'pending');
+    };
+    try {
         const typed = {
             id_type: row.id_type,
             full_name: [row.first_name, row.middle_name, row.last_name, row.suffix].filter(Boolean).join(' '),
@@ -158,29 +196,19 @@ Deno.serve(async request => {
             result = JSON.parse(text);
         } catch (error) {
             // Gemini unavailable: keep it for an admin, and note why.
-            const message = error instanceof Error ? error.message : String(error);
-            await admin.from('identity_verifications')
-                .update({ ai_check: { error: message, model }, ai_checked_at: new Date().toISOString() })
-                .eq('user_id', user.id)
-                .eq('submitted_at', row.submitted_at);
-            return reply({ status: 'pending', checked: false });
+            await save({ ai_check: { error: error instanceof Error ? error.message : String(error), model } });
+            return;
         }
 
         const threshold = clampScore(Deno.env.get('AUTO_APPROVE_SCORE') || 80);
         const score = matchScore(result);
         const reasons = reviewReasons(result, score, threshold);
-        const status = reasons.length ? 'pending' : 'verified';
-        const { error: updateError } = await admin.from('identity_verifications')
-            .update({
-                status,
-                ai_check: { ...result, match_score: score, approve_at: threshold, review_reasons: reasons, model },
-                ai_checked_at: new Date().toISOString()
-            })
-            .eq('user_id', user.id)
-            .eq('submitted_at', row.submitted_at); // skip if the member resubmitted meanwhile
-        if (updateError) throw updateError;
-        return reply({ status, checked: true, match_score: score });
+        await save({
+            status: reasons.length ? 'rejected' : 'verified',
+            review_note: reasons.join(' ').slice(0, 500),
+            ai_check: { ...result, match_score: score, approve_at: threshold, review_reasons: reasons, model }
+        });
     } catch (error) {
-        return reply({ error: error instanceof Error ? error.message : String(error) }, 500);
+        await save({ ai_check: { error: error instanceof Error ? error.message : String(error), model } }).catch(() => {});
     }
-});
+}
