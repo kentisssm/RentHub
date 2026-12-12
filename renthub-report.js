@@ -85,6 +85,7 @@
             config.onSignInRequired?.(config.type === 'listing' ? 'report a listing' : 'report a member');
             return;
         }
+        if (window.rentHubLock?.guard()) return;
         build();
         returnFocus = document.activeElement;
         const isListing = config.type === 'listing';

@@ -17,7 +17,7 @@
    - Deploy the `verify-identity` Edge Function the same way (`supabase/functions/verify-identity/index.ts`).
    - Add the secret `GEMINI_API_KEY` (from https://aistudio.google.com/apikey). Optional: `GEMINI_MODEL`.
    - Make yourself an admin in the SQL Editor:
-     `insert into public.app_admins (user_id) select id from auth.users where email = 'you@example.com';`
+     `insert into public.app_admins (user_id) select id from auth.users where email = 'you@example.com' on conflict do nothing;`
    - The check only reports whether the ID is a full (100%) match; nothing is approved automatically.
      Admins approve or reject every submission at `admin.html`.
 4. In **Authentication > URL Configuration > Redirect URLs**, add your site's `login.html` so the
@@ -35,7 +35,7 @@ password for the admin account:
 
 1. Sign up on the site with the admin email and password (and confirm the email).
 2. In the Supabase SQL Editor, make it an admin:
-   `insert into public.app_admins (user_id) select id from auth.users where email = 'admin@example.com';`
+   `insert into public.app_admins (user_id) select id from auth.users where email = 'admin@example.com' on conflict do nothing;`
 
 The admin dashboard has four tabs:
 
@@ -43,9 +43,10 @@ The admin dashboard has four tabs:
   (the owner sees the reason and can edit it to resubmit) or remove a live one.
 - **ID verification**: the member's email, legal details, ID photos, profile photo and signature, and the
   automatic check, to approve or reject.
-- **Accounts**: lock or unlock, ban or unban (a ban also hides the member's listings), turn a
-  member's authenticator app off or back on, and delete accounts. Locked and banned members are
-  signed out and can't sign in.
+- **Accounts**: lock or unlock, ban or unban, turn a member's authenticator app off or back on, and
+  delete accounts. A locked member can still sign in and look around, but anything they try to do
+  (post, rent, message, verify, change settings) shows "Your account is locked". A banned member is
+  signed out, can't sign in, and their listings are hidden.
 - **Reports**: listing and member reports. Dismiss them, remove the listing, or ban the account.
   The reporter is notified of the outcome.
 

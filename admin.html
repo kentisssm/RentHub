@@ -54,7 +54,7 @@
         <div id="admin-content" class="hidden">
             <nav id="admin-tabs" class="mt-6 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap" aria-label="Admin sections">
                 <button type="button" data-tab="listings" class="admin-tab flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold"><i data-lucide="package" class="h-4 w-4"></i>Listings<span data-tab-count="listings"></span></button>
-                <button type="button" data-tab="ids" class="admin-tab flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold"><i data-lucide="id-card" class="h-4 w-4"></i>ID verification<span data-tab-count="ids"></span></button>
+                <button type="button" data-tab="ids" class="admin-tab flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold"><i data-lucide="id-card" class="h-4 w-4 shrink-0"></i><span class="sm:hidden">IDs</span><span class="hidden sm:inline">ID verification</span><span data-tab-count="ids"></span></button>
                 <button type="button" data-tab="accounts" class="admin-tab flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold"><i data-lucide="users" class="h-4 w-4"></i>Accounts</button>
                 <button type="button" data-tab="reports" class="admin-tab flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold"><i data-lucide="flag" class="h-4 w-4"></i>Reports<span data-tab-count="reports"></span></button>
             </nav>
@@ -579,15 +579,15 @@
             let done;
             switch (button.dataset.accountAction) {
                 case 'lock': {
-                    const reason = await askReason(`Lock ${name}?`, 'They are signed out and can\'t sign in until you unlock the account. Their listings stay in the marketplace.', 'Lock account');
+                    const reason = await askReason(`Lock ${name}?`, 'They can still sign in and look around, but can\'t post, rent, message, verify or change their account until you unlock it. Their listings stay in the marketplace.', 'Lock account');
                     if (reason === null) return;
                     call = () => client.rpc('admin_moderate_account', { p_user_id: account.id, p_action: 'lock', p_reason: reason });
-                    done = 'Account locked. The member was signed out.';
+                    done = 'Account locked. The member can only look around until you unlock it.';
                     break;
                 }
                 case 'unlock':
                     call = () => client.rpc('admin_moderate_account', { p_user_id: account.id, p_action: 'unlock', p_reason: '' });
-                    done = account.banned ? 'Unlocked, but the account is still banned.' : 'Account unlocked. The member can sign in again.';
+                    done = account.banned ? 'Unlocked, but the account is still banned.' : 'Account unlocked. The member can use RentHub normally again.';
                     break;
                 case 'ban': {
                     const reason = await askReason(`Ban ${name}?`, 'They are signed out, can\'t sign in, and all their listings are hidden from the marketplace.', 'Ban account');

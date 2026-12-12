@@ -86,7 +86,7 @@
     function markup() {
         return `
         <div id="settings-modal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="settings-title">
-            <section class="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+            <section class="flex max-h-[92vh] supports-[height:100dvh]:max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
                 <header class="flex items-center justify-between border-b border-slate-200 px-5 py-4 sm:px-6">
                     <div>
                         <h2 id="settings-title" class="text-xl font-extrabold tracking-tight text-slate-900">Settings</h2>
@@ -417,6 +417,7 @@
 
     function openEditor(key) {
         if (!options.user) return options.onSignInRequired?.('change your account details');
+        if (window.rentHubLock?.guard()) return;
         if (key === 'contact') return openContact();
         if (key === 'twostep') return openTwoStep();
         const form = $(`settings-edit-${key}`);
@@ -1359,6 +1360,7 @@
 
     function openDeletePrompt() {
         if (!options.user) return options.onSignInRequired?.('delete your account');
+        if (window.rentHubLock?.guard()) return;
         const modal = $('delete-account-modal');
         $('delete-account-form').reset();
         $('delete-account-error').classList.add('hidden');

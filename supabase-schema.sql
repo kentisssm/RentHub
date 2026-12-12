@@ -1732,8 +1732,9 @@ alter table public.listings add constraint listings_approval_note_check check (c
 alter table public.listings add column if not exists approval_reviewed_at timestamptz;
 create index if not exists listings_approval_status_idx on public.listings (approval_status, created_at desc);
 
--- Locked and banned accounts. Both stop the member from signing in (Supabase Auth's ban) and end their
--- sessions. A banned member's listings are also hidden from the marketplace.
+-- Locked and banned accounts. A locked member can still sign in and look around, but can't change
+-- anything (post, rent, message, verify, edit settings): see block_locked_account below. A banned member
+-- can't sign in at all (Supabase Auth's ban), is signed out, and their listings are hidden.
 create table if not exists public.account_moderation (
     user_id uuid primary key references auth.users (id) on delete cascade,
     locked boolean not null default false,
@@ -2344,7 +2345,7 @@ $$;
 
 revoke all on function public.require_manageable_member(uuid) from public, anon, authenticated;
 
--- lock / unlock / ban / unban. Locked or banned members can't sign in and are signed out.
+-- lock / unlock / ban / unban. Locked members can only look around; banned members can't sign in.
 create or replace function public.admin_moderate_account(p_user_id uuid, p_action text, p_reason text default '')
 returns void
 language plpgsql
@@ -2369,9 +2370,9 @@ begin
     returning * into state;
 
     update auth.users
-    set banned_until = case when state.locked or state.banned then timestamptz '2999-12-31' else null end
+    set banned_until = case when state.banned then timestamptz '2999-12-31' else null end
     where id = p_user_id;
-    if state.locked or state.banned then
+    if state.banned then
         delete from auth.sessions where user_id = p_user_id;
     end if;
 end;
@@ -2571,6 +2572,86 @@ begin
     end loop;
 end;
 $$;
+
+
+-- Locked accounts: signed in, but every change they try is refused with "Your account is locked."
+-- A trigger on each table catches direct changes and the ones made through functions alike.
+-- Locks made before locked members could sign in: let them sign in again.
+update auth.users
+set banned_until = null
+where id in (select user_id from public.account_moderation where locked and not banned);
+
+create or replace function public.is_account_locked(p_user_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+    select exists (select 1 from public.account_moderation where user_id = p_user_id and locked);
+$$;
+
+revoke all on function public.is_account_locked(uuid) from public, anon, authenticated;
+
+-- The pages ask this to show the "Your account is locked" pop-up before an action.
+create or replace function public.my_account_locked()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+    select public.is_account_locked((select auth.uid()));
+$$;
+
+revoke all on function public.my_account_locked() from public, anon;
+grant execute on function public.my_account_locked() to authenticated;
+
+create or replace function public.block_locked_account()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+    if (select auth.uid()) is not null and public.is_account_locked((select auth.uid())) then
+        raise exception 'Your account is locked.' using errcode = 'P0001', hint = 'account_locked';
+    end if;
+    return coalesce(new, old);
+end;
+$$;
+
+do $$
+declare
+    t record;
+begin
+    for t in
+        select tablename from pg_tables
+        where schemaname = 'public'
+            and tablename not in ('notifications', 'notification_preferences', 'account_moderation',
+                                  'disabled_mfa_factors', 'app_admins', 'contact_change_requests')
+    loop
+        execute format('drop trigger if exists block_locked_account_before_write on public.%I', t.tablename);
+        execute format(
+            'create trigger block_locked_account_before_write before insert or update or delete on public.%I '
+            'for each row execute function public.block_locked_account()', t.tablename);
+    end loop;
+end;
+$$;
+
+-- Uploads (listing photos, ID photos, profile photo, chat photos) are refused too.
+drop policy if exists "Locked accounts can't upload" on storage.objects;
+create policy "Locked accounts can't upload"
+on storage.objects as restrictive for insert to authenticated
+with check (not (select public.my_account_locked()));
+drop policy if exists "Locked accounts can't change files" on storage.objects;
+create policy "Locked accounts can't change files"
+on storage.objects as restrictive for update to authenticated
+using (not (select public.my_account_locked()));
+drop policy if exists "Locked accounts can't remove files" on storage.objects;
+create policy "Locked accounts can't remove files"
+on storage.objects as restrictive for delete to authenticated
+using (not (select public.my_account_locked()));
 
 -- Two-step login (authenticator app). A member who turned it on must also enter the app code
 -- before their session can read or change anything: a password alone is not enough.

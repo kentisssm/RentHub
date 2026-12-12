@@ -420,9 +420,9 @@
                 }
 
                 if (result.error) {
-                    // A locked or banned account (admin.html > Accounts) is refused by Supabase Auth as "banned".
+                    // A banned account (admin.html > Accounts) is refused by Supabase Auth as "banned". Locked accounts can sign in.
                     showStatus(/banned/i.test(result.error.message)
-                        ? 'This account is locked. Contact RentHub support if you think this is a mistake.'
+                        ? 'This account was banned from RentHub. Contact RentHub support if you think this is a mistake.'
                         : result.error.message, false);
                     return;
                 }

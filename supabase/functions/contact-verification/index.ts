@@ -163,6 +163,9 @@ Deno.serve(async request => {
         }
 
         const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
+        // A locked account (admin.html > Accounts) can look around but not change anything.
+        const { data: lock } = await admin.from('account_moderation').select('locked').eq('user_id', user.id).maybeSingle();
+        if (lock?.locked) throw new UserError('Your account is locked.', 403);
         const { data: row } = await admin
             .from('account_details')
             .select('phone, backup_emails, backup_phones')

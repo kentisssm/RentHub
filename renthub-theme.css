@@ -213,3 +213,19 @@ html.scroll-locked body {
 .fixed.inset-0 {
     overscroll-behavior: contain;
 }
+
+/* ---- Phones (iOS and Android) ---- */
+@media (max-width: 639px) {
+    /* iOS zooms into any field with text under 16px when it is tapped: keep fields at 16px on phones. */
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea { font-size: 16px !important; }
+    /* Signed in, the header keeps chats, notifications, cart and the account menu; the theme and currency
+       switches and the admin link move into the account menu (.rh-menu-mobile) to make room. */
+    html.rh-signed-in [data-hdr-wide] { display: none !important; }
+}
+/* Account-menu items shown only on phones. */
+.rh-menu-mobile { display: none; }
+@media (max-width: 639px) {
+    .rh-menu-mobile { display: flex; }
+}
+/* Tap feedback without the grey flash, and no double-tap zoom delay on buttons. */
+button, a, [role="button"] { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }

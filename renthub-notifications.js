@@ -63,11 +63,11 @@
                     <span id="notif-badge" class="absolute -right-1.5 -top-1.5 hidden min-h-4 min-w-4 items-center justify-center rounded-full border-2 border-white bg-rose-600 px-1 text-[9px] font-bold leading-none text-white">0</span>
                 </button>
                 <section id="notif-panel" role="dialog" aria-modal="false" aria-labelledby="notif-title"
-                    class="fixed inset-x-2 top-16 z-50 hidden max-h-[75vh] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl shadow-slate-900/10 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-96">
+                    class="fixed inset-x-2 top-16 z-50 hidden max-h-[75vh] supports-[height:100dvh]:max-h-[75dvh] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl shadow-slate-900/10 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-96">
                     <header class="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
                         <h2 id="notif-title" class="text-lg font-bold text-slate-900">Notifications</h2>
                         <div class="flex items-center gap-1">
-                            <button id="notif-read-all" type="button" class="min-h-9 rounded-lg px-2.5 text-xs font-semibold text-brand-700 hover:bg-brand-50">Mark all read</button>
+                            <button id="notif-read-all" type="button" class="min-h-9 whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold text-brand-700 hover:bg-brand-50">Mark all read</button>
                             <button id="notif-settings" type="button" class="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200" aria-label="Notification settings" title="Notification settings"><i data-lucide="settings" class="h-4 w-4"></i></button>
                             <button id="notif-close" type="button" class="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200" aria-label="Close notifications"><i data-lucide="x" class="h-4 w-4"></i></button>
                         </div>

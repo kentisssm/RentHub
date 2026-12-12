@@ -522,17 +522,16 @@
                 <!-- Right Action Controls -->
                 <div class="flex items-center gap-2 sm:gap-3">
                     <!-- Light / dark theme -->
-                    <button type="button" data-theme-toggle aria-label="Switch to dark mode" title="Switch to dark mode" class="hdr-btn h-10 w-10 min-h-10 min-w-10 shrink-0">
+                    <button type="button" data-theme-toggle data-hdr-wide aria-label="Switch to dark mode" title="Switch to dark mode" class="hdr-btn h-10 w-10 min-h-10 min-w-10 shrink-0">
                         <span class="theme-icon-light" aria-hidden="true"><i data-lucide="moon" class="h-4 w-4"></i></span>
                         <span class="theme-icon-dark" aria-hidden="true"><i data-lucide="sun" class="h-4 w-4"></i></span>
                     </button>
                     <!-- Currency toggle: pesos (₱) or US dollars ($), like the theme toggle -->
-                    <button type="button" id="currency-toggle" data-currency-toggle aria-label="Show prices in US dollars ($)" title="Show prices in US dollars ($)" class="hdr-btn h-10 w-10 min-h-10 min-w-10 shrink-0 text-base font-extrabold">
+                    <button type="button" id="currency-toggle" data-currency-toggle data-hdr-wide aria-label="Show prices in US dollars ($)" title="Show prices in US dollars ($)" class="hdr-btn h-10 w-10 min-h-10 min-w-10 shrink-0 text-base font-extrabold">
                         <span data-currency-symbol aria-hidden="true" class="hdr-accent text-lg leading-none">₱</span>
                     </button>
 
-                    <a id="nav-admin" href="admin.html" aria-label="Admin dashboard" title="Admin dashboard" class="hdr-btn h-10 min-h-10 min-w-10 shrink-0 gap-2 px-3 text-sm font-semibold" style="display:none"><i data-lucide="shield-check" class="hdr-accent h-4 w-4"></i><span class="hidden lg:inline">Admin</span></a>
-                    <div id="notif-mount" class="hidden"></div>
+                    <a id="nav-admin" data-hdr-wide href="admin.html" aria-label="Admin dashboard" title="Admin dashboard" class="hdr-btn h-10 min-h-10 min-w-10 shrink-0 gap-2 px-3 text-sm font-semibold" style="display:none"><i data-lucide="shield-check" class="hdr-accent h-4 w-4"></i><span class="hidden lg:inline">Admin</span></a>
 
                     <div id="chat-menu-container" class="relative">
                         <button
@@ -618,6 +617,7 @@
                             </section>
                         </div>
                     </div>
+                    <div id="notif-mount" class="hidden"></div>
                     <div id="cart-menu-container" class="relative">
                         <button
                             type="button"
@@ -688,6 +688,16 @@
                                 List an item
                             </button>
                             <div class="!my-2.5 border-t border-slate-100"></div>
+                            <!-- Phones: the header has no room for these, so they live in this menu. -->
+                            <a id="menu-admin" href="admin.html" style="display:none" class="rh-menu-mobile min-h-11 w-full items-center gap-3 rounded-xl bg-slate-50 px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-slate-100"><i data-lucide="shield-check" class="h-5 w-5 text-slate-500"></i>Admin dashboard</a>
+                            <button type="button" data-theme-toggle class="rh-menu-mobile min-h-11 w-full items-center gap-3 rounded-xl bg-slate-50 px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-slate-100">
+                                <span class="theme-icon-light" aria-hidden="true"><i data-lucide="moon" class="h-5 w-5 text-slate-500"></i></span><span class="theme-icon-dark" aria-hidden="true"><i data-lucide="sun" class="h-5 w-5 text-slate-500"></i></span>
+                                <span class="flex-1"><span class="theme-icon-light">Dark mode</span><span class="theme-icon-dark">Light mode</span></span>
+                            </button>
+                            <button type="button" data-currency-toggle class="rh-menu-mobile min-h-11 w-full items-center gap-3 rounded-xl bg-slate-50 px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-slate-100">
+                                <span data-currency-symbol aria-hidden="true" class="flex h-5 w-5 items-center justify-center text-base font-extrabold text-slate-500">₱</span>
+                                <span class="flex-1">Switch currency (₱ / $)</span>
+                            </button>
                             <button type="button" onclick="closeProfileMenu(); openSettingsModal()" class="flex min-h-11 w-full items-center gap-3 rounded-xl bg-slate-50 px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-slate-100">
                                 <i data-lucide="settings" class="h-5 w-5 text-slate-500"></i>
                                 Settings
@@ -932,7 +942,7 @@
     <!-- MODAL 1: SIDE-BY-SIDE PRICE & FEATURE COMPARISON MODAL                -->
     <!-- ===================================================================== -->
     <div id="compare-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
-        <div class="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[90vh] supports-[height:100dvh]:max-h-[90dvh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
             <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
                 <div class="flex items-center gap-2.5">
                     <div class="p-2 rounded-xl bg-brand-100 text-brand-600">
@@ -965,7 +975,7 @@
     <!-- MODAL 2: RENTAL BOOKING / RESERVATION MODAL                           -->
     <!-- ===================================================================== -->
     <div id="booking-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
-        <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[92vh] supports-[height:100dvh]:max-h-[92dvh] flex flex-col overflow-hidden">
             <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
                 <div class="flex items-center gap-2.5">
                     <div class="p-2 rounded-xl bg-emerald-100 text-emerald-600">
@@ -1072,7 +1082,7 @@
     <!-- ===================================================================== -->
     <!-- Listing details pop-up: photo gallery on one side, everything about the item on the other -->
     <div id="listing-detail-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/70 p-2 backdrop-blur-sm sm:p-6" role="dialog" aria-modal="true" aria-labelledby="listing-detail-title" onclick="if (event.target === event.currentTarget) closeListingDetail()">
-        <div class="relative flex max-h-[96vh] w-full max-w-6xl flex-col overflow-y-auto rounded-3xl bg-white shadow-2xl shadow-slate-950/40 lg:h-[88vh] lg:flex-row lg:overflow-hidden">
+        <div class="relative flex max-h-[96vh] supports-[height:100dvh]:max-h-[96dvh] w-full max-w-6xl flex-col overflow-y-auto rounded-3xl bg-white shadow-2xl shadow-slate-950/40 lg:h-[88vh] lg:flex-row lg:overflow-hidden">
             <button type="button" id="listing-detail-close" onclick="closeListingDetail()" aria-label="Close details" class="absolute right-3 top-3 z-20 flex h-10 w-10 items-center justify-center rounded-full bg-[#0f172a]/70 text-white backdrop-blur transition-colors hover:bg-[#0f172a] lg:bg-slate-100 lg:text-slate-700 lg:backdrop-blur-none lg:hover:bg-slate-200">
                 <i data-lucide="x" class="h-5 w-5"></i>
             </button>
@@ -1082,7 +1092,7 @@
     </div>
 
     <div id="list-item-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
-        <div class="bg-white rounded-2xl shadow-2xl max-w-xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-xl w-full max-h-[92vh] supports-[height:100dvh]:max-h-[92dvh] flex flex-col overflow-hidden">
             <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
                 <div class="flex items-center gap-2.5">
                     <div class="p-2 rounded-xl bg-brand-100 text-brand-600">
@@ -1487,6 +1497,7 @@
             const loginLink = document.getElementById('nav-login');
             const requestsButton = document.getElementById('nav-owner-requests');
             const profileMenuContainer = document.getElementById('profile-menu-container');
+            document.documentElement.classList.toggle('rh-signed-in', Boolean(currentUser));
 
             if (!currentUser) {
                 loginLink.href = 'login.html';
@@ -1987,8 +1998,8 @@
                 // Only admin accounts get the button back to the admin dashboard.
                 client.rpc('is_admin').then(({ data }) => {
                     if (data !== true) return;
-                    const adminLink = document.getElementById('nav-admin');
-                    adminLink.style.display = "";
+                    document.getElementById('nav-admin').style.display = '';
+                    document.getElementById('menu-admin').style.display = '';
                 });
                 document.getElementById('notif-mount').classList.remove('hidden');
                 window.rentHubNotifications.init({
@@ -2815,6 +2826,7 @@
 
         // --- 5. RENTAL BOOKING MODAL & COST CALCULATOR ---
         function openBookingModal(itemId) {
+            if (window.rentHubLock?.guard()) return;
             const item = rentalItems.find(i => i.id === itemId);
             if (!item) return;
             if (!requireSignIn('book this rental')) return;
@@ -3702,6 +3714,7 @@
 
         // --- 7. LIST AN ITEM MODAL (ADD NEW LISTING) ---
         function openListModal() {
+            if (window.rentHubLock?.guard()) return;
             if (!requireSignIn('list an item')) return;
 
             const modal = document.getElementById('list-item-modal');
@@ -3849,7 +3862,7 @@
             const arrowClass = 'absolute top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-[#f8fafc]/90 text-[#0f172a] shadow-lg transition hover:scale-105 hover:bg-[#ffffff]';
             gallery.innerHTML = `
                 <div class="relative flex min-h-[16rem] flex-1 items-center justify-center overflow-hidden lg:min-h-0" data-detail-swipe>
-                    <img src="${escapeHTML(current)}" alt="${escapeHTML(item.name)}, photo ${detailPhotoIndex + 1} of ${count}" class="max-h-[56vh] w-full object-contain lg:h-full lg:max-h-none" onerror="this.onerror=null;this.src='${escapeHTML(getCategoryFallbackImage(item.category))}';">
+                    <img src="${escapeHTML(current)}" alt="${escapeHTML(item.name)}, photo ${detailPhotoIndex + 1} of ${count}" class="max-h-[56vh] supports-[height:100dvh]:max-h-[56dvh] w-full object-contain lg:h-full lg:max-h-none" onerror="this.onerror=null;this.src='${escapeHTML(getCategoryFallbackImage(item.category))}';">
                     ${count > 1 ? `
                         <span class="absolute left-3 top-3 rounded-full bg-[#0f172a]/75 px-2.5 py-1 text-xs font-bold text-white backdrop-blur">${detailPhotoIndex + 1} / ${count}</span>
                         <button type="button" onclick="showDetailPhoto(detailPhotoIndex - 1)" aria-label="Previous photo" class="${arrowClass} left-3"><i data-lucide="chevron-left" class="h-5 w-5"></i></button>

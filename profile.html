@@ -142,19 +142,18 @@
                 </span>
             </a>
             <div class="flex items-center gap-2">
-                <button type="button" data-theme-toggle aria-label="Switch to dark mode" title="Switch to dark mode" class="hdr-btn h-11 w-11 min-h-11 min-w-11 shrink-0">
+                <button type="button" data-theme-toggle data-hdr-wide aria-label="Switch to dark mode" title="Switch to dark mode" class="hdr-btn h-11 w-11 min-h-11 min-w-11 shrink-0">
                     <span class="theme-icon-light" aria-hidden="true"><i data-lucide="moon" class="h-4 w-4"></i></span>
                     <span class="theme-icon-dark" aria-hidden="true"><i data-lucide="sun" class="h-4 w-4"></i></span>
                 </button>
-                <button type="button" data-currency-toggle aria-label="Show prices in US dollars ($)" title="Show prices in US dollars ($)" class="hdr-btn h-11 w-11 min-h-11 min-w-11 shrink-0 text-base font-extrabold">
+                <button type="button" data-currency-toggle data-hdr-wide aria-label="Show prices in US dollars ($)" title="Show prices in US dollars ($)" class="hdr-btn h-11 w-11 min-h-11 min-w-11 shrink-0 text-base font-extrabold">
                     <span data-currency-symbol aria-hidden="true" class="hdr-accent text-lg leading-none">₱</span>
                 </button>
                 <a href="index.html" aria-label="Marketplace" title="Marketplace" class="hdr-btn h-11 min-h-11 min-w-11 gap-2 px-3 text-sm font-semibold">
                     <i data-lucide="store" class="hdr-accent h-4 w-4"></i>
                     <span class="hidden sm:inline">Marketplace</span>
                 </a>
-                <a id="nav-admin" href="admin.html" aria-label="Admin dashboard" title="Admin dashboard" class="hdr-btn h-11 min-h-11 min-w-11 shrink-0 gap-2 px-3 text-sm font-semibold" style="display:none"><i data-lucide="shield-check" class="hdr-accent h-4 w-4"></i><span class="hidden lg:inline">Admin</span></a>
-                <div id="notif-mount" class="hidden"></div>
+                <a id="nav-admin" data-hdr-wide href="admin.html" aria-label="Admin dashboard" title="Admin dashboard" class="hdr-btn h-11 min-h-11 min-w-11 shrink-0 gap-2 px-3 text-sm font-semibold" style="display:none"><i data-lucide="shield-check" class="hdr-accent h-4 w-4"></i><span class="hidden lg:inline">Admin</span></a>
                 <div id="chat-menu-container" class="relative">
                     <button id="nav-chat-btn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Open chats" title="Chats" class="group relative flex h-11 w-11 min-h-11 min-w-11 items-center justify-center rounded-xl p-0">
                         <span class="hdr-btn h-11 w-11" aria-hidden="true"><i data-lucide="message-square-text" class="h-5 w-5"></i></span>
@@ -229,6 +228,7 @@
                     </section>
                 </div>
                 </div>
+                <div id="notif-mount" class="hidden"></div>
                 <div id="cart-menu-container" class="relative">
                     <button id="nav-cart-btn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Open cart" title="Cart" class="group relative flex h-11 w-11 min-h-11 min-w-11 items-center justify-center rounded-xl p-0">
                         <span class="hdr-btn h-11 w-11" aria-hidden="true"><i data-lucide="shopping-cart" class="h-5 w-5"></i></span>
@@ -279,6 +279,16 @@
                             List an item
                         </button>
                         <div class="!my-2.5 border-t border-slate-100"></div>
+                        <!-- Phones: the header has no room for these, so they live in this menu. -->
+                        <a id="menu-admin" href="admin.html" style="display:none" class="rh-menu-mobile min-h-11 w-full items-center gap-3 rounded-xl bg-slate-50 px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-slate-100"><i data-lucide="shield-check" class="h-5 w-5 text-slate-500"></i>Admin dashboard</a>
+                        <button type="button" data-theme-toggle class="rh-menu-mobile min-h-11 w-full items-center gap-3 rounded-xl bg-slate-50 px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-slate-100">
+                            <span class="theme-icon-light" aria-hidden="true"><i data-lucide="moon" class="h-5 w-5 text-slate-500"></i></span><span class="theme-icon-dark" aria-hidden="true"><i data-lucide="sun" class="h-5 w-5 text-slate-500"></i></span>
+                            <span class="flex-1"><span class="theme-icon-light">Dark mode</span><span class="theme-icon-dark">Light mode</span></span>
+                        </button>
+                        <button type="button" data-currency-toggle class="rh-menu-mobile min-h-11 w-full items-center gap-3 rounded-xl bg-slate-50 px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-slate-100">
+                            <span data-currency-symbol aria-hidden="true" class="flex h-5 w-5 items-center justify-center text-base font-extrabold text-slate-500">₱</span>
+                            <span class="flex-1">Switch currency (₱ / $)</span>
+                        </button>
                         <button type="button" onclick="closeProfileMenu(); openSettings()" class="flex min-h-11 w-full items-center gap-3 rounded-xl bg-slate-50 px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-slate-100">
                             <i data-lucide="settings" class="h-5 w-5 text-slate-500"></i>
                             Settings
@@ -525,7 +535,7 @@
     </main>
 
     <div id="edit-listing-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 p-3 sm:p-5" role="dialog" aria-modal="true" aria-labelledby="edit-listing-title" onclick="if (event.target === event.currentTarget) closeEditListing()">
-        <div class="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+        <div class="flex max-h-[92vh] supports-[height:100dvh]:max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
             <div class="flex items-center justify-between border-b border-slate-200 px-5 py-4 sm:px-6">
                 <div>
                     <h2 id="edit-listing-title" class="text-lg font-extrabold text-slate-900">Edit listing</h2>
@@ -657,6 +667,7 @@
 
         // Deletes the listing (its bookings, reviews and chats are removed with it) and its uploaded photo.
         async function deleteListing(listingId) {
+            if (window.rentHubLock?.guard()) return;
             const listing = myListings.find(item => item.id === listingId);
             if (!listing) return;
             const booked = rentedUntilByListing.has(String(listing.id));
@@ -818,6 +829,7 @@
         }
 
         function openEditListing(listingId) {
+            if (window.rentHubLock?.guard()) return;
             listingBeingEdited = myListings.find(listing => listing.id === listingId);
             if (!listingBeingEdited) {
                 showStatus('That listing could not be found. Refresh your profile and try again.');
@@ -862,6 +874,7 @@
 
         // "List an item" opens right here instead of sending the member to the marketplace.
         function openNewListing() {
+            if (window.rentHubLock?.guard()) return;
             if (!currentUserId) {
                 window.location.assign('login.html?next=profile.html');
                 return;
@@ -1391,6 +1404,7 @@
         }
 
         async function messagePublicMember() {
+            if (window.rentHubLock?.guard()) return;
             if (!viewedUserId) return;
             if (!currentUserId) {
                 window.location.assign(`login.html?next=${encodeURIComponent(`profile.html?user=${viewedUserId}`)}`);
@@ -1783,6 +1797,10 @@
         }
 
         async function submitKyc(event) {
+            if (window.rentHubLock?.guard()) {
+                event.preventDefault();
+                return;
+            }
             event.preventDefault();
             const form = document.getElementById('kyc-form');
             if (!form.checkValidity()) {
@@ -2001,7 +2019,7 @@
         });
         document.getElementById('kyc-cancel').addEventListener('click', closeKycForm);
         document.getElementById('kyc-status-card').addEventListener('click', event => {
-            if (event.target.closest('#kyc-edit')) openKycForm();
+            if (event.target.closest('#kyc-edit') && !window.rentHubLock?.guard()) openKycForm();
         });
 
         async function initializeProfile() {
@@ -2015,12 +2033,13 @@
                 if (user && !(await window.rentHubTwoStepCheck)) return;
                 window.rentHubPanels.init({ client: supabaseClient, user: user || null, onError: showStatus, onSignInRequired: () => window.location.assign('login.html?next=profile.html') });
                 if (user) {
+                    document.documentElement.classList.add('rh-signed-in');
                     const client = supabaseClient;
                     // Only admin accounts get the button back to the admin dashboard.
                     client.rpc('is_admin').then(({ data }) => {
                         if (data !== true) return;
-                        const adminLink = document.getElementById('nav-admin');
-                        adminLink.style.display = "";
+                        document.getElementById('nav-admin').style.display = '';
+                        document.getElementById('menu-admin').style.display = '';
                     });
                     document.getElementById('notif-mount').classList.remove('hidden');
                     window.rentHubNotifications.init({
