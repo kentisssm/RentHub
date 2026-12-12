@@ -652,6 +652,8 @@ begin
         new.id,
         left(coalesce(
             nullif(trim(new.raw_user_meta_data ->> 'display_name'), ''),
+            nullif(trim(new.raw_user_meta_data ->> 'full_name'), ''), -- "Continue with Google"
+            nullif(trim(new.raw_user_meta_data ->> 'name'), ''),
             nullif(split_part(coalesce(new.email, ''), '@', 1), ''),
             'RentHub member'
         ), 80)

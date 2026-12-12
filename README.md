@@ -28,6 +28,17 @@
    - Optional secret `SITE_URL` (default `https://renthubph.web.app`) for the link in the emails.
    - Members can turn these emails, and the notification bell, off in Settings > Notifications.
 
+## Continue with Google
+
+1. In Google Cloud Console (APIs & Services > Credentials), create an OAuth client ID of type "Web application".
+   Add the redirect URI shown in Supabase > Authentication > Providers > Google
+   (`https://ajoskyugppxtacubuvri.supabase.co/auth/v1/callback`).
+2. In Supabase > Authentication > Providers > Google, turn it on and paste the client ID and client secret.
+3. In Supabase > Authentication > URL Configuration, make sure `https://renthubph.web.app/**` is in the Redirect URLs.
+
+Google confirms the email address itself, so Google sign-ins need no confirmation email. A member who already has an
+account with the same email is signed in to that account.
+
 ## Admin accounts
 
 Admins sign in on the normal sign-in page and are taken to `admin.html`. Use a separate email and

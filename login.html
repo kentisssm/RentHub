@@ -189,6 +189,17 @@
                                 <span id="submit-account-label">Sign in</span>
                                 <i data-lucide="arrow-right" class="w-4 h-4"></i>
                             </button>
+
+                            <div id="social-sign-in">
+                                <div class="my-5 flex items-center gap-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
+                                    <span class="h-px flex-1 bg-slate-200"></span>or<span class="h-px flex-1 bg-slate-200"></span>
+                                </div>
+                                <button id="google-sign-in" type="button" class="inline-flex min-h-12 w-full items-center justify-center gap-3 rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-bold text-slate-800 shadow-sm transition hover:bg-slate-50 disabled:opacity-70">
+                                    <svg aria-hidden="true" viewBox="0 0 48 48" class="h-5 w-5"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+                                    <span id="google-sign-in-label">Continue with Google</span>
+                                </button>
+                                <p class="mt-3 text-center text-xs leading-relaxed text-slate-500">By continuing, you agree to RentHub's <a href="terms.html" class="inline min-h-0 font-semibold text-brand-700 hover:underline">Terms of Service</a> and <a href="privacy.html" class="inline min-h-0 font-semibold text-brand-700 hover:underline">Privacy Policy</a>.</p>
+                            </div>
                         </form>
 
                         <form id="two-step-form" class="hidden space-y-4" novalidate>
@@ -553,8 +564,64 @@
             return true;
         }
 
+        // "Continue with Google": Google confirms the email address, then sends the member back here
+        // signed in. New members get a RentHub account with their Google name; members who already signed up
+        // with the same email are linked to it. Set up in Supabase > Authentication > Providers > Google.
+        const googleButton = document.getElementById('google-sign-in');
+        googleButton.addEventListener('click', async () => {
+            googleButton.disabled = true;
+            document.getElementById('google-sign-in-label').textContent = 'Opening Google…';
+            const resetButton = () => {
+                googleButton.disabled = false;
+                document.getElementById('google-sign-in-label').textContent = 'Continue with Google';
+            };
+            // Check first that Google is turned on in Supabase; otherwise Supabase shows a bare error page.
+            try {
+                const response = await fetch(`${supabaseClient.supabaseUrl}/auth/v1/settings`, { headers: { apikey: supabaseClient.supabaseKey } });
+                const settings = await response.json();
+                if (response.ok && settings?.external && !settings.external.google) {
+                    resetButton();
+                    showStatus('Google sign-in is not turned on yet. Please sign in with your email and password for now.', false);
+                    return;
+                }
+            } catch {
+                // Could not check: try anyway.
+            }
+            const next = new URLSearchParams(window.location.search).get('next');
+            const { error } = await supabaseClient.auth.signInWithOAuth({
+                provider: 'google',
+                options: {
+                    redirectTo: `${window.location.origin}/login.html?via=google${next ? `&next=${encodeURIComponent(next)}` : ''}`,
+                    queryParams: { prompt: 'select_account' }
+                }
+            });
+            if (error) {
+                googleButton.disabled = false;
+                document.getElementById('google-sign-in-label').textContent = 'Continue with Google';
+                showStatus(/provider is not enabled|Unsupported provider/i.test(error.message)
+                    ? 'Google sign-in is not set up yet. Sign in with your email instead.'
+                    : error.message, false);
+            }
+        });
+
+        // Back from Google with an error (cancelled, banned, not set up).
+        function handleGoogleError() {
+            const query = new URLSearchParams(window.location.search);
+            const hash = new URLSearchParams(window.location.hash.slice(1));
+            const error = query.get('error') || hash.get('error');
+            if (!error) return false;
+            const reason = (query.get('error_description') || hash.get('error_description') || '').replace(/\+/g, ' ');
+            history.replaceState(null, '', `login.html${query.get('next') ? `?next=${encodeURIComponent(query.get('next'))}` : ''}`);
+            setAccountMode('sign-in');
+            showStatus(/banned/i.test(reason)
+                ? 'This account was banned from RentHub. Contact RentHub support if you think this is a mistake.'
+                : error === 'access_denied' ? 'Google sign-in was cancelled.' : `Google sign-in did not work${reason ? `: ${reason}` : ''}.`, false);
+            return true;
+        }
+
         async function redirectIfSignedIn() {
             try {
+                if (handleGoogleError()) return;
                 if (await handleEmailConfirmation()) return;
                 const { data, error } = await supabaseClient.auth.getSession();
                 if (error) {
