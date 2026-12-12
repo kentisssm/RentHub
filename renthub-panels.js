@@ -16,7 +16,7 @@
     let settingsUnavailable = false;
     let actionsOpenFor = null; // conversation whose 3-dot actions are showing
     let confirmDeleteFor = null; // conversation waiting for "Delete" to be confirmed
-    let onSignInRequired = () => window.location.assign('login.html');
+    let onSignInRequired = () => window.location.assign('/login');
     let chatChannel = null;
     let selectedChatPhoto = null;
     let chatPhotoPreviewUrl = null;
@@ -147,7 +147,7 @@
                                 <p class="mt-1 text-xs text-slate-500">${window.rentHubCurrency ? window.rentHubCurrency.format(item.price_php) : `₱${Math.round(Number(item.price_php) || 0).toLocaleString('en-PH')}`} / day · ${escapeHTML(status)}</p>
                                 <div class="mt-2 grid grid-cols-2 gap-2">
                                     ${available
-                                        ? `<a href="index.html?rent=${encodeURIComponent(id)}" class="flex min-h-9 w-full items-center justify-center rounded-lg border border-brand-600 bg-brand-600 px-3 text-xs font-bold text-white hover:bg-brand-700">Rent</a>`
+                                        ? `<a href="/home?rent=${encodeURIComponent(id)}" class="flex min-h-9 w-full items-center justify-center rounded-lg border border-brand-600 bg-brand-600 px-3 text-xs font-bold text-white hover:bg-brand-700">Rent</a>`
                                         : '<button type="button" disabled class="min-h-9 w-full rounded-lg border border-slate-200 bg-slate-200 px-3 text-xs font-bold text-slate-500">Rent</button>'}
                                     <button type="button" data-cart-remove="${escapeHTML(id)}" class="min-h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-800">Remove</button>
                                 </div>
@@ -508,7 +508,7 @@
             avatar.className = 'flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand-100 text-xs font-bold text-brand-700';
             heading.parentElement.before(avatar);
         }
-        avatar.href = `profile.html?user=${encodeURIComponent(conversation.otherId)}`;
+        avatar.href = `/profile?user=${encodeURIComponent(conversation.otherId)}`;
         avatar.title = 'View profile';
         avatar.setAttribute('aria-label', `View ${conversation.otherName}'s profile`);
         avatar.innerHTML = memberAvatarContent(conversation);
@@ -521,7 +521,7 @@
         $('chat-panel').classList.add('show-thread');
         markRead(conversation);
         renderConversationList();
-        $('chat-thread-heading').innerHTML = `<a href="profile.html?user=${encodeURIComponent(conversation.otherId)}" class="hover:text-brand-700 hover:underline" title="View profile">${escapeHTML(conversation.otherName)}</a>`;
+        $('chat-thread-heading').innerHTML = `<a href="/profile?user=${encodeURIComponent(conversation.otherId)}" class="hover:text-brand-700 hover:underline" title="View profile">${escapeHTML(conversation.otherName)}</a>`;
         $('chat-thread-subheading').textContent = conversation.listingName;
         setThreadAvatar(conversation);
         threadMessages = [];

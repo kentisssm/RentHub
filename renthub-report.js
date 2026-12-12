@@ -1,4 +1,4 @@
-// Report dialog: members report a listing or another member to the RentHub admins (admin.html > Reports).
+// Report dialog: members report a listing or another member to the RentHub admins (/admin > Reports).
 // Expects supabase-js and lucide.
 //
 // window.rentHubReport.open({

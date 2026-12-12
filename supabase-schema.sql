@@ -2053,7 +2053,7 @@ begin
             format('%s wants to rent %s from %s (%s %s, %s total). Accept or decline it in Rental Requests.',
                 coalesce(renter, 'A member'), item, dates, new.days, case when new.days = 1 then 'day' else 'days' end,
                 public.peso(new.total_php)),
-            'index.html?open=requests', true);
+            '/home?open=requests', true);
         return new;
     end if;
 
@@ -2062,11 +2062,11 @@ begin
             perform public.add_notification(new.renter_id, coalesce(actor, new.owner_id), 'rental_accepted', 'Rental request approved',
                 format('%s approved your request to rent %s from %s (%s total). Coordinate the handover in Chats.',
                     coalesce(owner, 'The owner'), item, dates, public.peso(new.total_php)),
-                'index.html?open=rentals', true);
+                '/home?open=rentals', true);
         elsif new.status = 'declined' then
             perform public.add_notification(new.renter_id, coalesce(actor, new.owner_id), 'rental_declined', 'Rental request declined',
                 format('%s declined your request to rent %s from %s.', coalesce(owner, 'The owner'), item, dates),
-                'index.html?open=rentals');
+                '/home?open=rentals');
         elsif new.status = 'cancelled' then
             if actor = new.owner_id then
                 -- Accepting the renter's own cancellation request sends "Cancellation approved" instead.
@@ -2076,28 +2076,28 @@ begin
                 end if;
                 perform public.add_notification(new.renter_id, actor, 'rental_cancelled', 'Rental cancelled',
                     format('%s cancelled your rental of %s (%s).', coalesce(owner, 'The owner'), item, dates),
-                    'index.html?open=rentals');
+                    '/home?open=rentals');
             else
                 perform public.add_notification(new.owner_id, coalesce(actor, new.renter_id), 'rental_cancelled', 'Rental request cancelled',
                     format('%s cancelled their request to rent %s (%s).', coalesce(renter, 'The renter'), item, dates),
-                    'index.html?open=requests');
+                    '/home?open=requests');
             end if;
         end if;
     elsif (new.start_date, new.end_date) is distinct from (old.start_date, old.end_date) and actor = new.owner_id then
         perform public.add_notification(new.renter_id, actor, 'rental_changed', 'Rental dates changed',
             format('%s moved your rental of %s to %s.', coalesce(owner, 'The owner'), item, dates),
-            'index.html?open=rentals');
+            '/home?open=rentals');
     end if;
 
     if old.completion_requested_at is null and new.completion_requested_at is not null then
         perform public.add_notification(new.owner_id, new.renter_id, 'rental_returned', 'Rental returned',
             format('%s says %s was returned. Confirm it to complete the rental.', coalesce(renter, 'The renter'), item),
-            'index.html?open=requests');
+            '/home?open=requests');
     end if;
     if old.completed_at is null and new.completed_at is not null then
         perform public.add_notification(new.renter_id, new.owner_id, 'rental_completed', 'Rental completed',
             format('%s confirmed the return of %s. Your review is now published.', coalesce(owner, 'The owner'), item),
-            'index.html?open=rentals');
+            '/home?open=rentals');
     end if;
     return new;
 end;
@@ -2134,7 +2134,7 @@ begin
                 then format('%s asked to cancel their rental of %s.', coalesce(renter, 'The renter'), item)
                 else format('%s asked to move their rental of %s to %s through %s.', coalesce(renter, 'The renter'), item,
                     public.short_date(new.new_start_date), public.short_date(new.new_end_date)) end,
-            'index.html?open=requests');
+            '/home?open=requests');
     elsif new.status is distinct from old.status and new.status in ('accepted', 'declined') then
         perform public.add_notification(new.renter_id, new.owner_id, 'change_' || new.status,
             case when new.kind = 'cancel' then 'Cancellation ' else 'Date change ' end
@@ -2142,7 +2142,7 @@ begin
             format('%s %s your request to %s %s.', coalesce(owner, 'The owner'),
                 case when new.status = 'accepted' then 'approved' else 'declined' end,
                 case when new.kind = 'cancel' then 'cancel your rental of' else 'change the dates of' end, item),
-            'index.html?open=rentals');
+            '/home?open=rentals');
     end if;
     return new;
 end;
@@ -2176,7 +2176,7 @@ begin
         return new;
     end if;
     select display_name into sender from public.profiles where id = new.sender_id;
-    chat_link := 'index.html?open=chat&conversation=' || chat.id::text;
+    chat_link := '/home?open=chat&conversation=' || chat.id::text;
     preview := coalesce(sender, 'A member') || ': '
         || case when btrim(new.body) = '' then 'sent a photo' else left(btrim(new.body), 140) end;
     update public.notifications
@@ -2215,7 +2215,7 @@ begin
             else format('%s: %s', new.name, coalesce(nullif(new.approval_note, ''), 'It does not follow the RentHub listing rules.'))
                 || case when new.approval_status = 'rejected' then ' Edit the listing to send it for review again.' else '' end
         end,
-        'profile.html?view=listings');
+        '/viewlisting');
     return new;
 end;
 $$;
@@ -2241,7 +2241,7 @@ begin
         case when new.status = 'verified'
             then 'Your profile now shows the verified badge.'
             else coalesce(nullif(new.review_note, ''), 'Your ID could not be verified.') || ' You can submit it again from your profile.' end,
-        'profile.html');
+        '/profile');
     return new;
 end;
 $$;
@@ -2421,7 +2421,7 @@ begin
         on conflict do nothing;
         delete from public.disabled_mfa_factors where user_id = p_user_id;
         perform public.add_notification(p_user_id, null, 'two_step_on', 'Two-step login turned back on',
-            'A RentHub admin turned your authenticator app back on. Sign-ins need its code again.', 'index.html?open=settings');
+            'A RentHub admin turned your authenticator app back on. Sign-ins need its code again.', '/home?open=settings');
     else
         insert into public.disabled_mfa_factors (factor_id, user_id, factor, disabled_by)
         select f.id, f.user_id, to_jsonb(f), (select auth.uid())
@@ -2433,7 +2433,7 @@ begin
         end if;
         delete from auth.mfa_factors where user_id = p_user_id;
         perform public.add_notification(p_user_id, null, 'two_step_off', 'Two-step login turned off',
-            'A RentHub admin turned off your authenticator app. Contact RentHub if you did not ask for this.', 'index.html?open=settings');
+            'A RentHub admin turned off your authenticator app. Contact RentHub if you did not ask for this.', '/home?open=settings');
     end if;
 end;
 $$;
@@ -2776,7 +2776,7 @@ begin
         format('%s %s "%s" (%s, %s a day). Approve or decline it in the admin dashboard.',
             coalesce(owner_name, 'A member'), action,
             new.name, new.category, public.peso(new.price_php)),
-        'admin.html#listings');
+        '/admin/listings');
     return new;
 end;
 $$;
@@ -2801,7 +2801,7 @@ begin
         format('%s submitted their ID (%s) for verification. Compare it with their details in the admin dashboard.',
             coalesce(nullif(btrim(concat_ws(' ', new.first_name, new.last_name)), ''), 'A member'),
             replace(coalesce(new.id_type, 'ID'), '_', ' ')),
-        'admin.html#ids');
+        '/admin/ids');
     return new;
 end;
 $$;
@@ -2832,7 +2832,7 @@ begin
     perform public.notify_admins(new.reporter_id, 'admin_report', 'New report',
         format('%s reported %s: %s%s', coalesce(reporter_name, 'A member'), target, replace(new.reason, '_', ' '),
             case when btrim(new.details) <> '' then format(' – "%s"', left(btrim(new.details), 200)) else '.' end),
-        'admin.html#reports');
+        '/admin/reports');
     return new;
 end;
 $$;

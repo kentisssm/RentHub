@@ -1482,7 +1482,7 @@
             } catch {
                 // Storage unavailable: nothing to clear.
             }
-            window.location.assign('index.html');
+            window.location.assign('/home');
         } catch (error) {
             setBusy(button, false, 'Deleting...', 'Delete account');
             showDeleteError(error.message);

@@ -6,16 +6,16 @@
     <meta name="robots" content="noindex">
     <meta name="theme-color" content="#0f172a">
     <title>Admin | RentHub</title>
-    <link rel="stylesheet" href="renthub-theme.css">
-    <script src="renthub-theme.js"></script>
+    <link rel="stylesheet" href="/renthub-theme.css">
+    <script src="/renthub-theme.js"></script>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script src="https://unpkg.com/lucide@latest"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="supabase-client.js"></script>
-    <script src="renthub-dialog.js"></script>
+    <script src="/supabase-client.js"></script>
+    <script src="/renthub-dialog.js"></script>
     <script>
         tailwind.config = {
             theme: {
@@ -30,7 +30,7 @@
 <body class="min-h-screen bg-slate-50 font-sans text-slate-900 antialiased">
     <header class="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
         <div class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
-            <a href="index.html" class="flex min-w-0 items-center gap-2.5">
+            <a href="/home" class="flex min-w-0 items-center gap-2.5">
                 <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white"><i data-lucide="boxes" class="h-5 w-5"></i></span>
                 <span class="hidden whitespace-nowrap text-xl font-extrabold tracking-tight sm:inline">Rent<span class="text-brand-600">Hub</span> <span class="ph-wordmark">PH</span></span>
                 <span class="inline-flex items-center gap-1.5 rounded-full bg-slate-900 px-3 py-1 text-xs font-bold uppercase tracking-wider text-white">
@@ -39,7 +39,7 @@
             </a>
             <div id="admin-account" class="hidden items-center gap-2">
                 <span id="admin-email" class="hidden max-w-[16rem] truncate text-sm text-slate-500 md:inline"></span>
-                <a href="index.html" class="hdr-btn h-10 min-h-10 gap-2 px-3 text-sm font-semibold" title="Marketplace"><i data-lucide="store" class="h-4 w-4"></i><span class="hidden sm:inline">Marketplace</span></a>
+                <a href="/home" class="hdr-btn h-10 min-h-10 gap-2 px-3 text-sm font-semibold" title="Marketplace"><i data-lucide="store" class="h-4 w-4"></i><span class="hidden sm:inline">Marketplace</span></a>
                 <button id="admin-sign-out" type="button" class="hdr-btn h-10 min-h-10 gap-2 px-3 text-sm font-semibold" title="Sign out"><i data-lucide="log-out" class="h-4 w-4"></i><span class="hidden sm:inline">Sign out</span></button>
             </div>
         </div>
@@ -152,7 +152,7 @@
 
         function setTab(tab) {
             state.tab = TABS.includes(tab) ? tab : 'listings';
-            history.replaceState(null, '', `#${state.tab}`);
+            history.replaceState(null, '', `/admin/${state.tab}`);
             for (const button of document.querySelectorAll('.admin-tab')) {
                 const active = button.dataset.tab === state.tab;
                 button.setAttribute('aria-current', active ? 'page' : 'false');
@@ -247,7 +247,7 @@
                         <div class="min-w-0">
                             <h2 class="break-words text-lg font-bold">${escapeHTML(item.name)}</h2>
                             <p class="text-sm text-slate-500">
-                                by <a href="profile.html?user=${encodeURIComponent(item.owner_id)}" target="_blank" rel="noopener" class="font-semibold text-brand-700 hover:underline">${escapeHTML(item.owner?.display_name || 'Member')}</a>
+                                by <a href="/profile?user=${encodeURIComponent(item.owner_id)}" target="_blank" rel="noopener" class="font-semibold text-brand-700 hover:underline">${escapeHTML(item.owner?.display_name || 'Member')}</a>
                                 · posted ${escapeHTML(formatDate(item.created_at, true))}${item.approval_reviewed_at ? ` · reviewed ${escapeHTML(formatDate(item.approval_reviewed_at, true))}` : ''}
                             </p>
                         </div>
@@ -546,7 +546,7 @@
                         <div class="flex min-w-0 items-start gap-3">
                             <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-100 text-base font-bold text-brand-700">${escapeHTML((account.display_name || account.email || '?').trim().charAt(0).toUpperCase())}</span>
                             <div class="min-w-0">
-                                <a href="profile.html?user=${encodeURIComponent(account.id)}" target="_blank" rel="noopener" class="break-words font-bold text-slate-900 hover:text-brand-700 hover:underline">${escapeHTML(account.display_name || 'No name')}</a>
+                                <a href="/profile?user=${encodeURIComponent(account.id)}" target="_blank" rel="noopener" class="break-words font-bold text-slate-900 hover:text-brand-700 hover:underline">${escapeHTML(account.display_name || 'No name')}</a>
                                 <p class="break-all text-sm text-slate-600">${escapeHTML(account.email)}${account.username ? ` · @${escapeHTML(account.username)}` : ''}</p>
                                 <p class="mt-0.5 text-xs text-slate-500">Joined ${escapeHTML(formatDate(account.created_at, true))} · last sign-in ${escapeHTML(account.last_sign_in_at ? formatDate(account.last_sign_in_at, true) : 'never')} · ${plural(Number(account.listing_count), 'listing')}</p>
                                 <div class="mt-2 flex flex-wrap gap-1.5">${badges}</div>
@@ -683,16 +683,16 @@
                     <div class="min-w-0">
                         <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Listing</p>
                         ${report.listing
-                            ? `<a href="index.html?listing=${encodeURIComponent(report.listing.id)}" target="_blank" rel="noopener" class="break-words font-bold text-slate-900 hover:text-brand-700 hover:underline">${escapeHTML(report.listing.name)}</a>
+                            ? `<a href="/home?listing=${encodeURIComponent(report.listing.id)}" target="_blank" rel="noopener" class="break-words font-bold text-slate-900 hover:text-brand-700 hover:underline">${escapeHTML(report.listing.name)}</a>
                                ${report.listing.approval_status !== 'approved' ? ` ${pill(escapeHTML({ pending: 'Waiting for review', rejected: 'Declined', removed: 'Removed' }[report.listing.approval_status] || report.listing.approval_status), TONES.red)}` : ''}`
                             : `<p class="font-bold text-slate-900">${escapeHTML(report.listing_name || 'Deleted listing')} <span class="text-xs font-normal text-slate-500">(deleted)</span></p>`}
-                        <p class="text-sm text-slate-600">Owner: ${report.reported_user_id ? `<a href="profile.html?user=${encodeURIComponent(report.reported_user_id)}" target="_blank" rel="noopener" class="font-semibold text-brand-700 hover:underline">${escapeHTML(report.reported?.display_name || 'Member')}</a>` : 'deleted account'}</p>
+                        <p class="text-sm text-slate-600">Owner: ${report.reported_user_id ? `<a href="/profile?user=${encodeURIComponent(report.reported_user_id)}" target="_blank" rel="noopener" class="font-semibold text-brand-700 hover:underline">${escapeHTML(report.reported?.display_name || 'Member')}</a>` : 'deleted account'}</p>
                     </div>
                 </div>` : `
                 <div>
                     <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Member</p>
                     ${report.reported_user_id
-                        ? `<a href="profile.html?user=${encodeURIComponent(report.reported_user_id)}" target="_blank" rel="noopener" class="font-bold text-slate-900 hover:text-brand-700 hover:underline">${escapeHTML(report.reported?.display_name || 'Member')}</a>`
+                        ? `<a href="/profile?user=${encodeURIComponent(report.reported_user_id)}" target="_blank" rel="noopener" class="font-bold text-slate-900 hover:text-brand-700 hover:underline">${escapeHTML(report.reported?.display_name || 'Member')}</a>`
                         : '<p class="font-bold text-slate-900">Deleted account</p>'}
                 </div>`;
             const outcome = { dismissed: 'Dismissed', listing_removed: 'Listing removed', account_banned: 'Account banned' }[report.action] || '';
@@ -838,7 +838,7 @@
 
         document.getElementById('admin-sign-out').addEventListener('click', async () => {
             await client.auth.signOut();
-            window.location.replace('login.html');
+            window.location.replace('/login');
         });
 
         (async () => {
@@ -846,7 +846,7 @@
             const { data: { session } } = await client.auth.getSession();
             if (!session) {
                 showMessage('Sign in with an admin account to open the dashboard.', 'info');
-                document.getElementById('admin-message').insertAdjacentHTML('beforeend', ' <a href="login.html" class="font-bold text-brand-700 underline">Sign in</a>');
+                document.getElementById('admin-message').insertAdjacentHTML('beforeend', ' <a href="/login" class="font-bold text-brand-700 underline">Sign in</a>');
                 return;
             }
             if (!(await window.rentHubTwoStepCheck)) return;
@@ -865,7 +865,8 @@
             const names = ['Listings', 'ID verifications', 'Accounts', 'Reports'];
             const failed = results.map((result, index) => result.status === 'rejected' ? `${names[index]}: ${explain(result.reason)}` : '').filter(Boolean);
             if (failed.length) showMessage(`Some sections could not load. ${failed.join(' ')}`, 'error');
-            setTab(location.hash.slice(1));
+            // The tab comes from the address: /admin/accounts (older links: admin.html#accounts).
+            setTab(location.pathname.split('/')[2] || location.hash.slice(1));
             subscribeLive();
         })();
     </script>

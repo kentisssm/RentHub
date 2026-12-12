@@ -7,18 +7,20 @@ window.rentHubSupabase = window.supabase.createClient(
 // Two-step login: a member who turned it on but has not entered the authenticator code yet
 // (for example, they closed the sign-in page after the password) is sent back to finish signing in.
 // Pages wait for rentHubTwoStepCheck (false while leaving for the sign-in page) before loading account data.
-window.rentHubTwoStepCheck = /\/login\.html$/.test(window.location.pathname)
+// Pages are served at clean addresses (/home, /login, /profile, /viewlisting, /admin...) and also as *.html.
+window.rentHubPage = window.location.pathname.replace(/^\/+/, '').replace(/\.html$/, '').split('/')[0] || 'home';
+window.rentHubTwoStepCheck = window.rentHubPage === 'login'
     ? Promise.resolve(true)
     : window.rentHubSupabase.auth.mfa.getAuthenticatorAssuranceLevel().then(({ data }) => {
         if (data && data.nextLevel === 'aal2' && data.currentLevel !== 'aal2') {
-            const next = /\/profile\.html$/.test(window.location.pathname) ? '?next=profile.html' : '';
-            window.location.replace(`login.html${next}`);
+            const next = ['profile', 'viewlisting'].includes(window.rentHubPage) ? `?next=/${window.rentHubPage}` : '';
+            window.location.replace(`/login${next}`);
             return false;
         }
         return true;
     }).catch(() => true);
 
-// Locked accounts (admin.html > Accounts > Lock): the member can sign in and look around, but every change
+// Locked accounts (/admin > Accounts > Lock): the member can sign in and look around, but every change
 // (posting, renting, messaging, verifying, settings, uploads) shows the "Your account is locked" pop-up.
 // The database refuses those changes too; this only stops them early and explains why.
 //   window.rentHubLock.guard()     // true (and shows the pop-up) when the account is locked
@@ -180,7 +182,7 @@ window.rentHubTwoStepCheck = /\/login\.html$/.test(window.location.pathname)
     }
 
     // The sign-in and admin pages don't need it.
-    const checks = !/\/(login|admin)\.html$/.test(window.location.pathname);
+    const checks = !['login', 'admin'].includes(window.rentHubPage);
     const ready = checks ? window.rentHubTwoStepCheck.then(ok => (ok ? refresh() : false)) : Promise.resolve(false);
     if (checks) {
         window.addEventListener('focus', refresh);

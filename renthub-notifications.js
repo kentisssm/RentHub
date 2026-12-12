@@ -298,7 +298,8 @@
         if (!item.link) return;
         close();
         if (options.onNavigate?.(item.link)) return;
-        window.location.assign(item.link);
+        // Links are site addresses ("/home?open=…"); older ones were relative ("index.html?open=…").
+        window.location.assign(item.link.startsWith('/') ? item.link : `/${item.link}`);
     }
 
     function subscribe() {

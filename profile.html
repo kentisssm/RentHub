@@ -132,7 +132,7 @@
 <body class="min-h-screen bg-slate-100 font-sans text-slate-900">
     <header class="border-b border-slate-200 bg-white">
         <div class="page-wrap mx-auto flex w-full items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-10 2xl:px-16">
-            <a href="index.html" class="flex shrink-0 items-center gap-2.5" aria-label="RentHub - back to the marketplace">
+            <a href="/home" class="flex shrink-0 items-center gap-2.5" aria-label="RentHub - back to the marketplace">
                 <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-600 text-white shadow-md shadow-brand-600/20">
                     <i data-lucide="boxes" class="h-5 w-5"></i>
                 </span>
@@ -149,11 +149,11 @@
                 <button type="button" data-currency-toggle data-hdr-wide aria-label="Show prices in US dollars ($)" title="Show prices in US dollars ($)" class="hdr-btn h-11 w-11 min-h-11 min-w-11 shrink-0 text-base font-extrabold">
                     <span data-currency-symbol aria-hidden="true" class="hdr-accent text-lg leading-none">₱</span>
                 </button>
-                <a href="index.html" aria-label="Marketplace" title="Marketplace" class="hdr-btn h-11 min-h-11 min-w-11 gap-2 px-3 text-sm font-semibold">
+                <a href="/home" aria-label="Marketplace" title="Marketplace" class="hdr-btn h-11 min-h-11 min-w-11 gap-2 px-3 text-sm font-semibold">
                     <i data-lucide="store" class="hdr-accent h-4 w-4"></i>
                     <span class="hidden sm:inline">Marketplace</span>
                 </a>
-                <a id="nav-admin" data-hdr-wide href="admin.html" aria-label="Admin dashboard" title="Admin dashboard" class="hdr-btn h-11 min-h-11 min-w-11 shrink-0 gap-2 px-3 text-sm font-semibold" style="display:none"><i data-lucide="shield-check" class="hdr-accent h-4 w-4"></i><span class="hidden lg:inline">Admin</span></a>
+                <a id="nav-admin" data-hdr-wide href="/admin" aria-label="Admin dashboard" title="Admin dashboard" class="hdr-btn h-11 min-h-11 min-w-11 shrink-0 gap-2 px-3 text-sm font-semibold" style="display:none"><i data-lucide="shield-check" class="hdr-accent h-4 w-4"></i><span class="hidden lg:inline">Admin</span></a>
                 <div id="chat-menu-container" class="relative">
                     <button id="nav-chat-btn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Open chats" title="Chats" class="group relative flex h-11 w-11 min-h-11 min-w-11 items-center justify-center rounded-xl p-0">
                         <span class="hdr-btn h-11 w-11" aria-hidden="true"><i data-lucide="message-square-text" class="h-5 w-5"></i></span>
@@ -261,16 +261,16 @@
                     </button>
                     <div id="profile-menu" class="hidden absolute right-0 top-full z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] space-y-1.5 rounded-2xl border border-slate-200 bg-white p-2.5 shadow-xl shadow-slate-900/10" aria-label="Account menu">
                         <!-- Tap the card (photo and name) to open your profile, like Facebook. -->
-                        <a href="profile.html" class="flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50 p-3 shadow-sm transition-colors hover:bg-slate-100" title="View your profile">
+                        <a href="/profile" class="flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50 p-3 shadow-sm transition-colors hover:bg-slate-100" title="View your profile">
                             <span id="profile-menu-avatar" class="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand-100 text-lg font-bold text-brand-700">R</span>
                             <span class="flex min-w-0 items-center gap-1"><span id="profile-menu-name" class="truncate text-base font-bold text-slate-900">RentHub member</span><span id="profile-menu-verified" class="hidden"></span></span>
                         </a>
                         <div class="!my-2.5 border-t border-slate-100"></div>
-                        <a href="index.html?open=rentals" class="flex min-h-11 w-full items-center gap-3 rounded-xl bg-slate-50 px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-slate-100">
+                        <a href="/home?open=rentals" class="flex min-h-11 w-full items-center gap-3 rounded-xl bg-slate-50 px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-slate-100">
                             <i data-lucide="calendar-check" class="h-5 w-5 text-slate-500"></i>
                             My Rentals
                         </a>
-                        <a href="index.html?open=requests" class="flex min-h-11 w-full items-center gap-3 rounded-xl bg-slate-50 px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-slate-100">
+                        <a href="/home?open=requests" class="flex min-h-11 w-full items-center gap-3 rounded-xl bg-slate-50 px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-slate-100">
                             <i data-lucide="inbox" class="h-5 w-5 text-slate-500"></i>
                             Rental Requests
                         </a>
@@ -280,7 +280,7 @@
                         </button>
                         <div class="!my-2.5 border-t border-slate-100"></div>
                         <!-- Phones: the header has no room for these, so they live in this menu. -->
-                        <a id="menu-admin" href="admin.html" style="display:none" class="rh-menu-mobile min-h-11 w-full items-center gap-3 rounded-xl bg-slate-50 px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-slate-100"><i data-lucide="shield-check" class="h-5 w-5 text-slate-500"></i>Admin dashboard</a>
+                        <a id="menu-admin" href="/admin" style="display:none" class="rh-menu-mobile min-h-11 w-full items-center gap-3 rounded-xl bg-slate-50 px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-slate-100"><i data-lucide="shield-check" class="h-5 w-5 text-slate-500"></i>Admin dashboard</a>
                         <button type="button" data-theme-toggle class="rh-menu-mobile min-h-11 w-full items-center gap-3 rounded-xl bg-slate-50 px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-slate-100">
                             <span class="theme-icon-light" aria-hidden="true"><i data-lucide="moon" class="h-5 w-5 text-slate-500"></i></span><span class="theme-icon-dark" aria-hidden="true"><i data-lucide="sun" class="h-5 w-5 text-slate-500"></i></span>
                             <span class="flex-1"><span class="theme-icon-light">Dark mode</span><span class="theme-icon-dark">Light mode</span></span>
@@ -312,12 +312,12 @@
             </div>
             <h1 class="mt-4 text-2xl font-extrabold tracking-tight">Sign in to view your profile</h1>
             <p class="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-600">Your profile shows the listings you have posted on RentHub.</p>
-            <a href="login.html?next=profile.html" class="mt-6 inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-600 px-5 py-3 text-sm font-bold text-white hover:bg-brand-700">
+            <a href="/login?next=/profile" class="mt-6 inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-600 px-5 py-3 text-sm font-bold text-white hover:bg-brand-700">
                 Sign in
             </a>
         </section>
 
-        <!-- Another member's public profile (profile.html?user=<id>) -->
+        <!-- Another member's public profile (/profile?user=<id>) -->
         <div id="public-profile" class="hidden">
             <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
                 <div class="flex flex-col gap-5 sm:flex-row sm:items-center">
@@ -371,16 +371,16 @@
             </div>
             <h1 class="mt-4 text-2xl font-extrabold tracking-tight">Member not found</h1>
             <p class="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-600">This profile may have been removed, or the link is incorrect.</p>
-            <a href="index.html" class="mt-6 inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-600 px-5 py-3 text-sm font-bold text-white hover:bg-brand-700">Back to marketplace</a>
+            <a href="/home" class="mt-6 inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-600 px-5 py-3 text-sm font-bold text-white hover:bg-brand-700">Back to marketplace</a>
         </section>
 
         <div id="profile-content" class="hidden">
             <nav class="mx-auto mb-6 flex w-fit max-w-full gap-2 rounded-xl border border-slate-300/80 bg-slate-200/70 p-1.5" aria-label="Profile sections">
-                <a id="tab-profile" href="profile.html" class="inline-flex min-h-10 items-center gap-2 rounded-lg px-5 text-sm font-semibold">
+                <a id="tab-profile" href="/profile" class="inline-flex min-h-10 items-center gap-2 rounded-lg px-5 text-sm font-semibold">
                     <i data-lucide="user-round" class="h-4 w-4"></i>
                     Profile
                 </a>
-                <a id="tab-listings" href="profile.html?view=listings" class="inline-flex min-h-10 items-center gap-2 rounded-lg px-5 text-sm font-semibold">
+                <a id="tab-listings" href="/viewlisting" class="inline-flex min-h-10 items-center gap-2 rounded-lg px-5 text-sm font-semibold">
                     <i data-lucide="package" class="h-4 w-4"></i>
                     Listing
                 </a>
@@ -526,7 +526,7 @@
                     </div>
                     <h3 class="mt-4 text-lg font-bold">No listings yet</h3>
                     <p class="mt-1 text-sm text-slate-600">Your posts will appear here after you publish them.</p>
-                    <a href="index.html" class="mt-5 inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-600 px-5 py-3 text-sm font-bold text-white hover:bg-brand-700">
+                    <a href="/home" class="mt-5 inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-600 px-5 py-3 text-sm font-bold text-white hover:bg-brand-700">
                         Go to marketplace
                     </a>
                 </div>
@@ -920,7 +920,7 @@
         function openNewListing() {
             if (window.rentHubLock?.guard()) return;
             if (!currentUserId) {
-                window.location.assign('login.html?next=profile.html');
+                window.location.assign('/login?next=/profile');
                 return;
             }
             listingBeingEdited = null;
@@ -996,7 +996,7 @@
             saveButton.disabled = false;
             closeEditListing();
             if (pageView !== 'listings') {
-                window.location.assign('profile.html?view=listings');
+                window.location.assign('/viewlisting');
                 return;
             }
             try {
@@ -1110,7 +1110,7 @@
                     showStatus(`Unable to sign out: ${error.message}`);
                     return;
                 }
-                window.location.assign('index.html');
+                window.location.assign('/home');
             } catch (error) {
                 showStatus(`Unable to sign out: ${error.message}`);
             }
@@ -1425,12 +1425,14 @@
             }
         });
 
-        // profile.html shows the profile; profile.html?view=listings shows only the member's listings.
-        const pageView = new URLSearchParams(location.search).get('view') === 'listings' || location.hash === '#my-listings'
+        // /profile shows the profile; /viewlisting shows only the member's listings.
+        const pageView = /^\/viewlisting/.test(location.pathname) || new URLSearchParams(location.search).get('view') === 'listings' || location.hash === '#my-listings'
             ? 'listings'
             : 'profile';
+        // Older profile.html?view=listings links: show the clean address.
+        if (pageView === 'listings' && !/^\/viewlisting/.test(location.pathname)) history.replaceState(null, '', '/viewlisting');
 
-        // profile.html?user=<id> shows another member's public profile.
+        // /profile?user=<id> shows another member's public profile.
         const viewedUserParam = new URLSearchParams(location.search).get('user');
         const viewedUserId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(viewedUserParam || '') ? viewedUserParam.toLowerCase() : null;
 
@@ -1445,7 +1447,7 @@
                 type: 'user',
                 userId: viewedUserId,
                 name: document.getElementById('public-name').textContent,
-                onSignInRequired: () => window.location.assign(`login.html?next=profile.html`)
+                onSignInRequired: () => window.location.assign(`/login?next=/profile`)
             });
         }
 
@@ -1453,7 +1455,7 @@
             if (window.rentHubLock?.guard()) return;
             if (!viewedUserId) return;
             if (!currentUserId) {
-                window.location.assign(`login.html?next=${encodeURIComponent(`profile.html?user=${viewedUserId}`)}`);
+                window.location.assign(`/login?next=${encodeURIComponent(`/profile?user=${viewedUserId}`)}`);
                 return;
             }
             const button = document.getElementById('public-message-btn');
@@ -1552,7 +1554,7 @@
             document.getElementById('public-empty-listings').classList.toggle('hidden', listings.length > 0);
             grid.classList.toggle('hidden', listings.length === 0);
             grid.innerHTML = listings.map(listing => listingCardHTML(listing, `
-                            <a href="index.html?listing=${encodeURIComponent(listing.id)}" class="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-brand-200 bg-brand-50 px-3 py-2.5 text-sm font-bold text-brand-700 hover:bg-brand-100">
+                            <a href="/home?listing=${encodeURIComponent(listing.id)}" class="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-brand-200 bg-brand-50 px-3 py-2.5 text-sm font-bold text-brand-700 hover:bg-brand-100">
                                 <i data-lucide="eye" class="h-4 w-4"></i>
                                 View listing
                             </a>`)).join('');
@@ -2102,7 +2104,7 @@
                 const user = data.session?.user;
                 // Two-step login not finished yet: the page is moving to the sign-in page.
                 if (user && !(await window.rentHubTwoStepCheck)) return;
-                window.rentHubPanels.init({ client: supabaseClient, user: user || null, onError: showStatus, onSignInRequired: () => window.location.assign('login.html?next=profile.html') });
+                window.rentHubPanels.init({ client: supabaseClient, user: user || null, onError: showStatus, onSignInRequired: () => window.location.assign('/login?next=/profile') });
                 if (user) {
                     document.documentElement.classList.add('rh-signed-in');
                     const client = supabaseClient;
@@ -2280,7 +2282,7 @@
         let headerAccount = { user: null, name: '' };
         function openSettings(section) {
             if (!headerAccount.user) {
-                window.location.assign('login.html?next=profile.html');
+                window.location.assign('/login?next=/profile');
                 return;
             }
             window.rentHubSettings.open({

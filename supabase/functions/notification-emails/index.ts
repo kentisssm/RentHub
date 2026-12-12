@@ -118,7 +118,7 @@ Deno.serve(async request => {
                 if (error || !recipient?.user?.email) throw new Error(error?.message || 'The member has no email address.');
                 const forAdmin = String(item.kind).startsWith('admin_');
                 const subject = forAdmin ? `[Admin] ${item.title} – RentHub PH` : `${item.title} – RentHub PH`;
-                await sendMail(recipient.user.email, subject, item.title, item.body, `${site}/${item.link || 'index.html'}`, forAdmin);
+                await sendMail(recipient.user.email, subject, item.title, item.body, `${site}/${String(item.link || 'home').replace(/^\/+/, '')}`, forAdmin);
                 await admin.from('notifications').update({ email_status: 'sent', emailed_at: new Date().toISOString(), email_error: '' }).eq('id', item.id);
                 sent += 1;
             } catch (sendError) {

@@ -15,7 +15,18 @@
         "supabase-schema.sql",
         "README.md"
       ],
-      "cleanUrls": false,
+      "cleanUrls": true,
+      "trailingSlash": false,
+      "redirects": [
+        { "source": "/", "destination": "/home", "type": 301 },
+        { "source": "/index", "destination": "/home", "type": 301 },
+        { "source": "/index.html", "destination": "/home", "type": 301 }
+      ],
+      "rewrites": [
+        { "source": "/home", "destination": "/index.html" },
+        { "source": "/viewlisting", "destination": "/profile.html" },
+        { "source": "/admin/**", "destination": "/admin.html" }
+      ],
       "headers": [
         {
           "source": "**/*.@(html|js|css)",
