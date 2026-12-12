@@ -18,43 +18,51 @@
     let channel = null;
     let loading = false;
     let available = true;
+    let filter = 'all';               // 'all' or 'unread'
+    const names = new Map();          // actor id -> display name
     const $ = id => document.getElementById(id);
 
+    // [icon, small badge colour on the member's photo, large circle colour for RentHub's own notices]
     const ICONS = {
-        rental_request: ['inbox', 'bg-amber-100 text-amber-700'],
-        rental_accepted: ['calendar-check', 'bg-emerald-100 text-emerald-700'],
-        rental_declined: ['calendar-x', 'bg-rose-100 text-rose-700'],
-        rental_cancelled: ['calendar-x', 'bg-rose-100 text-rose-700'],
-        rental_changed: ['calendar-clock', 'bg-sky-100 text-sky-700'],
-        rental_returned: ['package-check', 'bg-sky-100 text-sky-700'],
-        rental_completed: ['badge-check', 'bg-emerald-100 text-emerald-700'],
-        change_request: ['calendar-clock', 'bg-amber-100 text-amber-700'],
-        change_accepted: ['calendar-check', 'bg-emerald-100 text-emerald-700'],
-        change_declined: ['calendar-x', 'bg-rose-100 text-rose-700'],
-        message: ['message-square-text', 'bg-brand-100 text-brand-700'],
-        listing_approved: ['circle-check', 'bg-emerald-100 text-emerald-700'],
-        listing_rejected: ['circle-x', 'bg-rose-100 text-rose-700'],
-        listing_removed: ['ban', 'bg-rose-100 text-rose-700'],
-        identity_verified: ['badge-check', 'bg-emerald-100 text-emerald-700'],
-        identity_rejected: ['shield-alert', 'bg-rose-100 text-rose-700'],
-        report_resolved: ['flag', 'bg-slate-100 text-slate-700'],
-        two_step_off: ['shield-off', 'bg-amber-100 text-amber-700'],
-        two_step_on: ['shield-check', 'bg-emerald-100 text-emerald-700']
+        rental_request: ['inbox', 'bg-amber-500', 'bg-amber-100 text-amber-700'],
+        rental_accepted: ['calendar-check', 'bg-emerald-500', 'bg-emerald-100 text-emerald-700'],
+        rental_declined: ['calendar-x', 'bg-rose-500', 'bg-rose-100 text-rose-700'],
+        rental_cancelled: ['calendar-x', 'bg-rose-500', 'bg-rose-100 text-rose-700'],
+        rental_changed: ['calendar-clock', 'bg-sky-500', 'bg-sky-100 text-sky-700'],
+        rental_returned: ['package-check', 'bg-sky-500', 'bg-sky-100 text-sky-700'],
+        rental_completed: ['badge-check', 'bg-emerald-500', 'bg-emerald-100 text-emerald-700'],
+        change_request: ['calendar-clock', 'bg-amber-500', 'bg-amber-100 text-amber-700'],
+        change_accepted: ['calendar-check', 'bg-emerald-500', 'bg-emerald-100 text-emerald-700'],
+        change_declined: ['calendar-x', 'bg-rose-500', 'bg-rose-100 text-rose-700'],
+        message: ['message-circle', 'bg-brand-600', 'bg-brand-100 text-brand-700'],
+        listing_approved: ['circle-check', 'bg-emerald-500', 'bg-emerald-100 text-emerald-700'],
+        listing_rejected: ['circle-x', 'bg-rose-500', 'bg-rose-100 text-rose-700'],
+        listing_removed: ['ban', 'bg-rose-500', 'bg-rose-100 text-rose-700'],
+        identity_verified: ['badge-check', 'bg-emerald-500', 'bg-emerald-100 text-emerald-700'],
+        identity_rejected: ['shield-alert', 'bg-rose-500', 'bg-rose-100 text-rose-700'],
+        report_resolved: ['flag', 'bg-slate-500', 'bg-slate-200 text-slate-700'],
+        two_step_off: ['shield-off', 'bg-amber-500', 'bg-amber-100 text-amber-700'],
+        two_step_on: ['shield-check', 'bg-emerald-500', 'bg-emerald-100 text-emerald-700']
     };
+    const DEFAULT_ICON = ['bell', 'bg-slate-500', 'bg-slate-200 text-slate-700'];
 
     const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 
+    // Short times: "Just now", "7m", "2h", "3d", "2w", then the date.
     function timeAgo(value) {
         const seconds = Math.max(0, (Date.now() - new Date(value).getTime()) / 1000);
         if (seconds < 60) return 'Just now';
-        if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
-        if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
-        if (seconds < 604800) return `${Math.floor(seconds / 86400)}d ago`;
+        if (seconds < 3600) return `${Math.floor(seconds / 60)}m`;
+        if (seconds < 86400) return `${Math.floor(seconds / 3600)}h`;
+        if (seconds < 604800) return `${Math.floor(seconds / 86400)}d`;
+        if (seconds < 4 * 604800) return `${Math.floor(seconds / 604800)}w`;
         return new Date(value).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
     }
 
     function build() {
         const size = options.size === 11 ? 11 : 10;
+        const tab = (value, label) => `<button type="button" data-notif-filter="${value}" role="tab"
+            class="min-h-9 rounded-full px-3.5 text-sm font-semibold text-slate-700 hover:bg-slate-100 aria-selected:bg-brand-50 aria-selected:text-brand-700">${label}</button>`;
         options.mount.innerHTML = `
             <div id="notif-menu-container" class="relative">
                 <button id="nav-notif-btn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="notif-panel" aria-label="Notifications" title="Notifications"
@@ -63,38 +71,75 @@
                     <span id="notif-badge" class="absolute -right-1.5 -top-1.5 hidden min-h-4 min-w-4 items-center justify-center rounded-full border-2 border-white bg-rose-600 px-1 text-[9px] font-bold leading-none text-white">0</span>
                 </button>
                 <section id="notif-panel" role="dialog" aria-modal="false" aria-labelledby="notif-title"
-                    class="fixed inset-x-2 top-16 z-50 hidden max-h-[75vh] supports-[height:100dvh]:max-h-[75dvh] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl shadow-slate-900/10 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-96">
-                    <header class="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
-                        <h2 id="notif-title" class="text-lg font-bold text-slate-900">Notifications</h2>
-                        <div class="flex items-center gap-1">
-                            <button id="notif-read-all" type="button" class="min-h-9 whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold text-brand-700 hover:bg-brand-50">Mark all read</button>
-                            <button id="notif-settings" type="button" class="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200" aria-label="Notification settings" title="Notification settings"><i data-lucide="settings" class="h-4 w-4"></i></button>
-                            <button id="notif-close" type="button" class="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200" aria-label="Close notifications"><i data-lucide="x" class="h-4 w-4"></i></button>
+                    class="fixed inset-x-2 top-16 z-50 hidden max-h-[80vh] supports-[height:100dvh]:max-h-[80dvh] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl shadow-slate-900/10 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[24rem]">
+                    <header class="px-4 pb-2 pt-3">
+                        <div class="flex items-center justify-between gap-2">
+                            <h2 id="notif-title" class="text-2xl font-bold text-slate-900">Notifications</h2>
+                            <div class="flex items-center gap-1">
+                                <div class="relative">
+                                    <button id="notif-more" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More options" title="More options"
+                                        class="flex h-9 w-9 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100"><i data-lucide="ellipsis" class="h-5 w-5"></i></button>
+                                    <div id="notif-more-menu" role="menu" class="absolute right-0 top-full z-10 mt-1 hidden w-60 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-900/10">
+                                        <button id="notif-read-all" type="button" role="menuitem" class="flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-semibold text-slate-800 hover:bg-slate-100 disabled:opacity-50">
+                                            <i data-lucide="check-check" class="h-4 w-4"></i>Mark all as read</button>
+                                        <button id="notif-settings" type="button" role="menuitem" class="flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-semibold text-slate-800 hover:bg-slate-100">
+                                            <i data-lucide="settings" class="h-4 w-4"></i>Notification settings</button>
+                                    </div>
+                                </div>
+                                <button id="notif-close" type="button" class="flex h-9 w-9 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100 sm:hidden" aria-label="Close notifications"><i data-lucide="x" class="h-5 w-5"></i></button>
+                            </div>
                         </div>
+                        <div class="mt-2 flex gap-1" role="tablist" aria-label="Show">${tab('all', 'All')}${tab('unread', 'Unread')}</div>
                     </header>
-                    <ul id="notif-list" class="min-h-0 flex-1 divide-y divide-slate-100 overflow-y-auto"></ul>
+                    <div id="notif-list" class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-2"></div>
                 </section>
             </div>`;
         lucide.createIcons({ root: options.mount });
 
         $('nav-notif-btn').addEventListener('click', () => (isOpen() ? close() : open()));
         $('notif-close').addEventListener('click', () => close(true));
-        $('notif-read-all').addEventListener('click', markAllRead);
+        $('notif-more').addEventListener('click', event => {
+            event.stopPropagation();
+            toggleMoreMenu();
+        });
+        $('notif-read-all').addEventListener('click', () => {
+            toggleMoreMenu(false);
+            markAllRead();
+        });
         $('notif-settings').addEventListener('click', () => {
             close();
             options.onOpenSettings?.();
+        });
+        $('notif-panel').querySelector('[role="tablist"]').addEventListener('click', event => {
+            const button = event.target.closest('[data-notif-filter]');
+            if (!button) return;
+            filter = button.dataset.notifFilter;
+            render();
         });
         $('notif-list').addEventListener('click', event => {
             const entry = event.target.closest('[data-notif-id]');
             if (entry) openItem(entry.dataset.notifId);
         });
         document.addEventListener('click', event => {
-            if (isOpen() && !event.target.closest('#notif-menu-container')) close();
+            if (!isOpen()) return;
+            if (!event.target.closest('#notif-menu-container')) close();
+            else if (!event.target.closest('#notif-more, #notif-more-menu')) toggleMoreMenu(false);
         });
         document.addEventListener('keydown', event => {
-            if (event.key === 'Escape' && isOpen()) close(true);
+            if (event.key !== 'Escape' || !isOpen()) return;
+            if (!$('notif-more-menu').classList.contains('hidden')) {
+                toggleMoreMenu(false);
+                $('notif-more').focus();
+            } else close(true);
         });
         window.addEventListener('focus', load);
+    }
+
+    function toggleMoreMenu(show) {
+        const menu = $('notif-more-menu');
+        const visible = show ?? menu.classList.contains('hidden');
+        menu.classList.toggle('hidden', !visible);
+        $('notif-more').setAttribute('aria-expanded', String(visible));
     }
 
     const isOpen = () => !$('notif-panel').classList.contains('hidden');
@@ -108,10 +153,50 @@
     }
 
     function close(returnFocus = false) {
+        toggleMoreMenu(false);
         $('notif-panel').classList.add('hidden');
         $('notif-panel').classList.remove('flex');
         $('nav-notif-btn').setAttribute('aria-expanded', 'false');
         if (returnFocus) $('nav-notif-btn').focus();
+    }
+
+    // The sentence, with the member's name in bold: "<b>Ana</b> wants to rent Tiger from…".
+    function sentenceHTML(item, name) {
+        const body = String(item.body || '');
+        if (item.kind === 'message') {
+            const text = name && body.startsWith(`${name}: `) ? body.slice(name.length + 2) : body.replace(/^[^:]{1,80}:\s/, '');
+            const who = escapeHTML(name || 'A member');
+            return text === 'sent a photo'
+                ? `<strong class="font-bold">${who}</strong> sent you a photo.`
+                : `<strong class="font-bold">${who}</strong> sent you a message: “${escapeHTML(text)}”`;
+        }
+        if (name && body.startsWith(name)) return `<strong class="font-bold">${escapeHTML(name)}</strong>${escapeHTML(body.slice(name.length))}`;
+        // RentHub's own notices (listing and ID reviews, reports, two-step login): the title in bold.
+        return `<strong class="font-bold">${escapeHTML(item.title)}</strong>${body ? ` · ${escapeHTML(body)}` : ''}`;
+    }
+
+    function itemHTML(item) {
+        const [icon, badgeTone, circleTone] = ICONS[item.kind] || DEFAULT_ICON;
+        const unread = !item.read_at;
+        const name = item.actor_id ? names.get(item.actor_id) || '' : '';
+        const photo = item.actor_id ? window.rentHubAvatars?.photoFor(item.actor_id) : null;
+        const avatar = item.actor_id
+            ? `<span class="relative h-14 w-14 shrink-0">
+                    <span class="flex h-14 w-14 items-center justify-center overflow-hidden rounded-full bg-slate-200 text-lg font-bold text-slate-700">${window.rentHubAvatars ? window.rentHubAvatars.avatarContent(name || 'R', photo) : escapeHTML((name || 'R').charAt(0))}</span>
+                    <span class="absolute -bottom-0.5 -right-0.5 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white ${badgeTone} text-white"><i data-lucide="${icon}" class="h-3.5 w-3.5"></i></span>
+                </span>`
+            : `<span class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full ${circleTone}"><i data-lucide="${icon}" class="h-6 w-6"></i></span>`;
+        return `
+            <li>
+                <button type="button" data-notif-id="${escapeHTML(item.id)}" class="flex w-full items-center gap-3 rounded-xl p-2 text-left hover:bg-slate-100">
+                    ${avatar}
+                    <span class="min-w-0 flex-1">
+                        <span class="line-clamp-3 block text-[0.9375rem] leading-snug ${unread ? 'text-slate-900' : 'text-slate-500'}">${sentenceHTML(item, name)}</span>
+                        <span class="mt-0.5 block text-xs ${unread ? 'font-bold text-brand-600' : 'text-slate-400'}">${escapeHTML(timeAgo(item.created_at))}</span>
+                    </span>
+                    ${unread ? '<span class="h-3 w-3 shrink-0 rounded-full bg-brand-600" aria-label="Unread"></span>' : '<span class="w-3 shrink-0"></span>'}
+                </button>
+            </li>`;
     }
 
     function render() {
@@ -121,37 +206,48 @@
         badge.classList.toggle('hidden', unread === 0);
         badge.classList.toggle('flex', unread > 0);
         $('nav-notif-btn').setAttribute('aria-label', unread ? `Notifications, ${unread} unread` : 'Notifications');
-        $('notif-read-all').classList.toggle('invisible', unread === 0);
+        $('notif-read-all').disabled = unread === 0;
+        for (const button of document.querySelectorAll('[data-notif-filter]')) {
+            button.setAttribute('aria-selected', String(button.dataset.notifFilter === filter));
+        }
 
         const list = $('notif-list');
         if (!available) {
-            list.innerHTML = '<li class="p-6 text-center text-sm text-slate-500">Notifications are not set up yet.</li>';
+            list.innerHTML = '<p class="p-6 text-center text-sm text-slate-500">Notifications are not set up yet.</p>';
             return;
         }
-        if (!items.length) {
-            list.innerHTML = `<li class="flex flex-col items-center gap-2 p-8 text-center text-sm text-slate-500">
+        const shown = filter === 'unread' ? items.filter(item => !item.read_at) : items;
+        if (!shown.length) {
+            list.innerHTML = `<div class="flex flex-col items-center gap-2 p-8 text-center text-sm text-slate-500">
                 <i data-lucide="bell-off" class="h-8 w-8 text-slate-300"></i>
-                No notifications yet. Rental requests, replies, chats and reviews of your listings show up here.
-            </li>`;
+                ${filter === 'unread' ? 'You\'re all caught up.' : 'No notifications yet. Rental requests, replies, chats and reviews of your listings show up here.'}
+            </div>`;
             lucide.createIcons({ root: list });
             return;
         }
-        list.innerHTML = items.map(item => {
-            const [icon, tone] = ICONS[item.kind] || ['bell', 'bg-slate-100 text-slate-700'];
-            return `
-                <li>
-                    <button type="button" data-notif-id="${escapeHTML(item.id)}" class="flex w-full items-start gap-3 px-4 py-3 text-left hover:bg-slate-50 ${item.read_at ? '' : 'bg-brand-50/50'}">
-                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${tone}"><i data-lucide="${icon}" class="h-5 w-5"></i></span>
-                        <span class="min-w-0 flex-1">
-                            <span class="block text-sm font-bold text-slate-900">${escapeHTML(item.title)}</span>
-                            <span class="mt-0.5 line-clamp-3 block text-sm text-slate-600">${escapeHTML(item.body)}</span>
-                            <span class="mt-1 block text-xs ${item.read_at ? 'text-slate-400' : 'font-semibold text-brand-700'}">${escapeHTML(timeAgo(item.created_at))}</span>
-                        </span>
-                        ${item.read_at ? '' : '<span class="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-brand-600" aria-label="Unread"></span>'}
-                    </button>
-                </li>`;
-        }).join('');
+        // "New": the last 24 hours. "Earlier": everything before.
+        const dayAgo = Date.now() - 86400000;
+        const fresh = shown.filter(item => new Date(item.created_at).getTime() >= dayAgo);
+        const earlier = shown.filter(item => new Date(item.created_at).getTime() < dayAgo);
+        const group = (label, entries) => entries.length
+            ? `<h3 class="px-2 pb-1 pt-3 text-base font-bold text-slate-900">${label}</h3><ul>${entries.map(itemHTML).join('')}</ul>`
+            : '';
+        list.innerHTML = group('New', fresh) + group('Earlier', earlier);
         lucide.createIcons({ root: list });
+    }
+
+    // Names and profile photos of the members the notifications are about.
+    async function loadPeople() {
+        const ids = [...new Set(items.map(item => item.actor_id).filter(Boolean))];
+        const missing = ids.filter(id => !names.has(id));
+        const tasks = [window.rentHubAvatars?.loadProfilePhotos(options.client, ids)];
+        if (missing.length) {
+            tasks.push(options.client.from('profiles').select('id, display_name').in('id', missing).then(({ data }) => {
+                for (const id of missing) names.set(id, '');
+                for (const row of data || []) names.set(row.id, row.display_name || '');
+            }));
+        }
+        await Promise.allSettled(tasks);
     }
 
     async function load() {
@@ -160,7 +256,7 @@
         try {
             const { data, error } = await options.client
                 .from('notifications')
-                .select('id, kind, title, body, link, read_at, created_at')
+                .select('id, kind, title, body, link, read_at, created_at, actor_id')
                 .order('created_at', { ascending: false })
                 .limit(50);
             if (error) {
@@ -170,6 +266,8 @@
             } else {
                 available = true;
                 items = data || [];
+                render();
+                await loadPeople();
             }
             render();
         } finally {

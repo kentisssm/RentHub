@@ -16,6 +16,9 @@ html.dark .bg-slate-200 { background-color: #2b384d; }
 html.dark .bg-slate-200\/70 { background-color: rgba(43, 56, 77, 0.7); }
 html.dark .bg-brand-50 { background-color: rgba(59, 130, 246, 0.14); }
 html.dark .bg-brand-50\/70 { background-color: rgba(59, 130, 246, 0.1); }
+html.dark .bg-brand-50\/50 { background-color: rgba(59, 130, 246, 0.08); }
+html.dark .aria-selected\:bg-brand-50[aria-selected="true"] { background-color: rgba(59, 130, 246, 0.2); }
+html.dark .aria-selected\:text-brand-700[aria-selected="true"] { color: #93c5fd; }
 html.dark .bg-brand-100 { background-color: rgba(59, 130, 246, 0.24); }
 html.dark .bg-emerald-50 { background-color: rgba(16, 185, 129, 0.12); }
 html.dark .bg-emerald-100 { background-color: rgba(16, 185, 129, 0.2); }
@@ -25,6 +28,7 @@ html.dark .bg-rose-50 { background-color: rgba(244, 63, 94, 0.12); }
 html.dark .bg-rose-50\/60 { background-color: rgba(244, 63, 94, 0.08); }
 html.dark .bg-rose-100 { background-color: rgba(244, 63, 94, 0.2); }
 html.dark .bg-sky-50 { background-color: rgba(14, 165, 233, 0.12); }
+html.dark .bg-sky-100 { background-color: rgba(14, 165, 233, 0.2); }
 html.dark .hover\:bg-white:hover { background-color: #1e293b; }
 html.dark .hover\:bg-white\/60:hover { background-color: rgba(255, 255, 255, 0.06); }
 html.dark .hover\:bg-slate-50:hover { background-color: #1e293b; }
