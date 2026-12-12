@@ -134,6 +134,7 @@
             const missing = error.code === 'PGRST205' || /relation .*reports|Could not find the table/.test(error.message);
             return showStatus(missing ? 'Reporting is not set up yet. Please try again later.' : error.message, false);
         }
+        window.rentHubNotifications?.sendEmails(); // emails the admins about the report
         button.classList.add('hidden');
         showStatus('Thanks. Your report was sent to the RentHub team. You will get a notification once it is reviewed.', true);
         window.setTimeout(close, 2500);

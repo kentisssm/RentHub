@@ -3789,6 +3789,7 @@
                     });
                 if (error) throw error;
                 uploadedPaths = [];
+                window.rentHubNotifications?.sendEmails(); // emails the admins about the new review
 
                 closeModal('list-item-modal');
                 document.getElementById('list-item-form').reset();

@@ -29,6 +29,8 @@ html.dark .bg-rose-50\/60 { background-color: rgba(244, 63, 94, 0.08); }
 html.dark .bg-rose-100 { background-color: rgba(244, 63, 94, 0.2); }
 html.dark .bg-sky-50 { background-color: rgba(14, 165, 233, 0.12); }
 html.dark .bg-sky-100 { background-color: rgba(14, 165, 233, 0.2); }
+html.dark .bg-violet-100 { background-color: rgba(139, 92, 246, 0.2); }
+html.dark .text-violet-700 { color: #c4b5fd; }
 html.dark .hover\:bg-white:hover { background-color: #1e293b; }
 html.dark .hover\:bg-white\/60:hover { background-color: rgba(255, 255, 255, 0.06); }
 html.dark .hover\:bg-slate-50:hover { background-color: #1e293b; }

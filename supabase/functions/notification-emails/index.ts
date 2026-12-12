@@ -2,10 +2,13 @@
 //
 // The database queues an email (notifications.email_status = 'queued') when:
 //   - a renter sends a rental request: the owner is emailed;
-//   - the owner approves it: the renter is emailed.
-// Members can turn these off in Settings > Notifications.
+//   - the owner approves it: the renter is emailed;
+//   - a listing waits for approval, an ID is submitted for verification, or something is reported:
+//     every RentHub admin is emailed (kinds admin_listing, admin_identity, admin_report).
+// Members can turn the rental emails off in Settings > Notifications.
 //
-// The page calls this function right after sending a request or approving one. It sends the emails the
+// The page calls this function right after sending a request, approving one, posting a listing,
+// submitting an ID or sending a report. It sends the emails the
 // caller's action queued, plus any queued more than 2 minutes ago (for example when a page closed before
 // calling it). Recipients and wording come from the database, never from the caller.
 //
@@ -33,14 +36,16 @@ function escapeHtml(value: string) {
     return value.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
 }
 
-async function sendMail(to: string, subject: string, heading: string, body: string, link: string) {
+async function sendMail(to: string, subject: string, heading: string, body: string, link: string, forAdmin = false) {
     const from = Deno.env.get('MAIL_FROM') || 'RentHub PH <onboarding@resend.dev>';
-    const footer = 'You get this email because rental emails are on. Turn them off in RentHub under Settings > Notifications.';
+    const footer = forAdmin
+        ? 'You get this email because you are a RentHub admin.'
+        : 'You get this email because rental emails are on. Turn them off in RentHub under Settings > Notifications.';
     const text = [heading, '', body, '', `Open RentHub: ${link}`, '', footer].join('\n');
     const html = `<div style="font-family:Arial,sans-serif;font-size:15px;color:#0f172a;line-height:1.5;max-width:520px">
         <h2 style="margin:0 0 16px">${escapeHtml(heading)}</h2>
         <p style="margin:0 0 20px">${escapeHtml(body)}</p>
-        <p style="margin:0 0 24px"><a href="${escapeHtml(link)}" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:10px">Open RentHub</a></p>
+        <p style="margin:0 0 24px"><a href="${escapeHtml(link)}" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:10px">${forAdmin ? 'Open the admin dashboard' : 'Open RentHub'}</a></p>
         <p style="margin:0;color:#64748b;font-size:13px">${escapeHtml(footer)}</p>
     </div>`;
 
@@ -111,8 +116,9 @@ Deno.serve(async request => {
             try {
                 const { data: recipient, error } = await admin.auth.admin.getUserById(item.user_id);
                 if (error || !recipient?.user?.email) throw new Error(error?.message || 'The member has no email address.');
-                const subject = item.kind === 'rental_request' ? `New rental request – RentHub PH` : `${item.title} – RentHub PH`;
-                await sendMail(recipient.user.email, subject, item.title, item.body, `${site}/${item.link || 'index.html'}`);
+                const forAdmin = String(item.kind).startsWith('admin_');
+                const subject = forAdmin ? `[Admin] ${item.title} – RentHub PH` : `${item.title} – RentHub PH`;
+                await sendMail(recipient.user.email, subject, item.title, item.body, `${site}/${item.link || 'index.html'}`, forAdmin);
                 await admin.from('notifications').update({ email_status: 'sent', emailed_at: new Date().toISOString(), email_error: '' }).eq('id', item.id);
                 sent += 1;
             } catch (sendError) {

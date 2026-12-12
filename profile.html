@@ -936,6 +936,7 @@
                 });
                 if (error) throw error;
                 uploadedPaths = [];
+                window.rentHubNotifications?.sendEmails(); // emails the admins about the new review
             } catch (error) {
                 let message = error.message;
                 if (/image_urls/.test(message)) message += ' Run the latest supabase-schema.sql in Supabase to turn on multiple photos.';
@@ -1027,6 +1028,7 @@
                 if (error) throw error;
                 if (!data) throw new Error('The listing was not updated. It may have been removed or you may no longer own it.');
                 uploadedPaths = [];
+                window.rentHubNotifications?.sendEmails(); // a declined listing edited goes back to the admins
             } catch (error) {
                 let message = error.message;
                 if (/image_urls/.test(message)) message += ' Run the latest supabase-schema.sql in Supabase to turn on multiple photos.';
@@ -1871,6 +1873,7 @@
                 // Automatic ID check: starts right away. It only records its findings for the admin, who approves or rejects.
                 const automaticCheck = supabaseClient.functions.invoke('verify-identity', { body: {} })
                     .catch(() => {}); // Not deployed or unavailable: the submission simply waits for an admin.
+                window.rentHubNotifications?.sendEmails(); // emails the admins about the new review
                 // Old ID photos that are no longer used (another file type, or a removed back photo).
                 const stale = oldPaths.filter(path => path !== paths.front && path !== paths.back);
                 if (stale.length) supabaseClient.storage.from(kycBucket).remove(stale).catch(() => {});

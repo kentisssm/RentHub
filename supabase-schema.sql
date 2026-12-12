@@ -2723,6 +2723,113 @@ after insert or update or delete on public.account_moderation
 for each row execute function public.signal_listings_changed();
 
 
+-- Admin alerts: every RentHub admin gets a notification and an email when there is something to review:
+-- a listing waiting for approval, an ID verification, or a report. The email is sent by the
+-- notification-emails Edge Function (the submitter's page calls it right after submitting).
+create or replace function public.notify_admins(p_actor uuid, p_kind text, p_title text, p_body text, p_link text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+    insert into public.notifications (user_id, actor_id, kind, title, body, link, show_in_app, email_status)
+    select a.user_id, p_actor, p_kind, left(p_title, 200), left(coalesce(p_body, ''), 1000), coalesce(p_link, ''), true, 'queued'
+    from public.app_admins a
+    where a.user_id is distinct from p_actor
+      and exists (select 1 from auth.users u where u.id = a.user_id);
+end;
+$$;
+
+revoke all on function public.notify_admins(uuid, text, text, text, text) from public, anon, authenticated;
+
+-- A listing posted, or a declined one edited and sent back for review.
+create or replace function public.alert_admins_listing()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+    owner_name text;
+begin
+    if new.approval_status <> 'pending' or (tg_op = 'UPDATE' and old.approval_status = 'pending') then
+        return new;
+    end if;
+    select display_name into owner_name from public.profiles where id = new.owner_id;
+    perform public.notify_admins(new.owner_id, 'admin_listing',
+        case when tg_op = 'INSERT' then 'New listing to review' else 'Listing sent back for review' end,
+        format('%s %s "%s" (%s, %s a day). Approve or decline it in the admin dashboard.',
+            coalesce(owner_name, 'A member'),
+            case when tg_op = 'INSERT' then 'posted' else 'edited' end,
+            new.name, new.category, public.peso(new.price_php)),
+        'admin.html#listings');
+    return new;
+end;
+$$;
+
+drop trigger if exists alert_admins_listing on public.listings;
+create trigger alert_admins_listing
+after insert or update of approval_status on public.listings
+for each row execute function public.alert_admins_listing();
+
+-- An ID verification submitted, or submitted again.
+create or replace function public.alert_admins_identity()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+    if new.status <> 'pending' or (tg_op = 'UPDATE' and old.status = 'pending' and new.submitted_at is not distinct from old.submitted_at) then
+        return new;
+    end if;
+    perform public.notify_admins(new.user_id, 'admin_identity', 'New ID verification',
+        format('%s submitted their ID (%s) for verification. Compare it with their details in the admin dashboard.',
+            coalesce(nullif(btrim(concat_ws(' ', new.first_name, new.last_name)), ''), 'A member'),
+            replace(coalesce(new.id_type, 'ID'), '_', ' ')),
+        'admin.html#ids');
+    return new;
+end;
+$$;
+
+drop trigger if exists alert_admins_identity on public.identity_verifications;
+create trigger alert_admins_identity
+after insert or update on public.identity_verifications
+for each row execute function public.alert_admins_identity();
+
+-- A listing or a member reported.
+create or replace function public.alert_admins_report()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+    reporter_name text;
+    target text;
+begin
+    select display_name into reporter_name from public.profiles where id = new.reporter_id;
+    if new.target_type = 'listing' then
+        target := format('the listing "%s"', coalesce(nullif(new.listing_name, ''), 'a listing'));
+    else
+        select format('the member %s', coalesce(display_name, 'a member')) into target from public.profiles where id = new.reported_user_id;
+        target := coalesce(target, 'a member');
+    end if;
+    perform public.notify_admins(new.reporter_id, 'admin_report', 'New report',
+        format('%s reported %s: %s%s', coalesce(reporter_name, 'A member'), target, replace(new.reason, '_', ' '),
+            case when btrim(new.details) <> '' then format(' – "%s"', left(btrim(new.details), 200)) else '.' end),
+        'admin.html#reports');
+    return new;
+end;
+$$;
+
+drop trigger if exists alert_admins_report on public.reports;
+create trigger alert_admins_report
+after insert on public.reports
+for each row execute function public.alert_admins_report();
+
+
 -- Two-step login (authenticator app). A member who turned it on must also enter the app code
 -- before their session can read or change anything: a password alone is not enough.
 create or replace function public.two_step_satisfied()

@@ -51,4 +51,6 @@ The admin dashboard has four tabs:
   The reporter is notified of the outcome.
 
 Admin accounts can't be locked, banned or deleted from the dashboard; remove them from `app_admins` first.
+
+Every admin gets a notification and an email when a listing waits for approval, an ID is submitted for verification, or a member sends a report. The emails go out through the `notification-emails` Edge Function, so it needs the same mail secrets as the rental emails.
 A deleted member's uploaded photos stay in Storage; remove them from the Supabase dashboard if needed.
