@@ -1188,6 +1188,14 @@ create table if not exists public.app_admins (
 alter table public.app_admins enable row level security;
 revoke all on public.app_admins from public, anon, authenticated;
 
+-- Two levels. The super admin (one account, set in the SQL Editor; see README.md) can make members
+-- co-admins and take it back. Co-admins can do everything else in the dashboard.
+alter table public.app_admins add column if not exists role text not null default 'co_admin';
+alter table public.app_admins add column if not exists added_by uuid references auth.users (id) on delete set null;
+alter table public.app_admins drop constraint if exists app_admins_role_check;
+alter table public.app_admins add constraint app_admins_role_check check (role in ('super_admin', 'co_admin'));
+create unique index if not exists app_admins_one_super_admin on public.app_admins (role) where role = 'super_admin';
+
 create or replace function public.is_admin()
 returns boolean
 language sql
@@ -2270,7 +2278,22 @@ $$;
 revoke all on function public.require_admin() from public, anon;
 grant execute on function public.require_admin() to authenticated;
 
+create or replace function public.is_super_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+    select exists (select 1 from public.app_admins where user_id = (select auth.uid()) and role = 'super_admin');
+$$;
+
+revoke all on function public.is_super_admin() from public, anon;
+grant execute on function public.is_super_admin() to authenticated;
+
 -- Every account with what the admin needs to manage it.
+-- Dropped first: its columns changed, which "create or replace" does not allow.
+drop function if exists public.admin_list_accounts();
 create or replace function public.admin_list_accounts()
 returns table (
     id uuid,
@@ -2286,7 +2309,8 @@ returns table (
     moderation_reason text,
     listing_count bigint,
     open_report_count bigint,
-    is_admin boolean
+    is_admin boolean,
+    admin_role text
 )
 language plpgsql
 stable
@@ -2315,7 +2339,8 @@ begin
         coalesce(m.reason, ''),
         (select count(*) from public.listings l where l.owner_id = u.id),
         (select count(*) from public.reports r where r.reported_user_id = u.id and r.status = 'open'),
-        exists (select 1 from public.app_admins a where a.user_id = u.id)
+        exists (select 1 from public.app_admins a where a.user_id = u.id),
+        coalesce((select a.role from public.app_admins a where a.user_id = u.id), '')
     from auth.users u
     left join public.profiles p on p.id = u.id
     left join public.account_details ad on ad.user_id = u.id
@@ -2342,7 +2367,7 @@ begin
         raise exception 'That account no longer exists.';
     end if;
     if exists (select 1 from public.app_admins where user_id = p_user_id) then
-        raise exception 'Admin accounts can''t be changed here. Remove them from app_admins first.';
+        raise exception 'Admin accounts can''t be changed here. The super admin has to remove their admin access first.';
     end if;
 end;
 $$;
@@ -2384,6 +2409,50 @@ $$;
 
 revoke all on function public.admin_moderate_account(uuid, text, text) from public, anon;
 grant execute on function public.admin_moderate_account(uuid, text, text) to authenticated;
+
+-- Makes a member a co-admin, or takes it back. Only the super admin can do this.
+create or replace function public.admin_set_co_admin(p_user_id uuid, p_on boolean)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+    if not public.is_super_admin() or not public.two_step_satisfied() then
+        raise exception 'Only the super admin can add or remove co-admins.';
+    end if;
+    if p_on is null then
+        raise exception 'Choose add or remove.';
+    end if;
+    if not exists (select 1 from auth.users where id = p_user_id) then
+        raise exception 'That account no longer exists.';
+    end if;
+    if exists (select 1 from public.app_admins where user_id = p_user_id and role = 'super_admin') then
+        raise exception 'The super admin can''t be changed here.';
+    end if;
+    if p_on then
+        if exists (select 1 from public.account_moderation where user_id = p_user_id and (locked or banned)) then
+            raise exception 'Unlock or unban this account before making it a co-admin.';
+        end if;
+        insert into public.app_admins (user_id, role, added_by)
+        values (p_user_id, 'co_admin', (select auth.uid()))
+        on conflict (user_id) do nothing;
+        if found then
+            perform public.add_notification(p_user_id, null, 'co_admin_on', 'You are now a RentHub co-admin',
+                'You can review listings, IDs and reports, and manage accounts.', '/admin');
+        end if;
+    else
+        delete from public.app_admins where user_id = p_user_id and role = 'co_admin';
+        if found then
+            perform public.add_notification(p_user_id, null, 'co_admin_off', 'Your co-admin access was removed',
+                'You can still use RentHub as a member.', '/home');
+        end if;
+    end if;
+end;
+$$;
+
+revoke all on function public.admin_set_co_admin(uuid, boolean) from public, anon;
+grant execute on function public.admin_set_co_admin(uuid, boolean) to authenticated;
 
 -- Deletes a member's login and everything tied to their profile.
 create or replace function public.admin_delete_account(p_user_id uuid)

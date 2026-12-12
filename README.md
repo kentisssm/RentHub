@@ -45,8 +45,19 @@ Admins sign in on the normal sign-in page and are taken to `admin.html`. Use a s
 password for the admin account:
 
 1. Sign up on the site with the admin email and password (and confirm the email).
-2. In the Supabase SQL Editor, make it an admin:
-   `insert into public.app_admins (user_id) select id from auth.users where email = 'admin@example.com' on conflict do nothing;`
+2. In the Supabase SQL Editor, make it the super admin (there is only one; a previous one becomes a co-admin):
+
+   ```sql
+   begin;
+   update public.app_admins set role = 'co_admin' where role = 'super_admin';
+   insert into public.app_admins (user_id, role)
+   select id, 'super_admin' from auth.users where lower(email) = lower('admin@example.com')
+   on conflict (user_id) do update set role = 'super_admin';
+   commit;
+   ```
+
+The super admin adds and removes **co-admins** with the buttons in the Accounts tab. Co-admins have full access to the
+dashboard, but can't add or remove co-admins.
 
 The admin dashboard has four tabs:
 
@@ -61,7 +72,7 @@ The admin dashboard has four tabs:
 - **Reports**: listing and member reports. Dismiss them, remove the listing, or ban the account.
   The reporter is notified of the outcome.
 
-Admin accounts can't be locked, banned or deleted from the dashboard; remove them from `app_admins` first.
+Admin accounts can't be locked, banned or deleted from the dashboard; the super admin has to remove their co-admin access first.
 
 Every admin gets a notification and an email when a listing waits for approval, an ID is submitted for verification, or a member sends a report. The emails go out through the `notification-emails` Edge Function, so it needs the same mail secrets as the rental emails.
 A deleted member's uploaded photos stay in Storage; remove them from the Supabase dashboard if needed.

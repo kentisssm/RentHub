@@ -506,13 +506,14 @@
                 locked: account => account.locked,
                 banned: account => account.banned,
                 reported: account => account.open_report_count > 0,
-                twostep: account => account.two_step !== 'none'
+                twostep: account => account.two_step !== 'none',
+                admins: account => account.is_admin
             };
             const count = key => state.accounts.filter(filters[key]).length;
             const list = state.accounts.filter(filters[state.filters.accounts] || filters.all).filter(matches);
             return `
                 <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                    ${filterBar('accounts', [['all', 'All', count('all')], ['reported', 'Reported', count('reported')], ['locked', 'Locked', count('locked')], ['banned', 'Banned', count('banned')], ['twostep', 'Two-step login', count('twostep')]])}
+                    ${filterBar('accounts', [['all', 'All', count('all')], ['reported', 'Reported', count('reported')], ['locked', 'Locked', count('locked')], ['banned', 'Banned', count('banned')], ['twostep', 'Two-step login', count('twostep')], ['admins', 'Admins', count('admins')]])}
                     <div class="relative lg:w-80">
                         <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
                         <input id="account-search" type="search" value="${escapeHTML(state.search)}" placeholder="Search name, email or username" aria-label="Search accounts" class="min-h-11 w-full rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10">
@@ -523,7 +524,7 @@
 
         function accountCard(account) {
             const badges = [
-                account.is_admin ? pill('Admin', TONES.dark) : '',
+                account.is_admin ? pill(`<i data-lucide="${account.admin_role === 'super_admin' ? 'crown' : 'shield-check'}" class="h-3.5 w-3.5"></i>${{ super_admin: 'Super admin', co_admin: 'Co-admin' }[account.admin_role] || 'Admin'}`, TONES.dark) : '',
                 account.banned ? pill('<i data-lucide="ban" class="h-3.5 w-3.5"></i>Banned', TONES.red) : '',
                 account.locked ? pill('<i data-lucide="lock" class="h-3.5 w-3.5"></i>Locked', TONES.red) : '',
                 { verified: pill('ID verified', TONES.green), pending: pill('ID under review', TONES.amber), rejected: pill('ID rejected', TONES.red), none: pill('Not verified', TONES.slate) }[account.verification_status] || '',
@@ -533,7 +534,10 @@
             const action = (name, label, icon, tone = 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50') =>
                 `<button type="button" data-account-action="${name}" data-user-id="${escapeHTML(account.id)}" class="inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-bold ${tone}"><i data-lucide="${icon}" class="h-4 w-4"></i>${label}</button>`;
             const danger = 'border border-rose-300 bg-white text-rose-700 hover:bg-rose-50';
-            const actions = account.is_admin ? '<p class="text-xs text-slate-500">Admin accounts are managed in the database (app_admins).</p>' : [
+            const note = text => `<p class="text-xs text-slate-500">${text}</p>`;
+            const actions = account.admin_role === 'super_admin' ? note('The super admin account is managed in the database (app_admins).')
+                : account.is_admin ? (state.isSuperAdmin ? action('co-admin-off', 'Remove co-admin', 'user-minus', danger) : note('Only the super admin can change co-admins.')) : [
+                state.isSuperAdmin && !account.locked && !account.banned ? action('co-admin-on', 'Make co-admin', 'user-plus', 'border border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100') : '',
                 account.locked ? action('unlock', 'Unlock', 'lock-open') : action('lock', 'Lock', 'lock'),
                 account.banned ? action('unban', 'Unban', 'undo-2') : action('ban', 'Ban', 'ban', danger),
                 account.two_step === 'on' ? action('twostep-off', 'Turn off authenticator', 'shield-off') : '',
@@ -632,6 +636,16 @@
                 case 'twostep-on':
                     call = () => client.rpc('admin_set_two_step', { p_user_id: account.id, p_on: true });
                     done = 'Authenticator turned back on. Sign-ins need its code again.';
+                    break;
+                case 'co-admin-on':
+                    if (!(await showConfirmDialog({ title: `Make ${name} a co-admin?`, message: `${account.email} will have full access to this dashboard: listings, ID photos and details, accounts and reports. They can't add or remove other co-admins.`, confirmText: 'Make co-admin' }))) return;
+                    call = () => client.rpc('admin_set_co_admin', { p_user_id: account.id, p_on: true });
+                    done = `${name} is now a co-admin.`;
+                    break;
+                case 'co-admin-off':
+                    if (!(await showConfirmDialog({ title: `Remove ${name} as co-admin?`, message: 'They lose access to the admin dashboard right away and go back to being a normal member.', confirmText: 'Remove co-admin', tone: 'danger' }))) return;
+                    call = () => client.rpc('admin_set_co_admin', { p_user_id: account.id, p_on: false });
+                    done = `${name} is no longer a co-admin.`;
                     break;
                 case 'delete':
                     if (!(await showConfirmDialog({ title: `Delete ${name}?`, message: 'This permanently deletes the account and its listings, rentals, chats, reviews and verification. It can\'t be undone.', confirmText: 'Delete account', tone: 'danger' }))) return;
@@ -772,6 +786,12 @@
             }, 500);
         }
 
+        // Co-admin access can be taken back while this page is open: leave as soon as that happens.
+        async function checkAccess() {
+            const { data: isAdmin, error } = await client.rpc('is_admin');
+            if (!error && isAdmin === false) window.location.replace('/home');
+        }
+
         function subscribeLive() {
             const sections = { listings: loadListings, ids: loadIds, reports: loadReports, accounts: loadAccounts };
             // Each table and the sections that show it (the Accounts cards also count listings, reports and ID status).
@@ -789,8 +809,10 @@
                     for (const key of keys) reloadLive(key, sections[key]);
                 });
             }
+            channel.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${state.me.id}` }, checkAccess);
             channel.subscribe();
             const reloadAll = () => {
+                checkAccess();
                 reloadLive('listings', loadListings);
                 reloadLive('ids', loadIds);
                 reloadLive('reports', loadReports);
@@ -855,6 +877,8 @@
             if (!isAdmin) return showMessage('This account is not a RentHub admin. Sign in with your admin email and password.', 'error');
 
             state.me = session.user;
+            // Only the super admin gets the co-admin buttons (the database checks it again).
+            state.isSuperAdmin = (await client.rpc('is_super_admin')).data === true;
             document.getElementById('admin-email').textContent = session.user.email || '';
             document.getElementById('admin-account').classList.remove('hidden');
             document.getElementById('admin-account').classList.add('flex');

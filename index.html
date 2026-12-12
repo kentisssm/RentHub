@@ -2004,10 +2004,13 @@
             if (currentUser) {
                 const client = window.rentHubSupabase;
                 // Only admin accounts get the button back to the admin dashboard.
-                client.rpc('is_admin').then(({ data }) => {
-                    if (data !== true) return;
-                    document.getElementById('nav-admin').style.display = '';
-                    document.getElementById('menu-admin').style.display = '';
+                const showAdminButton = () => client.rpc('is_admin').then(({ data, error }) => {
+                    if (error) return;
+                    for (const id of ['nav-admin', 'menu-admin']) document.getElementById(id).style.display = data === true ? '' : 'none';
+                });
+                showAdminButton();
+                window.addEventListener('renthub:notification', event => {
+                    if ((event.detail?.kind || '').startsWith('co_admin_')) showAdminButton();
                 });
                 document.getElementById('notif-mount').classList.remove('hidden');
                 window.rentHubNotifications.init({
