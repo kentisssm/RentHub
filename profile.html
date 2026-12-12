@@ -1534,6 +1534,31 @@
         const kycBucket = 'identity-documents';
         const kycMaxBytes = 10 * 1024 * 1024;
         const kycExtensionByType = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+
+        // Phone camera photos are often 5-10 MB. Shrinking them to at most 2000 px (still sharp enough to read
+        // every line on an ID) makes the upload and the automatic check much faster. Small photos stay as they are.
+        async function shrinkIdPhoto(file, maxSide = 2000) {
+            try {
+                const bitmap = await createImageBitmap(file);
+                const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+                if (scale === 1 && file.size <= 1.5 * 1024 * 1024) {
+                    bitmap.close?.();
+                    return file;
+                }
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.round(bitmap.width * scale);
+                canvas.height = Math.round(bitmap.height * scale);
+                const context = canvas.getContext('2d');
+                context.fillStyle = '#fff';
+                context.fillRect(0, 0, canvas.width, canvas.height);
+                context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+                bitmap.close?.();
+                const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.9));
+                return blob && blob.size < file.size ? new File([blob], 'id.jpg', { type: 'image/jpeg' }) : file;
+            } catch {
+                return file; // The browser can't read it here: upload the original.
+            }
+        }
         const kycFields = {
             first_name: 'kyc-first-name', middle_name: 'kyc-middle-name', last_name: 'kyc-last-name', suffix: 'kyc-suffix',
             birth_date: 'kyc-birth-date', sex: 'kyc-sex', nationality: 'kyc-nationality', phone: 'kyc-phone',
@@ -1828,24 +1853,27 @@
             const oldPaths = [kycRecord?.id_front_path, kycRecord?.id_back_path].filter(Boolean);
             try {
                 const paths = { front: kycRecord?.id_front_path || null, back: kycSavedUrls.back ? kycRecord?.id_back_path || null : null };
-                for (const side of ['front', 'back']) {
-                    const chosen = kycChosen[side];
-                    if (!chosen) continue;
-                    const path = `${currentUserId}/id-${side}.${kycExtensionByType[chosen.file.type]}`;
-                    const { error } = await supabaseClient.storage.from(kycBucket).upload(path, chosen.file, {
-                        upsert: true, contentType: chosen.file.type, cacheControl: '0'
+                // Front and back upload at the same time.
+                await Promise.all(['front', 'back'].filter(side => kycChosen[side]).map(async side => {
+                    const file = await shrinkIdPhoto(kycChosen[side].file);
+                    const path = `${currentUserId}/id-${side}.${kycExtensionByType[file.type]}`;
+                    const { error } = await supabaseClient.storage.from(kycBucket).upload(path, file, {
+                        upsert: true, contentType: file.type, cacheControl: '0'
                     });
                     if (error) throw new Error(`The ${side} photo could not be uploaded: ${error.message}`);
                     uploaded.push(path);
                     paths[side] = path;
-                }
+                }));
                 const { error } = await supabaseClient
                     .from('identity_verifications')
                     .upsert({ user_id: currentUserId, ...values, id_front_path: paths.front, id_back_path: paths.back }, { onConflict: 'user_id' });
                 if (error) throw error;
+                // Automatic ID check: starts right away. It only records its findings for the admin, who approves or rejects.
+                const automaticCheck = supabaseClient.functions.invoke('verify-identity', { body: {} })
+                    .catch(() => {}); // Not deployed or unavailable: the submission simply waits for an admin.
                 // Old ID photos that are no longer used (another file type, or a removed back photo).
                 const stale = oldPaths.filter(path => path !== paths.front && path !== paths.back);
-                if (stale.length) await supabaseClient.storage.from(kycBucket).remove(stale);
+                if (stale.length) supabaseClient.storage.from(kycBucket).remove(stale).catch(() => {});
                 for (const side of ['front', 'back']) {
                     if (kycChosen[side]) URL.revokeObjectURL(kycChosen[side].previewUrl);
                     kycChosen[side] = null;
@@ -1858,11 +1886,7 @@
                 closeKycForm();
                 document.getElementById('identity-verification').scrollIntoView({ behavior: 'smooth', block: 'start' });
 
-                // Automatic ID check: it only records its findings for the admin, who approves or rejects.
-                supabaseClient.functions.invoke('verify-identity', { body: {} })
-                    .catch(() => {}) // Not deployed or unavailable: the submission simply waits for an admin.
-                    .then(() => loadIdentityVerification())
-                    .catch(() => {});
+                automaticCheck.then(() => loadIdentityVerification()).catch(() => {});
             } catch (error) {
                 showKycError(`Your verification could not be submitted: ${error.message}`);
             } finally {

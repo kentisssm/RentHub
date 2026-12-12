@@ -313,7 +313,7 @@
         // The automatic check's findings: a ✓/✗ per check, what it read from the ID, and why it was not auto-approved.
         function aiPanel(check) {
             if (!check) return '<p class="text-sm text-slate-500">No automatic check yet.</p>';
-            if (check.state === 'checking') return '<p class="text-sm text-slate-600">The automatic check is still running (about a minute after submitting).</p>';
+            if (check.state === 'checking') return '<p class="text-sm text-slate-600">The automatic check is running. It usually takes a few seconds; this card updates by itself.</p>';
             if (check.error) return `<p class="text-sm text-amber-800">The automatic check failed: ${escapeHTML(check.error)}</p>`;
             const mark = ok => ok ? '<span class="font-bold text-emerald-600">✓</span>' : '<span class="font-bold text-rose-600">✗</span>';
             const percent = value => {

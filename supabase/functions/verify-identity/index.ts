@@ -1,7 +1,8 @@
 // RentHub verify-identity Edge Function.
 //
 // Called by the profile page right after a member submits identity verification. It answers at once and
-// keeps working in the background: Gemini reads the ID and rates how well it matches the typed details.
+// keeps working in the background: Gemini reads the ID and rates how well it matches the typed details
+// (usually within a few seconds: both photos are read at once and Gemini's "thinking" is turned off).
 // The findings are saved in identity_verifications.ai_check for the admin. Nothing is approved or rejected
 // automatically: every submission stays "pending" until an admin approves or rejects it in admin.html.
 //
@@ -112,8 +113,10 @@ Deno.serve(async request => {
             .maybeSingle();
         if (rowError) throw rowError;
         if (!row) return reply({ error: 'Submit your identity verification first.' }, 400);
-        // Only new submissions are checked, once each.
-        if (row.status !== 'pending' || (row.ai_checked_at && row.ai_checked_at >= row.submitted_at)) {
+        // Only new submissions are checked, once each. A check stuck "checking" for over 2 minutes
+        // (the worker was stopped) may run again.
+        const stuck = row.ai_check?.state === 'checking' && row.ai_checked_at && Date.now() - Date.parse(row.ai_checked_at) > 120000;
+        if (row.status !== 'pending' || (!stuck && row.ai_checked_at && row.ai_checked_at >= row.submitted_at)) {
             return reply({ status: row.status, checking: row.status === 'pending' && row.ai_check?.state === 'checking' });
         }
 
@@ -169,24 +172,13 @@ async function checkInBackground(admin: ReturnType<typeof createClient>, row: Re
                     'The first image is the front of the ID.' + (row.id_back_path ? ' The second image is the back.' : '')
                 ].join('\n')
             },
-            await imagePart(admin, row.id_front_path)
+            // Both photos at the same time.
+            ...(await Promise.all([row.id_front_path, row.id_back_path].filter(Boolean).map(path => imagePart(admin, path))))
         ];
-        if (row.id_back_path) parts.push(await imagePart(admin, row.id_back_path));
 
         let result: Record<string, unknown>;
         try {
-            const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-                body: JSON.stringify({
-                    contents: [{ role: 'user', parts }],
-                    generationConfig: { temperature: 0, responseMimeType: 'application/json', responseSchema: RESULT_SCHEMA }
-                })
-            });
-            const body = await response.json();
-            if (!response.ok) throw new Error(body?.error?.message || `Gemini returned HTTP ${response.status}`);
-            const text = body?.candidates?.[0]?.content?.parts?.map((part: { text?: string }) => part.text ?? '').join('') ?? '';
-            result = JSON.parse(text);
+            result = await askGemini(apiKey, model, parts);
         } catch (error) {
             // Gemini unavailable: keep it for an admin, and note why.
             await save({ ai_check: { error: error instanceof Error ? error.message : String(error), model } });
@@ -202,3 +194,36 @@ async function checkInBackground(admin: ReturnType<typeof createClient>, row: Re
         await save({ ai_check: { error: error instanceof Error ? error.message : String(error), model } }).catch(() => {});
     }
 }
+
+// Reading an ID needs no long "thinking": turning it off makes the answer come back in a few seconds
+// instead of tens of seconds. Models differ in how thinking is set, so it tries the fastest setting
+// first and falls back when the model refuses it (that refusal is instant).
+const THINKING_OPTIONS: (Record<string, unknown> | null)[] = [{ thinkingBudget: 0 }, { thinkingLevel: 'minimal' }, { thinkingLevel: 'low' }, null];
+const GEMINI_TIMEOUT_MS = 45000;
+
+async function askGemini(apiKey: string, model: string, parts: unknown[]) {
+    let lastError: Error | null = null;
+    for (const thinkingConfig of THINKING_OPTIONS) {
+        const generationConfig: Record<string, unknown> = { temperature: 0, responseMimeType: 'application/json', responseSchema: RESULT_SCHEMA };
+        if (thinkingConfig) generationConfig.thinkingConfig = thinkingConfig;
+        const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+            body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig }),
+            signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS)
+        });
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            lastError = new Error(body?.error?.message || `Gemini returned HTTP ${response.status}`);
+            // Only a refused thinking setting is worth another try; anything else is a real failure.
+            if (response.status === 400 && /think/i.test(lastError.message)) continue;
+            throw lastError;
+        }
+        const text = body?.candidates?.[0]?.content?.parts
+            ?.filter((part: { thought?: boolean }) => !part.thought)
+            .map((part: { text?: string }) => part.text ?? '').join('') ?? '';
+        return JSON.parse(text) as Record<string, unknown>;
+    }
+    throw lastError ?? new Error('Gemini did not answer.');
+}
+
