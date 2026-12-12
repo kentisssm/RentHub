@@ -2553,6 +2553,12 @@ create policy "Admins can view account moderation"
 on public.account_moderation for select to authenticated
 using ((select public.is_admin()));
 
+-- Members can read their own lock state, so a lock or unlock reaches their open pages live.
+drop policy if exists "Members can view their own moderation state" on public.account_moderation;
+create policy "Members can view their own moderation state"
+on public.account_moderation for select to authenticated
+using (user_id = (select auth.uid()));
+
 -- Live updates: the notification bell, the member's ID status and the admin dashboard
 -- (new members, ID submissions, reports, locks and bans) update without reloading.
 do $$
@@ -2652,6 +2658,76 @@ drop policy if exists "Locked accounts can't remove files" on storage.objects;
 create policy "Locked accounts can't remove files"
 on storage.objects as restrictive for delete to authenticated
 using (not (select public.my_account_locked()));
+
+-- Live updates everywhere: the member's own details, settings and photos reach their open pages at once.
+do $$
+declare
+    realtime_table text;
+begin
+    if not exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+        return;
+    end if;
+    foreach realtime_table in array array['profile_documents', 'account_details', 'notification_preferences', 'conversation_settings'] loop
+        if not exists (
+            select 1 from pg_publication_tables
+            where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = realtime_table
+        ) then
+            execute format('alter publication supabase_realtime add table public.%I', realtime_table);
+        end if;
+    end loop;
+end;
+$$;
+
+-- When a listing is hidden (declined, removed, deleted) or its owner banned, visitors can no longer read
+-- the row, so the normal live update never reaches them. This sends a public "listings changed" signal
+-- (no private data, only the listing id) so open marketplace and profile pages refresh right away.
+create or replace function public.signal_listings_changed()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+    payload jsonb;
+    row_data jsonb;
+begin
+    if tg_op = 'DELETE' then
+        row_data := to_jsonb(old);
+    else
+        row_data := to_jsonb(new);
+    end if;
+    if tg_table_name = 'listings' then
+        if tg_op = 'UPDATE' and new.approval_status is not distinct from old.approval_status then
+            return null;
+        end if;
+        payload := jsonb_build_object('listing_id', row_data ->> 'id', 'owner_id', row_data ->> 'owner_id');
+    else
+        if tg_op = 'UPDATE' and new.banned is not distinct from old.banned then
+            return null;
+        end if;
+        payload := jsonb_build_object('owner_id', row_data ->> 'user_id');
+    end if;
+    begin
+        perform realtime.send(payload, 'listings_changed', 'renthub-public', false);
+    exception when others then
+        null; -- Broadcast not available on this project: pages still catch up on their next check.
+    end;
+    return null;
+end;
+$$;
+
+revoke all on function public.signal_listings_changed() from public, anon, authenticated;
+
+drop trigger if exists signal_listings_changed on public.listings;
+create trigger signal_listings_changed
+after update or delete on public.listings
+for each row execute function public.signal_listings_changed();
+
+drop trigger if exists signal_listings_changed on public.account_moderation;
+create trigger signal_listings_changed
+after insert or update or delete on public.account_moderation
+for each row execute function public.signal_listings_changed();
+
 
 -- Two-step login (authenticator app). A member who turned it on must also enter the app code
 -- before their session can read or change anything: a password alone is not enough.

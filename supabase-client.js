@@ -36,6 +36,12 @@ window.rentHubTwoStepCheck = /\/login\.html$/.test(window.location.pathname)
 
     let popup = null;
     let returnFocus = null;
+    function closePopup() {
+        if (!popup || popup.classList.contains('hidden')) return;
+        popup.classList.add('hidden');
+        popup.classList.remove('flex');
+        returnFocus?.focus?.();
+    }
     function showPopup() {
         if (!popup) {
             popup = document.createElement('div');
@@ -50,11 +56,7 @@ window.rentHubTwoStepCheck = /\/login\.html$/.test(window.location.pathname)
                     <p id="account-locked-text" class="mt-2 text-sm leading-relaxed text-slate-600">You can still look around RentHub, but you can't post, rent, message, verify or change your account while it is locked. Contact RentHub support if you think this is a mistake.</p>
                     <button type="button" data-locked-okay class="mt-6 min-h-12 w-full rounded-xl bg-brand-600 px-4 text-sm font-bold text-white hover:bg-brand-700">Okay</button>
                 </div>`;
-            const close = () => {
-                popup.classList.add('hidden');
-                popup.classList.remove('flex');
-                returnFocus?.focus?.();
-            };
+            const close = closePopup;
             popup.addEventListener('click', event => {
                 if (event.target === popup || event.target.closest('[data-locked-okay]')) close();
             });
@@ -73,31 +75,23 @@ window.rentHubTwoStepCheck = /\/login\.html$/.test(window.location.pathname)
         popup.querySelector('[data-locked-okay]').focus();
     }
 
-    // Stands in for a query a locked account may not run: whatever is chained on it, it answers with the error.
-    function refused() {
-        showPopup();
-        const result = { data: null, error: lockedError(), count: null, status: 423, statusText: 'Locked' };
-        const stub = new Proxy(function () {}, {
-            get: (_, prop) => prop === 'then'
-                ? (resolve, reject) => Promise.resolve(result).then(resolve, reject)
-                : () => stub,
-            apply: () => stub
-        });
-        return stub;
-    }
-
-    // A real query: if the server says the account is locked (locked after the page opened), show the pop-up.
+    // A real query: the database has the final say. If it says the account is locked, show the pop-up;
+    // if the change went through, the account is no longer locked (unlocked after the page last checked).
     function watch(query) {
         if (!query || typeof query.then !== 'function') return query;
         const then = query.then.bind(query);
         query.then = (resolve, reject) => then(result => {
-            if (isLockError(result?.error)) {
-                state.locked = true;
-                showPopup();
-            }
+            if (isLockError(result?.error)) setLocked(true, true);
+            else if (!result?.error && state.locked) refresh();
             return result;
         }).then(resolve, reject);
         return query;
+    }
+
+    function setLocked(locked, show = false) {
+        state.locked = locked;
+        if (locked && show) showPopup();
+        if (!locked) closePopup();
     }
 
     const from = client.from.bind(client);
@@ -106,17 +100,22 @@ window.rentHubTwoStepCheck = /\/login\.html$/.test(window.location.pathname)
         if (EXEMPT_TABLES.has(table)) return builder;
         for (const method of WRITES) {
             const original = builder[method].bind(builder);
-            builder[method] = (...args) => (state.locked ? refused() : watch(original(...args)));
+            builder[method] = (...args) => watch(original(...args));
         }
         return builder;
     };
 
     const rpc = client.rpc.bind(client);
-    client.rpc = (name, ...args) => (state.locked && WRITE_FUNCTIONS.has(name) ? refused() : watch(rpc(name, ...args)));
+    client.rpc = (name, ...args) => (WRITE_FUNCTIONS.has(name) ? watch(rpc(name, ...args)) : rpc(name, ...args));
 
-    const lockedAnswer = async () => {
-        showPopup();
-        return { data: null, error: lockedError() };
+    // Uploads, Edge Functions and account changes: when the page thinks the account is locked,
+    // ask the database again first, so an account unlocked a moment ago works right away.
+    const checked = original => async (...args) => {
+        if (state.locked && (await refresh())) {
+            showPopup();
+            return { data: null, error: lockedError() };
+        }
+        return original(...args);
     };
 
     // storage and functions are created anew on each access: keep one of each so the checks stay in place.
@@ -127,7 +126,7 @@ window.rentHubTwoStepCheck = /\/login\.html$/.test(window.location.pathname)
         for (const method of ['upload', 'update', 'remove', 'move', 'copy']) {
             if (typeof bucketApi[method] !== 'function') continue;
             const original = bucketApi[method].bind(bucketApi);
-            bucketApi[method] = (...args) => (state.locked ? lockedAnswer() : original(...args));
+            bucketApi[method] = checked(original);
         }
         return bucketApi;
     };
@@ -135,33 +134,67 @@ window.rentHubTwoStepCheck = /\/login\.html$/.test(window.location.pathname)
 
     const functions = client.functions;
     const invoke = functions.invoke.bind(functions);
-    functions.invoke = (name, ...args) => (state.locked && WRITE_EDGE_FUNCTIONS.has(name) ? lockedAnswer() : invoke(name, ...args));
+    const checkedInvoke = checked(invoke);
+    functions.invoke = (name, ...args) => (WRITE_EDGE_FUNCTIONS.has(name) ? checkedInvoke(name, ...args) : invoke(name, ...args));
     Object.defineProperty(client, 'functions', { value: functions, configurable: true });
 
     for (const [target, method] of [[client.auth, 'updateUser'], [client.auth.mfa, 'enroll'], [client.auth.mfa, 'unenroll']]) {
         const original = target[method].bind(target);
-        target[method] = (...args) => (state.locked ? lockedAnswer() : original(...args));
+        target[method] = checked(original);
     }
 
+    let channel = null;
+    let channelUser = null;
     async function refresh() {
         try {
             const { data: { session } } = await client.auth.getSession();
             if (!session) {
-                state.locked = false;
+                setLocked(false);
+                listen(null);
                 return false;
             }
+            listen(session.user.id);
             const { data, error } = await rpc('my_account_locked');
-            state.locked = !error && data === true;
+            if (!error) setLocked(data === true);
         } catch {
             // Can't tell: leave it to the database.
         }
         return state.locked;
     }
 
+    // Live: the moment an admin locks or unlocks this account, the page knows (no reload needed).
+    function listen(userId) {
+        if (userId === channelUser) return;
+        if (channel) client.removeChannel(channel);
+        channel = null;
+        channelUser = userId;
+        if (!userId) return;
+        channel = client.channel(`account-lock-${userId}`)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'account_moderation', filter: `user_id=eq.${userId}` }, payload => {
+                if (payload.new && typeof payload.new.locked === 'boolean') setLocked(payload.new.locked);
+                else refresh();
+            })
+            .subscribe(status => {
+                if (status === 'SUBSCRIBED') refresh();
+            });
+    }
+
     // The sign-in and admin pages don't need it.
     const checks = !/\/(login|admin)\.html$/.test(window.location.pathname);
     const ready = checks ? window.rentHubTwoStepCheck.then(ok => (ok ? refresh() : false)) : Promise.resolve(false);
-    if (checks) window.addEventListener('focus', refresh);
+    if (checks) {
+        window.addEventListener('focus', refresh);
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') refresh();
+        });
+        // Backup for when live updates are cut off (weak signal, phone asleep).
+        setInterval(() => {
+            if (document.visibilityState === 'visible') refresh();
+        }, 15000);
+        client.auth.onAuthStateChange(event => {
+            if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') setTimeout(refresh, 0);
+        });
+    }
 
     window.rentHubLock = {
         ready,
@@ -171,7 +204,36 @@ window.rentHubTwoStepCheck = /\/login\.html$/.test(window.location.pathname)
         guard() {
             if (!state.locked) return false;
             showPopup();
+            // Double-check with the database: if the account was just unlocked, close the pop-up at once.
+            refresh();
             return true;
         }
     };
+})();
+
+// Live signals shared by the pages.
+//   window.rentHubLive.onListingsChanged(callback)   // a listing was hidden, removed or deleted, or its owner banned
+//   window.addEventListener('renthub:notification', event => event.detail.kind)   // sent by renthub-notifications.js
+(function () {
+    const client = window.rentHubSupabase;
+    const listeners = new Set();
+    let channel = null;
+    function onListingsChanged(callback) {
+        listeners.add(callback);
+        if (!channel) {
+            channel = client.channel('renthub-public')
+                .on('broadcast', { event: 'listings_changed' }, ({ payload }) => {
+                    for (const listener of listeners) {
+                        try {
+                            listener(payload || {});
+                        } catch (error) {
+                            console.warn('Live listing update failed:', error.message);
+                        }
+                    }
+                })
+                .subscribe();
+        }
+        return () => listeners.delete(callback);
+    }
+    window.rentHubLive = { onListingsChanged };
 })();

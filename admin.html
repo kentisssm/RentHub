@@ -733,7 +733,7 @@
         }
 
         // Live updates: other admins' decisions, new listings, ID submissions, reports, sign-ups, locks and bans.
-        // Each change reloads only its section (debounced). A check every minute catches anything realtime
+        // Each change reloads only its section (debounced). A check every 30 seconds catches anything realtime
         // does not cover, such as authenticator changes and sign-in times.
         const liveTimers = {};
         function reloadLive(key, loader) {
@@ -749,14 +749,22 @@
         }
 
         function subscribeLive() {
-            const on = (channel, table, key, loader) =>
-                channel.on('postgres_changes', { event: '*', schema: 'public', table }, () => reloadLive(key, loader));
-            let channel = client.channel('admin-live');
-            channel = on(channel, 'listings', 'listings', loadListings);
-            channel = on(channel, 'identity_verifications', 'ids', loadIds);
-            channel = on(channel, 'reports', 'reports', loadReports);
-            channel = on(channel, 'profiles', 'accounts', loadAccounts);
-            channel = on(channel, 'account_moderation', 'accounts', loadAccounts);
+            const sections = { listings: loadListings, ids: loadIds, reports: loadReports, accounts: loadAccounts };
+            // Each table and the sections that show it (the Accounts cards also count listings, reports and ID status).
+            const tables = {
+                listings: ['listings', 'accounts'],
+                identity_verifications: ['ids', 'accounts'],
+                profile_documents: ['ids'],
+                reports: ['reports', 'accounts'],
+                profiles: ['accounts', 'ids'],
+                account_moderation: ['accounts', 'listings', 'reports']
+            };
+            const channel = client.channel('admin-live');
+            for (const [table, keys] of Object.entries(tables)) {
+                channel.on('postgres_changes', { event: '*', schema: 'public', table }, () => {
+                    for (const key of keys) reloadLive(key, sections[key]);
+                });
+            }
             channel.subscribe();
             const reloadAll = () => {
                 reloadLive('listings', loadListings);
@@ -767,7 +775,7 @@
             window.addEventListener('focus', reloadAll);
             setInterval(() => {
                 if (document.visibilityState === 'visible') reloadAll();
-            }, 60000);
+            }, 30000);
         }
 
         document.getElementById('admin-tabs').addEventListener('click', event => {

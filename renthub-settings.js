@@ -337,9 +337,54 @@
             loadDetails();
             loadTwoStep();
             loadNotificationPrefs();
+            startLive();
         }
         if (mobileQuery.matches) $('settings-tab-personal').focus();
         else (options.user ? $('settings-row-first') : $('settings-language')).focus();
+    }
+
+    // --- Live updates ---
+    // While Settings is open, changes made elsewhere (another device, an admin turning two-step login
+    // off or on) show at once. Nothing the member is editing right now is replaced.
+    let liveChannel = null;
+    let liveUserId = null;
+    let liveTimer = null;
+    function editingSomething() {
+        return Boolean(document.querySelector('[data-settings-editor]:not(.hidden)'))
+            || !$('settings-contact').classList.contains('hidden')
+            || twoStepView.name !== 'status'
+            || deletePromptOpen()
+            || verifyPopupOpen();
+    }
+    function refreshLive() {
+        clearTimeout(liveTimer);
+        liveTimer = setTimeout(async () => {
+            if (!isOpen() || !options.user) return;
+            if (!document.querySelector('[data-notify-pref]:disabled')) await loadNotificationPrefs(true).catch(() => {});
+            if (editingSomething()) return;
+            await Promise.all([loadDetails(), loadTwoStep()]).catch(() => {});
+        }, 300);
+    }
+    function startLive() {
+        if (liveUserId === options.user.id) return;
+        if (liveChannel) options.client.removeChannel(liveChannel);
+        liveUserId = options.user.id;
+        const own = `user_id=eq.${liveUserId}`;
+        liveChannel = options.client
+            .channel(`settings-live-${liveUserId}`)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'account_details', filter: own }, refreshLive)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'notification_preferences', filter: own }, refreshLive)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'identity_verifications', filter: own }, refreshLive)
+            .subscribe();
+        if (startLive.listening) return;
+        startLive.listening = true;
+        window.addEventListener('renthub:notification', event => {
+            if ((event.detail?.kind || '').startsWith('two_step_')) refreshLive();
+        });
+        window.addEventListener('focus', refreshLive);
+        setInterval(() => {
+            if (document.visibilityState === 'visible' && isOpen()) refreshLive();
+        }, 20000);
     }
 
     // --- Notifications ---
@@ -352,16 +397,18 @@
         }
     }
 
-    async function loadNotificationPrefs() {
-        notifyPrefs = { activity: true, rental_emails: true };
-        renderNotificationPrefs(true);
+    async function loadNotificationPrefs(quiet = false) {
+        if (!quiet) {
+            notifyPrefs = { activity: true, rental_emails: true };
+            renderNotificationPrefs(true);
+        }
         const { data, error } = await options.client
             .from('notification_preferences')
             .select('activity, rental_emails')
             .eq('user_id', options.user.id)
             .maybeSingle();
         if (error) {
-            renderNotificationPrefs(true);
+            if (!quiet) renderNotificationPrefs(true);
             return;
         }
         notifyPrefs = { activity: data?.activity ?? true, rental_emails: data?.rental_emails ?? true };

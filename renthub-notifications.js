@@ -204,7 +204,13 @@
         if (channel) return;
         channel = options.client
             .channel(`notifications-${options.user.id}`)
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `user_id=eq.${options.user.id}` }, load)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `user_id=eq.${options.user.id}` }, payload => {
+                load();
+                // Lets the page refresh whatever the notification is about (a rental, a listing review, an ID check...).
+                if (payload.eventType === 'INSERT' && payload.new) {
+                    window.dispatchEvent(new CustomEvent('renthub:notification', { detail: payload.new }));
+                }
+            })
             .subscribe();
     }
 

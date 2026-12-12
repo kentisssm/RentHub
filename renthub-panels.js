@@ -811,6 +811,19 @@
         }
     }
 
+    let chatLiveTimer = null;
+    function refreshChatsLive() {
+        clearTimeout(chatLiveTimer);
+        chatLiveTimer = setTimeout(async () => {
+            try {
+                const refreshThread = activeConversationId && threadVisible();
+                await Promise.all([loadConversations(), refreshThread ? loadMessages(activeConversationId) : Promise.resolve()]);
+            } catch (error) {
+                console.warn('Chats could not refresh:', error.message);
+            }
+        }, 400);
+    }
+
     // Every message the member can see (RLS limits it to their conversations) updates the badge,
     // even while the chat panel is closed.
     function subscribeToMessages() {
@@ -826,6 +839,12 @@
                     reportError(`A new chat message arrived, but your chats could not refresh: ${error.message}`);
                 }
             })
+            // Read marks, removed messages, new or deleted chats, and archive/clear made on another device.
+            .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages' }, refreshChatsLive)
+            .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'messages' }, refreshChatsLive)
+            .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'conversations' }, refreshChatsLive)
+            .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'conversations' }, refreshChatsLive)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'conversation_settings', filter: `user_id=eq.${user.id}` }, refreshChatsLive)
             .subscribe();
     }
 

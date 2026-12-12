@@ -1919,6 +1919,11 @@
                 });
         }
 
+        // Listings visitors can no longer see (declined, removed, owner banned) arrive as a public signal.
+        window.rentHubLive?.onListingsChanged(refreshListingsLive);
+        // Anything the member gets a notification about (rentals, reviews, ID checks) refreshes right away.
+        window.addEventListener('renthub:notification', () => refreshNotifications());
+
         // Re-checks chats, rentals and owner requests. Realtime normally does this instantly;
         // this keeps badges correct even if realtime events are missed or not enabled.
         let notificationRefreshRunning = false;

@@ -2059,6 +2059,7 @@
                         fillHeaderAccount(user, ownProfile?.display_name || user.user_metadata?.display_name || user.email?.split('@')[0] || 'RentHub member');
                     }
                     await showPublicProfile(viewedUserId);
+                    startPublicProfileLive(viewedUserId);
                     return;
                 }
                 if (!user) {
@@ -2088,6 +2089,7 @@
                 currentUserId = user.id;
                 currentUserMeta = user.user_metadata || {};
                 fillHeaderAccount(user, displayName);
+                startOwnProfileLive(user.id);
                 if (pageView === 'listings') {
                     await loadMyListings();
                 } else {
@@ -2102,6 +2104,77 @@
                 document.getElementById('listing-count').textContent = 'Unavailable';
                 showStatus(`Your profile could not be loaded: ${error.message}`);
             }
+        }
+
+        // Live updates: changes made anywhere (an admin's review, another device, the other member)
+        // show here without reloading. A check every 30 seconds covers missed live updates.
+        function debounceLive(fn, wait = 300) {
+            let timer = null;
+            return () => {
+                clearTimeout(timer);
+                timer = setTimeout(() => fn().catch(error => console.warn('Live update failed:', error.message)), wait);
+            };
+        }
+        const documentsBusy = () => Object.values(documentState).some(entry => entry.file || entry.busy);
+        const kycFormOpen = () => !document.getElementById('kyc-form').classList.contains('hidden');
+        const liveOwnListings = debounceLive(async () => {
+            if (pageView === 'listings') await loadMyListings();
+        });
+        const liveOwnProfile = debounceLive(async () => {
+            if (pageView === 'listings') return;
+            const tasks = [];
+            if (!documentsBusy()) tasks.push(loadProfileDocuments());
+            if (!kycFormOpen()) tasks.push(loadIdentityVerification());
+            await Promise.all(tasks);
+        });
+        const liveOwnName = debounceLive(async () => {
+            const { data } = await supabaseClient.from('profiles').select('display_name').eq('id', currentUserId).maybeSingle();
+            const name = data?.display_name?.trim();
+            if (!name) return;
+            document.getElementById('profile-name').textContent = name;
+            document.getElementById('profile-avatar').textContent = Array.from(name)[0]?.toUpperCase() || 'R';
+        });
+
+        function startOwnProfileLive(userId) {
+            const own = `user_id=eq.${userId}`;
+            supabaseClient
+                .channel(`profile-live-${userId}`)
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'listings', filter: `owner_id=eq.${userId}` }, liveOwnListings)
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'listing_availability' }, liveOwnListings)
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'booking_requests', filter: `owner_id=eq.${userId}` }, liveOwnListings)
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'profile_documents', filter: own }, liveOwnProfile)
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'identity_verifications', filter: own }, liveOwnProfile)
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles', filter: `id=eq.${userId}` }, liveOwnName)
+                .subscribe();
+            window.addEventListener('renthub:notification', event => {
+                const kind = event.detail?.kind || '';
+                if (kind.startsWith('listing_') || kind.startsWith('rental_')) liveOwnListings();
+                if (kind.startsWith('identity_')) liveOwnProfile();
+            });
+            const catchUp = () => {
+                if (document.visibilityState !== 'visible') return;
+                liveOwnListings();
+                liveOwnProfile();
+            };
+            window.addEventListener('focus', catchUp);
+            setInterval(catchUp, 30000);
+        }
+
+        function startPublicProfileLive(memberId) {
+            const reload = debounceLive(() => showPublicProfile(memberId));
+            supabaseClient
+                .channel(`public-profile-${memberId}`)
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'listings', filter: `owner_id=eq.${memberId}` }, reload)
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'listing_availability' }, reload)
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles', filter: `id=eq.${memberId}` }, reload)
+                .subscribe();
+            window.rentHubLive?.onListingsChanged(payload => {
+                if (!payload.owner_id || payload.owner_id === memberId) reload();
+            });
+            window.addEventListener('focus', reload);
+            setInterval(() => {
+                if (document.visibilityState === 'visible') reload();
+            }, 30000);
         }
 
         editListingPhotos = new window.rentHubPhotos.PhotoPicker(document.getElementById('edit-listing-photos'), {
