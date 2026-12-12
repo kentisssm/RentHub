@@ -19,6 +19,8 @@
     <script src="renthub-panels.js"></script>
     <script src="renthub-dialog.js"></script>
     <script src="renthub-settings.js"></script>
+    <script src="renthub-notifications.js"></script>
+    <script src="renthub-report.js"></script>
     <script src="renthub-i18n.js" defer></script>
     <script>
         tailwind.config = {
@@ -151,6 +153,8 @@
                     <i data-lucide="store" class="hdr-accent h-4 w-4"></i>
                     <span class="hidden sm:inline">Marketplace</span>
                 </a>
+                <a id="nav-admin" href="admin.html" aria-label="Admin dashboard" title="Admin dashboard" class="hdr-btn h-11 min-h-11 min-w-11 shrink-0 gap-2 px-3 text-sm font-semibold" style="display:none"><i data-lucide="shield-check" class="hdr-accent h-4 w-4"></i><span class="hidden lg:inline">Admin</span></a>
+                <div id="notif-mount" class="hidden"></div>
                 <div id="chat-menu-container" class="relative">
                     <button id="nav-chat-btn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Open chats" title="Chats" class="group relative flex h-11 w-11 min-h-11 min-w-11 items-center justify-center rounded-xl p-0">
                         <span class="hdr-btn h-11 w-11" aria-hidden="true"><i data-lucide="message-square-text" class="h-5 w-5"></i></span>
@@ -316,7 +320,11 @@
                         </div>
                         <ul id="public-facts" class="mt-3 flex flex-wrap gap-2 text-sm"></ul>
                     </div>
-                    <div class="flex shrink-0 sm:self-start">
+                    <div class="flex shrink-0 flex-col gap-2 sm:flex-row sm:self-start">
+                        <button id="public-report-btn" type="button" onclick="reportPublicMember()" class="order-last inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-600 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 sm:order-first sm:w-auto" title="Report this member">
+                            <i data-lucide="flag" class="h-4 w-4"></i>
+                            <span>Report</span>
+                        </button>
                         <button id="public-message-btn" type="button" onclick="messagePublicMember()" class="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-5 text-sm font-bold text-white shadow-md shadow-brand-600/25 hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto">
                             <i data-lucide="message-circle" class="h-4 w-4"></i>
                             <span>Message</span>
@@ -711,6 +719,24 @@
         }
 
         // One listing card; `actions` is the button row at the bottom (owner controls or "View listing").
+        // Your own listings show where they are in the admin review.
+        function approvalNoticeHTML(listing) {
+            const status = listing.approval_status;
+            if (!status || status === 'approved') return '';
+            const notices = {
+                pending: ['hourglass', 'border-amber-200 bg-amber-50 text-amber-900', 'Waiting for review', 'A RentHub admin checks new listings before they appear in the marketplace.'],
+                rejected: ['circle-x', 'border-rose-200 bg-rose-50 text-rose-900', 'Not approved', 'Edit the listing to fix it and send it for review again.'],
+                removed: ['ban', 'border-rose-200 bg-rose-50 text-rose-900', 'Removed by RentHub', 'This listing is hidden from the marketplace.']
+            };
+            const [icon, tone, title, hint] = notices[status] || notices.pending;
+            return `
+                <div class="mt-3 rounded-xl border px-3 py-2.5 text-xs ${tone}">
+                    <p class="flex items-center gap-1.5 font-bold"><i data-lucide="${icon}" class="h-4 w-4"></i>${title}</p>
+                    ${listing.approval_note ? `<p class="mt-1">Reason: ${escapeHTML(listing.approval_note)}</p>` : ''}
+                    <p class="mt-1 opacity-80">${hint}</p>
+                </div>`;
+        }
+
         function listingCardHTML(listing, actions) {
             const photoUrls = window.rentHubPhotos.listingPhotoUrls(listing);
             const imageUrl = safeImageUrl(photoUrls[0]);
@@ -748,6 +774,7 @@
                             <p class="text-right text-xs text-slate-500">Deposit ${formatPrice(listing.deposit_php)}</p>
                         </div>
                         <p class="mt-3 text-xs text-slate-400">${escapeHTML(formatDate(listing.created_at))}</p>
+                        ${approvalNoticeHTML(listing)}
                         ${actions}
                     </div>
                 </article>
@@ -762,14 +789,18 @@
         }
 
         async function loadMyListings() {
-            let listingColumns = 'id, name, category, price_php, deposit_php, service_fee_pct, available, location, description, image_url, image_urls, created_at';
+            let listingColumns = 'id, name, category, price_php, deposit_php, service_fee_pct, available, location, description, image_url, image_urls, created_at, approval_status, approval_note';
             const selectListings = columns => supabaseClient
                 .from('listings')
                 .select(columns)
                 .eq('owner_id', currentUserId)
                 .order('created_at', { ascending: false });
             let { data, error } = await selectListings(listingColumns);
-            // Columns added by newer schema versions: fall back without them (5% fee, single cover photo).
+            // Columns added by newer schema versions: fall back without them (5% fee, single cover photo, no approval).
+            if (error && /approval_/.test(error.message)) {
+                listingColumns = listingColumns.replace(', approval_status, approval_note', '');
+                ({ data, error } = await selectListings(listingColumns));
+            }
             for (const optional of ['service_fee_pct', 'image_urls']) {
                 if (error && new RegExp(optional).test(error.message)) {
                     listingColumns = listingColumns.replace(`, ${optional}`, '');
@@ -913,7 +944,7 @@
             try {
                 await loadMyListings();
             } catch (error) {
-                showStatus(`Your listing is live, but the list could not refresh: ${error.message}`);
+                showStatus(`Your listing was sent for review, but the list could not refresh: ${error.message}`);
             }
         }
 
@@ -1348,6 +1379,17 @@
 
         // Opens (or starts) a chat with the member whose public profile is shown. Chats belong to a
         // listing, so an existing chat between the two is reused; otherwise it starts on their newest listing.
+        function reportPublicMember() {
+            window.rentHubReport.open({
+                client: supabaseClient,
+                user: headerAccount.user,
+                type: 'user',
+                userId: viewedUserId,
+                name: document.getElementById('public-name').textContent,
+                onSignInRequired: () => window.location.assign(`login.html?next=profile.html`)
+            });
+        }
+
         async function messagePublicMember() {
             if (!viewedUserId) return;
             if (!currentUserId) {
@@ -1577,7 +1619,7 @@
                 return;
             }
             const styles = {
-                pending: { box: 'border-amber-200 bg-amber-50', icon: 'clock', iconBox: 'bg-amber-100 text-amber-700', title: 'Under review', text: 'We are checking your information against your ID. Wait for your account to be verified.' },
+                pending: { box: 'border-amber-200 bg-amber-50', icon: 'clock', iconBox: 'bg-amber-100 text-amber-700', title: 'Under review', text: 'A RentHub admin is checking your information against your ID. This page updates as soon as your account is verified.' },
                 verified: { box: 'border-brand-200 bg-brand-50', icon: 'badge-check', iconBox: 'bg-brand-600 text-white', title: 'Verified', text: 'Your identity details are on file. Renters and owners see a blue check beside your name.' },
                 rejected: { box: 'border-rose-200 bg-rose-50', icon: 'circle-x', iconBox: 'bg-rose-100 text-rose-700', title: 'Verification declined', text: 'Your ID did not match your details closely enough. Check the reason below, fix it, then resubmit.' }
             };
@@ -1608,27 +1650,33 @@
             lucide.createIcons({ root: card });
         }
 
-        // While a fresh submission is "Under review", check every few seconds for the automatic decision
-        // (it arrives about a minute after submitting) and update the card when it does.
+        // While the submission is "Under review", listen for the admin's decision and update the card
+        // as soon as it arrives (realtime, with a check every minute in case an update is missed).
+        let kycChannel = null;
         let kycWatchTimer = null;
         function watchKycDecision() {
-            clearTimeout(kycWatchTimer);
-            if (kycRecord?.status !== 'pending') return;
-            const age = Date.now() - new Date(kycRecord.submitted_at).getTime();
-            if (age > 5 * 60 * 1000) return; // older ones wait for an admin
-            kycWatchTimer = setTimeout(async () => {
+            clearInterval(kycWatchTimer);
+            if (kycRecord?.status !== 'pending' || !currentUserId) return;
+            const check = async () => {
                 const { data } = await supabaseClient
                     .from('identity_verifications')
                     .select('status')
                     .eq('user_id', currentUserId)
                     .maybeSingle();
-                if (data && data.status !== 'pending') {
+                if (data && kycRecord && data.status !== kycRecord.status) {
                     await loadIdentityVerification().catch(() => {});
                     document.getElementById('identity-verification')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                } else {
-                    watchKycDecision();
                 }
-            }, 5000);
+            };
+            if (!kycChannel) {
+                kycChannel = supabaseClient
+                    .channel(`identity-${currentUserId}`)
+                    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'identity_verifications', filter: `user_id=eq.${currentUserId}` }, check)
+                    .subscribe();
+            }
+            kycWatchTimer = setInterval(() => {
+                if (document.visibilityState === 'visible') check();
+            }, 60000);
         }
 
         function openKycForm() {
@@ -1792,7 +1840,7 @@
                 closeKycForm();
                 document.getElementById('identity-verification').scrollIntoView({ behavior: 'smooth', block: 'start' });
 
-                // Automatic ID check: it runs in the background and decides about a minute later.
+                // Automatic ID check: it only records its findings for the admin, who approves or rejects.
                 supabaseClient.functions.invoke('verify-identity', { body: {} })
                     .catch(() => {}) // Not deployed or unavailable: the submission simply waits for an admin.
                     .then(() => loadIdentityVerification())
@@ -1966,6 +2014,23 @@
                 // Two-step login not finished yet: the page is moving to the sign-in page.
                 if (user && !(await window.rentHubTwoStepCheck)) return;
                 window.rentHubPanels.init({ client: supabaseClient, user: user || null, onError: showStatus, onSignInRequired: () => window.location.assign('login.html?next=profile.html') });
+                if (user) {
+                    const client = supabaseClient;
+                    // Only admin accounts get the button back to the admin dashboard.
+                    client.rpc('is_admin').then(({ data }) => {
+                        if (data !== true) return;
+                        const adminLink = document.getElementById('nav-admin');
+                        adminLink.style.display = "";
+                    });
+                    document.getElementById('notif-mount').classList.remove('hidden');
+                    window.rentHubNotifications.init({
+                        client: supabaseClient,
+                        user,
+                        mount: document.getElementById('notif-mount'),
+                        size: 11,
+                        onOpenSettings: () => openSettings('notifications')
+                    });
+                }
                 if (viewedUserId && viewedUserId !== user?.id) {
                     if (user) {
                         document.getElementById('profile-menu-container').classList.remove('hidden');
@@ -2050,12 +2115,13 @@
 
         // Settings open right here (renthub-settings.js), not on the marketplace.
         let headerAccount = { user: null, name: '' };
-        function openSettings() {
+        function openSettings(section) {
             if (!headerAccount.user) {
                 window.location.assign('login.html?next=profile.html');
                 return;
             }
             window.rentHubSettings.open({
+                section: typeof section === 'string' ? section : undefined,
                 client: supabaseClient,
                 user: headerAccount.user,
                 displayName: headerAccount.name,

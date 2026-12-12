@@ -22,6 +22,8 @@
     <script src="renthub-panels.js"></script>
     <script src="renthub-dialog.js"></script>
     <script src="renthub-settings.js"></script>
+    <script src="renthub-notifications.js"></script>
+    <script src="renthub-report.js"></script>
     <script src="renthub-i18n.js" defer></script>
     <script>
         tailwind.config = {
@@ -528,6 +530,9 @@
                     <button type="button" id="currency-toggle" data-currency-toggle aria-label="Show prices in US dollars ($)" title="Show prices in US dollars ($)" class="hdr-btn h-10 w-10 min-h-10 min-w-10 shrink-0 text-base font-extrabold">
                         <span data-currency-symbol aria-hidden="true" class="hdr-accent text-lg leading-none">₱</span>
                     </button>
+
+                    <a id="nav-admin" href="admin.html" aria-label="Admin dashboard" title="Admin dashboard" class="hdr-btn h-10 min-h-10 min-w-10 shrink-0 gap-2 px-3 text-sm font-semibold" style="display:none"><i data-lucide="shield-check" class="hdr-accent h-4 w-4"></i><span class="hidden lg:inline">Admin</span></a>
+                    <div id="notif-mount" class="hidden"></div>
 
                     <div id="chat-menu-container" class="relative">
                         <button
@@ -1460,8 +1465,9 @@
         }
 
         // The settings dialog lives in renthub-settings.js (shared with the profile page).
-        function openSettingsModal() {
+        function openSettingsModal(section) {
             window.rentHubSettings.open({
+                section: typeof section === 'string' ? section : undefined,
                 client: window.rentHubSupabase,
                 user: currentUser,
                 displayName: currentProfile?.display_name || '',
@@ -1521,20 +1527,22 @@
         }
 
         async function loadSharedListings() {
-            let listingColumns = 'id, owner_id, name, category, price_php, deposit_php, service_fee_pct, available, location, specs, description, image_url, image_urls, owner:profiles!listings_owner_id_fkey(display_name)';
+            let listingColumns = 'id, owner_id, name, category, price_php, deposit_php, service_fee_pct, available, location, specs, description, image_url, image_urls, approval_status, owner:profiles!listings_owner_id_fkey(display_name)';
             const selectListings = columns => window.rentHubSupabase
                 .from('listings')
                 .select(columns)
                 .order('created_at', { ascending: false });
             let { data, error } = await selectListings(listingColumns);
-            // Columns added by newer schema versions: fall back without them (5% fee, single cover photo).
-            for (const optional of ['service_fee_pct', 'image_urls']) {
+            // Columns added by newer schema versions: fall back without them (5% fee, single cover photo, no approval).
+            for (const optional of ['approval_status', 'service_fee_pct', 'image_urls']) {
                 if (error && new RegExp(optional).test(error.message)) {
                     listingColumns = listingColumns.replace(`, ${optional}`, '');
                     ({ data, error } = await selectListings(listingColumns));
                 }
             }
             if (error) throw error;
+            // Owners and admins can also read listings still waiting for review; the marketplace shows approved ones only.
+            data = data.filter(listing => (listing.approval_status ?? 'approved') === 'approved');
 
             const [{ data: reviewData, error: reviewError }, { data: rentedData, error: rentedError }] = await Promise.all([
                 window.rentHubSupabase
@@ -1973,6 +1981,30 @@
                 onSignInRequired: () => requireSignIn('open your chats')
             });
 
+            // Notification bell: links to this page open the panel in place instead of reloading.
+            if (currentUser) {
+                const client = window.rentHubSupabase;
+                // Only admin accounts get the button back to the admin dashboard.
+                client.rpc('is_admin').then(({ data }) => {
+                    if (data !== true) return;
+                    const adminLink = document.getElementById('nav-admin');
+                    adminLink.style.display = "";
+                });
+                document.getElementById('notif-mount').classList.remove('hidden');
+                window.rentHubNotifications.init({
+                    client: window.rentHubSupabase,
+                    user: currentUser,
+                    mount: document.getElementById('notif-mount'),
+                    size: 10,
+                    onOpenSettings: () => openSettingsModal('notifications'),
+                    onNavigate: link => {
+                        if (!link.startsWith('index.html')) return false;
+                        openPanelFromLink(new URLSearchParams(link.split('?')[1] || ''));
+                        return true;
+                    }
+                });
+            }
+
             // profile.html links here with ?list=1 to open the "List an item" form straight away.
             const pageParams = new URLSearchParams(location.search);
             if (pageParams.get('list') === '1') {
@@ -2035,10 +2067,12 @@
             }
             const panel = params.get('open');
             if (!panel) return;
+            const conversationId = params.get('conversation');
             params.delete('open');
+            params.delete('conversation');
             const remaining = params.toString();
             history.replaceState(null, '', `${location.pathname}${remaining ? `?${remaining}` : ''}${location.hash}`);
-            const signedInPanels = { chat: () => window.rentHubPanels.openChat(), rentals: openBookingsDrawer, requests: openOwnerRequestsDrawer, settings: openSettingsModal };
+            const signedInPanels = { chat: () => window.rentHubPanels.openChat(conversationId || undefined), rentals: openBookingsDrawer, requests: openOwnerRequestsDrawer, settings: openSettingsModal };
             if (panel === 'cart') openCartDrawer();
             else if (signedInPanels[panel] && currentUser) signedInPanels[panel]();
         }
@@ -3018,6 +3052,7 @@
                         status: 'pending'
                     });
                 if (error) throw error;
+                window.rentHubNotifications.sendEmails();
 
                 closeModal('booking-modal');
                 document.getElementById('booking-form').reset();
@@ -3238,6 +3273,7 @@
                     await updateOwnerRequestCount();
                     return;
                 }
+                if (status === 'accepted') window.rentHubNotifications.sendEmails();
                 await Promise.all([loadOwnerRequests(), updateOwnerRequestCount()]);
                 await refreshCurrentlyRentedListings();
             } catch (refreshError) {
@@ -3742,7 +3778,7 @@
                 selectedCategory = 'All';
                 renderCategoryPills();
                 await loadSharedListings();
-                showAppStatus('Your listing is live. Renters can now send requests for you to confirm.', 'success');
+                showAppStatus('Your listing was sent for review. It appears in the marketplace once a RentHub admin approves it. You can follow it in My Listings.', 'success');
                 document.getElementById('catalog-section').scrollIntoView({ behavior: 'smooth' });
             } catch (error) {
                 let message = error.message;
@@ -3850,12 +3886,18 @@
             const info = document.getElementById('listing-detail-info');
             info.innerHTML = `
                 <div class="flex-1 space-y-5 p-5 sm:p-7 lg:pr-16">
-                    <div class="flex flex-wrap items-center gap-2">
-                        <span class="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">${escapeHTML(item.category)}</span>
-                        <span class="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold ${availableNow ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
-                            <span class="h-1.5 w-1.5 rounded-full ${availableNow ? 'bg-emerald-500' : 'bg-amber-500'}"></span>
-                            ${availableNow ? 'Available now' : escapeHTML(unavailableLabel(item))}
-                        </span>
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">${escapeHTML(item.category)}</span>
+                            <span class="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold ${availableNow ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
+                                <span class="h-1.5 w-1.5 rounded-full ${availableNow ? 'bg-emerald-500' : 'bg-amber-500'}"></span>
+                                ${availableNow ? 'Available now' : escapeHTML(unavailableLabel(item))}
+                            </span>
+                        </div>
+                        ${item.backendListingId && !item.isSample && !isOwnListing ? `
+                            <button type="button" onclick="reportListing(detailItemId)" aria-label="Report listing" title="Report listing" class="-mt-1 inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 text-xs font-semibold text-slate-500 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700">
+                                <i data-lucide="flag" class="h-3.5 w-3.5"></i>Report
+                            </button>` : ''}
                     </div>
 
                     <div>
@@ -3942,6 +3984,19 @@
                     `}
                 </div>`;
             lucide.createIcons({ root: info });
+        }
+
+        function reportListing(itemId) {
+            const item = rentalItems.find(listing => listing.id === itemId);
+            if (!item?.backendListingId) return;
+            window.rentHubReport.open({
+                client: window.rentHubSupabase,
+                user: currentUser,
+                type: 'listing',
+                listingId: item.backendListingId,
+                name: item.name,
+                onSignInRequired: reason => requireSignIn(reason)
+            });
         }
 
         // Clicking anywhere on a card (except its own buttons) opens the details pop-up.

@@ -18,6 +18,36 @@
    - Add the secret `GEMINI_API_KEY` (from https://aistudio.google.com/apikey). Optional: `GEMINI_MODEL`.
    - Make yourself an admin in the SQL Editor:
      `insert into public.app_admins (user_id) select id from auth.users where email = 'you@example.com';`
-   - Review submissions that were not approved automatically at `admin.html`.
+   - The check only reports whether the ID is a full (100%) match; nothing is approved automatically.
+     Admins approve or reject every submission at `admin.html`.
 4. In **Authentication > URL Configuration > Redirect URLs**, add your site's `login.html` so the
    sign-up confirmation email returns to the sign-in page.
+5. Rental emails (the owner is emailed about a new rental request, the renter when it is approved):
+   - Deploy the `notification-emails` Edge Function (`supabase/functions/notification-emails/index.ts`)
+     the same way. It uses the same email secrets as `contact-verification`.
+   - Optional secret `SITE_URL` (default `https://renthubph.web.app`) for the link in the emails.
+   - Members can turn these emails, and the notification bell, off in Settings > Notifications.
+
+## Admin accounts
+
+Admins sign in on the normal sign-in page and are taken to `admin.html`. Use a separate email and
+password for the admin account:
+
+1. Sign up on the site with the admin email and password (and confirm the email).
+2. In the Supabase SQL Editor, make it an admin:
+   `insert into public.app_admins (user_id) select id from auth.users where email = 'admin@example.com';`
+
+The admin dashboard has four tabs:
+
+- **Listings**: new listings wait here until an admin approves them. Admins can also decline a listing
+  (the owner sees the reason and can edit it to resubmit) or remove a live one.
+- **ID verification**: the member's email, legal details, ID photos, profile photo and signature, and the
+  automatic check, to approve or reject.
+- **Accounts**: lock or unlock, ban or unban (a ban also hides the member's listings), turn a
+  member's authenticator app off or back on, and delete accounts. Locked and banned members are
+  signed out and can't sign in.
+- **Reports**: listing and member reports. Dismiss them, remove the listing, or ban the account.
+  The reporter is notified of the outcome.
+
+Admin accounts can't be locked, banned or deleted from the dashboard; remove them from `app_admins` first.
+A deleted member's uploaded photos stay in Storage; remove them from the Supabase dashboard if needed.

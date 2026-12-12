@@ -2,22 +2,20 @@
 //
 // Called by the profile page right after a member submits identity verification. It answers at once and
 // keeps working in the background: Gemini reads the ID and rates how well it matches the typed details.
-// About a minute after the submission (HOLD_MS), the result is saved: "verified" when it matches, otherwise
-// "rejected" with the reasons in review_note so the member can fix and resubmit. If Gemini cannot be
-// reached, it stays "pending" for an admin. Gemini's findings are saved in identity_verifications.ai_check.
+// The findings are saved in identity_verifications.ai_check for the admin. Nothing is approved or rejected
+// automatically: every submission stays "pending" until an admin approves or rejects it in admin.html.
 //
-// Auto-approval: Gemini rates how well each detail matches (0-100). The weighted match score
-// (name 35%, ID number 30%, birth date 25%, address 10%) must reach AUTO_APPROVE_SCORE (default 80),
-// and the hard checks must pass: a real ID, the chosen ID type, not expired, no signs of tampering.
+// Full match: Gemini rates how well each detail matches (0-100). It is a full match only when the name,
+// ID number, birth date and address are all 100%, and the hard checks pass: a real ID, the chosen ID type,
+// not expired, no signs of tampering. Anything less is listed for the admin under "review_reasons".
 //
-// Secrets: GEMINI_API_KEY (from Google AI Studio). Optional: GEMINI_MODEL (default gemini-flash-latest),
-// AUTO_APPROVE_SCORE (default 80).
+// Secrets: GEMINI_API_KEY (from Google AI Studio). Optional: GEMINI_MODEL (default gemini-flash-latest).
 // SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase.
 
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { encodeBase64 } from 'jsr:@std/encoding@1/base64';
 
-const HOLD_MS = 60_000; // the member sees "Under review" for about a minute before the result
+const REQUIRED_SCORE = 100; // every detail must match exactly
 const WEIGHTS = { name_match: 0.35, id_number_match: 0.30, birth_date_match: 0.25, address_match: 0.10 };
 
 const cors = {
@@ -28,7 +26,6 @@ const cors = {
 
 declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void } | undefined;
 
-const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 function reply(body: unknown, status = 200) {
     return new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
@@ -78,7 +75,7 @@ function matchScore(result: Record<string, unknown>) {
     return Math.round(Object.entries(WEIGHTS).reduce((total, [key, weight]) => total + clampScore(result[key]) * weight, 0));
 }
 
-// Problems that keep a submission from being approved automatically.
+// Why a submission is not a full match. The admin sees these next to the submission.
 function reviewReasons(result: Record<string, unknown>, score: number, threshold: number) {
     const reasons: string[] = [];
     if (!result.is_id_document) reasons.push('The photo does not look like a real ID.');
@@ -87,7 +84,7 @@ function reviewReasons(result: Record<string, unknown>, score: number, threshold
     if (Array.isArray(result.tampering_signs) && result.tampering_signs.length) reasons.push(`Possible tampering: ${result.tampering_signs.join('; ')}.`);
     if (score < threshold) {
         const low = [['name', 'name_match'], ['ID number', 'id_number_match'], ['birth date', 'birth_date_match'], ['address', 'address_match']]
-            .filter(([, key]) => clampScore(result[key]) < 80)
+            .filter(([, key]) => clampScore(result[key]) < REQUIRED_SCORE)
             .map(([label, key]) => `${label} ${clampScore(result[key])}%`);
         reasons.push(`Match score ${score}% is below ${threshold}%${low.length ? ` (${low.join(', ')})` : ''}.`);
         if (!result.image_quality_ok && result.image_quality_issue) reasons.push(`Photo quality: ${result.image_quality_issue}.`);
@@ -115,10 +112,9 @@ Deno.serve(async request => {
             .maybeSingle();
         if (rowError) throw rowError;
         if (!row) return reply({ error: 'Submit your identity verification first.' }, 400);
-        const decidesAt = new Date(new Date(row.submitted_at).getTime() + HOLD_MS).toISOString();
         // Only new submissions are checked, once each.
         if (row.status !== 'pending' || (row.ai_checked_at && row.ai_checked_at >= row.submitted_at)) {
-            return reply({ status: row.status, checking: row.status === 'pending' && row.ai_check?.state === 'checking', decides_at: decidesAt });
+            return reply({ status: row.status, checking: row.status === 'pending' && row.ai_check?.state === 'checking' });
         }
 
         const apiKey = Deno.env.get('GEMINI_API_KEY');
@@ -132,23 +128,20 @@ Deno.serve(async request => {
             .eq('submitted_at', row.submitted_at)
             .eq('status', 'pending')
             .select('user_id');
-        if (!claimed?.length) return reply({ status: row.status, checking: true, decides_at: decidesAt });
+        if (!claimed?.length) return reply({ status: row.status, checking: true });
 
         const work = checkInBackground(admin, row, user.id, apiKey, model);
         if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(work);
         else await work;
-        return reply({ status: 'pending', checking: true, decides_at: decidesAt });
+        return reply({ status: 'pending', checking: true });
     } catch (error) {
         return reply({ error: error instanceof Error ? error.message : String(error) }, 500);
     }
 });
 
-// Gemini's check, then the decision once the minute is up.
+// Gemini's check. Only the findings are saved; the status is left for the admin.
 async function checkInBackground(admin: ReturnType<typeof createClient>, row: Record<string, any>, userId: string, apiKey: string, model: string) {
-    const holdUntil = new Date(row.submitted_at).getTime() + HOLD_MS;
     const save = async (changes: Record<string, unknown>) => {
-        const wait = holdUntil - Date.now();
-        if (wait > 0) await sleep(wait);
         await admin.from('identity_verifications')
             .update({ ...changes, ai_checked_at: new Date().toISOString() })
             .eq('user_id', userId)
@@ -200,13 +193,10 @@ async function checkInBackground(admin: ReturnType<typeof createClient>, row: Re
             return;
         }
 
-        const threshold = clampScore(Deno.env.get('AUTO_APPROVE_SCORE') || 80);
         const score = matchScore(result);
-        const reasons = reviewReasons(result, score, threshold);
+        const reasons = reviewReasons(result, score, REQUIRED_SCORE);
         await save({
-            status: reasons.length ? 'rejected' : 'verified',
-            review_note: reasons.join(' ').slice(0, 500),
-            ai_check: { ...result, match_score: score, approve_at: threshold, review_reasons: reasons, model }
+            ai_check: { ...result, match_score: score, required_score: REQUIRED_SCORE, full_match: reasons.length === 0, review_reasons: reasons, model }
         });
     } catch (error) {
         await save({ ai_check: { error: error instanceof Error ? error.message : String(error), model } }).catch(() => {});

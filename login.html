@@ -278,6 +278,19 @@
                 : 'index.html';
         }
 
+        // Admin accounts (public.app_admins) go to the admin dashboard; everyone else to the marketplace.
+        async function goAfterSignIn(replace = false) {
+            let destination = getPostLoginDestination();
+            try {
+                const { data } = await supabaseClient.rpc('is_admin');
+                if (data === true) destination = 'admin.html';
+            } catch {
+                // Not an admin check we can run: keep the normal destination.
+            }
+            if (replace) window.location.replace(destination);
+            else window.location.assign(destination);
+        }
+
         // A username is looked up by the username-login Edge Function, which signs in and returns the session.
         async function signInWithUsername(username, password) {
             const { data, error } = await supabaseClient.functions.invoke('username-login', { body: { username, password } });
@@ -407,16 +420,19 @@
                 }
 
                 if (result.error) {
-                    showStatus(result.error.message, false);
+                    // A locked or banned account (admin.html > Accounts) is refused by Supabase Auth as "banned".
+                    showStatus(/banned/i.test(result.error.message)
+                        ? 'This account is locked. Contact RentHub support if you think this is a mistake.'
+                        : result.error.message, false);
                     return;
                 }
 
                 if (result.data.session) {
                     if (await needsTwoStep()) {
-                        showTwoStep(() => window.location.assign(getPostLoginDestination()));
+                        showTwoStep(() => goAfterSignIn());
                         return;
                     }
-                    window.location.assign(getPostLoginDestination());
+                    await goAfterSignIn();
                     return;
                 }
 
@@ -547,8 +563,8 @@
                 }
                 const isPasswordRecovery = new URLSearchParams(window.location.hash.slice(1)).get('type') === 'recovery';
                 if (data.session && !isPasswordRecovery) {
-                    if (await needsTwoStep()) showTwoStep(() => window.location.replace(getPostLoginDestination()));
-                    else window.location.replace(getPostLoginDestination());
+                    if (await needsTwoStep()) showTwoStep(() => goAfterSignIn(true));
+                    else await goAfterSignIn(true);
                 }
             } catch (error) {
                 showStatus(`Unable to contact the account service: ${error.message}`, false);

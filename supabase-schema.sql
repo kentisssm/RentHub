@@ -728,10 +728,8 @@ on public.profiles for update to authenticated
 using (id = (select auth.uid()))
 with check (id = (select auth.uid()));
 
+-- Who can see a listing depends on its admin approval: see "Anyone can view approved listings" below.
 drop policy if exists "Anyone can view listings" on public.listings;
-create policy "Anyone can view listings"
-on public.listings for select to anon, authenticated
-using (true);
 
 drop policy if exists "Owners can create listings" on public.listings;
 create policy "Owners can create listings"
@@ -1714,6 +1712,865 @@ $$;
 
 revoke all on function public.delete_my_account() from public, anon;
 grant execute on function public.delete_my_account() to authenticated;
+
+-- =====================================================================================================
+-- Admin tools: listing approval, account lock/ban/delete, authenticator off/on, reports, notifications.
+-- Admins are the accounts in public.app_admins. They sign in on login.html like everyone else and are
+-- taken to admin.html. Use a separate email and password for an admin account.
+-- =====================================================================================================
+
+-- Listing approval: new listings wait for an admin before they appear in the marketplace.
+-- Listings that existed before approval was added count as approved.
+alter table public.listings add column if not exists approval_status text not null default 'approved';
+alter table public.listings alter column approval_status set default 'pending';
+alter table public.listings drop constraint if exists listings_approval_status_check;
+alter table public.listings add constraint listings_approval_status_check
+    check (approval_status in ('pending', 'approved', 'rejected', 'removed'));
+alter table public.listings add column if not exists approval_note text not null default '';
+alter table public.listings drop constraint if exists listings_approval_note_check;
+alter table public.listings add constraint listings_approval_note_check check (char_length(approval_note) <= 500);
+alter table public.listings add column if not exists approval_reviewed_at timestamptz;
+create index if not exists listings_approval_status_idx on public.listings (approval_status, created_at desc);
+
+-- Locked and banned accounts. Both stop the member from signing in (Supabase Auth's ban) and end their
+-- sessions. A banned member's listings are also hidden from the marketplace.
+create table if not exists public.account_moderation (
+    user_id uuid primary key references auth.users (id) on delete cascade,
+    locked boolean not null default false,
+    banned boolean not null default false,
+    reason text not null default '' check (char_length(reason) <= 500),
+    updated_at timestamptz not null default now(),
+    updated_by uuid references auth.users (id) on delete set null
+);
+alter table public.account_moderation enable row level security;
+revoke all on public.account_moderation from public, anon, authenticated;
+
+create or replace function public.is_account_banned(p_user_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+    select exists (select 1 from public.account_moderation where user_id = p_user_id and banned);
+$$;
+
+revoke all on function public.is_account_banned(uuid) from public;
+grant execute on function public.is_account_banned(uuid) to anon, authenticated;
+-- The listing policy below asks it for visitors who are not signed in too (always false for them).
+grant execute on function public.is_admin() to anon;
+
+-- Everyone sees approved listings of members who are not banned; owners always see their own
+-- (with its review status), and admins see all of them.
+drop policy if exists "Anyone can view approved listings" on public.listings;
+create policy "Anyone can view approved listings"
+on public.listings for select to anon, authenticated
+using (
+    (approval_status = 'approved' and not public.is_account_banned(owner_id))
+    or owner_id = (select auth.uid())
+    or (select public.is_admin())
+);
+
+-- Only admins change a listing's review. A new listing always starts as pending, and editing a
+-- declined listing sends it back for review.
+create or replace function public.guard_listing_approval()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+    if (select auth.uid()) is null or public.is_admin() then
+        return new;
+    end if;
+    if tg_op = 'INSERT' then
+        new.approval_status := 'pending';
+        new.approval_note := '';
+        new.approval_reviewed_at := null;
+        return new;
+    end if;
+    new.approval_status := old.approval_status;
+    new.approval_note := old.approval_note;
+    new.approval_reviewed_at := old.approval_reviewed_at;
+    if old.approval_status = 'rejected'
+        and (new.name, new.category, new.description, new.location, new.price_php, new.deposit_php, new.image_urls)
+            is distinct from (old.name, old.category, old.description, old.location, old.price_php, old.deposit_php, old.image_urls) then
+        new.approval_status := 'pending';
+    end if;
+    return new;
+end;
+$$;
+
+drop trigger if exists guard_listing_approval_before_write on public.listings;
+create trigger guard_listing_approval_before_write
+before insert or update on public.listings
+for each row execute function public.guard_listing_approval();
+
+-- Authenticator apps an admin turned off. Turning it back on restores the same app, so the member
+-- does not have to scan a new QR code.
+create table if not exists public.disabled_mfa_factors (
+    factor_id uuid primary key,
+    user_id uuid not null references auth.users (id) on delete cascade,
+    factor jsonb not null,
+    disabled_at timestamptz not null default now(),
+    disabled_by uuid references auth.users (id) on delete set null
+);
+alter table public.disabled_mfa_factors enable row level security;
+revoke all on public.disabled_mfa_factors from public, anon, authenticated;
+
+-- Reports from members about a listing or another member.
+create table if not exists public.reports (
+    id uuid primary key default gen_random_uuid(),
+    reporter_id uuid not null default auth.uid() references public.profiles (id) on delete cascade,
+    target_type text not null check (target_type in ('listing', 'user')),
+    listing_id uuid references public.listings (id) on delete set null,
+    reported_user_id uuid references public.profiles (id) on delete set null,
+    listing_name text not null default '',
+    reason text not null check (reason in (
+        'scam', 'prohibited', 'misleading', 'offensive', 'harassment', 'fake_account', 'no_show', 'other'
+    )),
+    details text not null default '' check (char_length(details) <= 1000),
+    status text not null default 'open' check (status in ('open', 'dismissed', 'actioned')),
+    action text not null default '' check (action in ('', 'dismissed', 'listing_removed', 'account_banned')),
+    admin_note text not null default '' check (char_length(admin_note) <= 500),
+    created_at timestamptz not null default now(),
+    resolved_at timestamptz,
+    resolved_by uuid references auth.users (id) on delete set null
+);
+create index if not exists reports_status_created_idx on public.reports (status, created_at desc);
+create index if not exists reports_reported_user_idx on public.reports (reported_user_id, status);
+
+-- Fills in who is reported and stops self-reports, repeat reports and floods.
+create or replace function public.prepare_report()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+    me uuid := (select auth.uid());
+    listing_owner uuid;
+    listing_title text;
+begin
+    if me is null then
+        raise exception 'Sign in to send a report.';
+    end if;
+    new.reporter_id := me;
+    new.status := 'open';
+    new.action := '';
+    new.admin_note := '';
+    new.resolved_at := null;
+    new.resolved_by := null;
+    new.details := left(btrim(coalesce(new.details, '')), 1000);
+    if new.target_type = 'listing' then
+        select owner_id, name into listing_owner, listing_title from public.listings where id = new.listing_id;
+        if not found then
+            raise exception 'That listing no longer exists.';
+        end if;
+        new.reported_user_id := listing_owner;
+        new.listing_name := listing_title;
+    else
+        new.listing_id := null;
+        new.listing_name := '';
+        if not exists (select 1 from public.profiles where id = new.reported_user_id) then
+            raise exception 'That member no longer exists.';
+        end if;
+    end if;
+    if new.reported_user_id = me then
+        raise exception 'You can''t report yourself or your own listing.';
+    end if;
+    if exists (
+        select 1 from public.reports
+        where reporter_id = me and status = 'open' and target_type = new.target_type
+            and (case when new.target_type = 'listing' then listing_id = new.listing_id
+                      else reported_user_id = new.reported_user_id end)
+    ) then
+        raise exception 'You already reported this. Our team is reviewing it.';
+    end if;
+    if (select count(*) from public.reports where reporter_id = me and created_at > now() - interval '1 hour') >= 10 then
+        raise exception 'You have sent a lot of reports. Try again in an hour.';
+    end if;
+    return new;
+end;
+$$;
+
+drop trigger if exists prepare_report_before_insert on public.reports;
+create trigger prepare_report_before_insert
+before insert on public.reports
+for each row execute function public.prepare_report();
+
+alter table public.reports enable row level security;
+revoke all on public.reports from anon, authenticated;
+grant select on public.reports to authenticated;
+grant insert (target_type, listing_id, reported_user_id, reason, details) on public.reports to authenticated;
+
+drop policy if exists "Members can send reports" on public.reports;
+create policy "Members can send reports"
+on public.reports for insert to authenticated
+with check (reporter_id = (select auth.uid()));
+
+drop policy if exists "Members see their reports and admins see all" on public.reports;
+create policy "Members see their reports and admins see all"
+on public.reports for select to authenticated
+using (reporter_id = (select auth.uid()) or (select public.is_admin()));
+
+-- Notifications. Settings > Notifications: "activity" shows every activity in the bell;
+-- "rental_emails" emails the owner about a new rental request and the renter when it is approved.
+create table if not exists public.notification_preferences (
+    user_id uuid primary key default auth.uid() references public.profiles (id) on delete cascade,
+    activity boolean not null default true,
+    rental_emails boolean not null default true,
+    updated_at timestamptz not null default now()
+);
+alter table public.notification_preferences enable row level security;
+revoke all on public.notification_preferences from anon, authenticated;
+grant select, insert, update (user_id, activity, rental_emails, updated_at) on public.notification_preferences to authenticated;
+
+drop policy if exists "Members manage their notification settings" on public.notification_preferences;
+create policy "Members manage their notification settings"
+on public.notification_preferences for all to authenticated
+using (user_id = (select auth.uid()))
+with check (user_id = (select auth.uid()));
+
+-- Rows are written only by the triggers below. Emails marked "queued" are sent by the
+-- notification-emails Edge Function.
+create table if not exists public.notifications (
+    id uuid primary key default gen_random_uuid(),
+    user_id uuid not null references public.profiles (id) on delete cascade,
+    actor_id uuid references public.profiles (id) on delete set null,
+    kind text not null,
+    title text not null,
+    body text not null default '',
+    link text not null default '',
+    show_in_app boolean not null default true,
+    read_at timestamptz,
+    created_at timestamptz not null default now(),
+    email_status text not null default 'none' check (email_status in ('none', 'queued', 'sending', 'sent', 'failed')),
+    email_error text not null default '',
+    emailed_at timestamptz
+);
+create index if not exists notifications_user_created_idx on public.notifications (user_id, created_at desc);
+create index if not exists notifications_email_queue_idx on public.notifications (created_at) where email_status = 'queued';
+
+alter table public.notifications enable row level security;
+revoke all on public.notifications from anon, authenticated;
+grant select, delete on public.notifications to authenticated;
+grant update (read_at) on public.notifications to authenticated;
+
+drop policy if exists "Members see their notifications" on public.notifications;
+create policy "Members see their notifications"
+on public.notifications for select to authenticated
+using (user_id = (select auth.uid()) and show_in_app);
+
+drop policy if exists "Members mark their notifications read" on public.notifications;
+create policy "Members mark their notifications read"
+on public.notifications for update to authenticated
+using (user_id = (select auth.uid()))
+with check (user_id = (select auth.uid()));
+
+drop policy if exists "Members clear their notifications" on public.notifications;
+create policy "Members clear their notifications"
+on public.notifications for delete to authenticated
+using (user_id = (select auth.uid()));
+
+
+-- Adds a notification, following the member's settings. Nothing is sent to the member who did it.
+create or replace function public.add_notification(
+    p_user uuid, p_actor uuid, p_kind text, p_title text, p_body text, p_link text, p_email boolean default false
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+    want_app boolean;
+    want_email boolean;
+begin
+    if p_user is null or p_user = p_actor then
+        return;
+    end if;
+    select coalesce(bool_or(activity), true), coalesce(bool_or(rental_emails), true)
+    into want_app, want_email
+    from public.notification_preferences where user_id = p_user;
+    want_email := p_email and want_email;
+    if not want_app and not want_email then
+        return;
+    end if;
+    insert into public.notifications (user_id, actor_id, kind, title, body, link, show_in_app, email_status)
+    values (p_user, p_actor, p_kind, left(p_title, 200), left(coalesce(p_body, ''), 1000), coalesce(p_link, ''),
+            want_app, case when want_email then 'queued' else 'none' end);
+end;
+$$;
+
+revoke all on function public.add_notification(uuid, uuid, text, text, text, text, boolean) from public, anon, authenticated;
+
+create or replace function public.peso(amount numeric)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$
+    select 'PHP ' || to_char(amount, 'FM999,999,990.00');
+$$;
+
+create or replace function public.short_date(value date)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$
+    select to_char(value, 'FMMon FMDD, YYYY');
+$$;
+
+-- Rental requests: new, approved, declined, cancelled, moved, returned and completed.
+create or replace function public.notify_booking_activity()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+    actor uuid := (select auth.uid());
+    item text;
+    renter text;
+    owner text;
+    dates text;
+begin
+    select name into item from public.listings where id = new.listing_id;
+    select display_name into renter from public.profiles where id = new.renter_id;
+    select display_name into owner from public.profiles where id = new.owner_id;
+    item := coalesce(item, 'your item');
+    dates := public.short_date(new.start_date) || ' to ' || public.short_date(new.end_date);
+
+    if tg_op = 'INSERT' then
+        perform public.add_notification(new.owner_id, new.renter_id, 'rental_request', 'New rental request',
+            format('%s wants to rent %s from %s (%s %s, %s total). Accept or decline it in Rental Requests.',
+                coalesce(renter, 'A member'), item, dates, new.days, case when new.days = 1 then 'day' else 'days' end,
+                public.peso(new.total_php)),
+            'index.html?open=requests', true);
+        return new;
+    end if;
+
+    if new.status is distinct from old.status then
+        if new.status = 'accepted' then
+            perform public.add_notification(new.renter_id, coalesce(actor, new.owner_id), 'rental_accepted', 'Rental request approved',
+                format('%s approved your request to rent %s from %s (%s total). Coordinate the handover in Chats.',
+                    coalesce(owner, 'The owner'), item, dates, public.peso(new.total_php)),
+                'index.html?open=rentals', true);
+        elsif new.status = 'declined' then
+            perform public.add_notification(new.renter_id, coalesce(actor, new.owner_id), 'rental_declined', 'Rental request declined',
+                format('%s declined your request to rent %s from %s.', coalesce(owner, 'The owner'), item, dates),
+                'index.html?open=rentals');
+        elsif new.status = 'cancelled' then
+            if actor = new.owner_id then
+                -- Accepting the renter's own cancellation request sends "Cancellation approved" instead.
+                if exists (select 1 from public.booking_change_requests
+                           where booking_id = new.id and kind = 'cancel' and status in ('pending', 'accepted')) then
+                    return new;
+                end if;
+                perform public.add_notification(new.renter_id, actor, 'rental_cancelled', 'Rental cancelled',
+                    format('%s cancelled your rental of %s (%s).', coalesce(owner, 'The owner'), item, dates),
+                    'index.html?open=rentals');
+            else
+                perform public.add_notification(new.owner_id, coalesce(actor, new.renter_id), 'rental_cancelled', 'Rental request cancelled',
+                    format('%s cancelled their request to rent %s (%s).', coalesce(renter, 'The renter'), item, dates),
+                    'index.html?open=requests');
+            end if;
+        end if;
+    elsif (new.start_date, new.end_date) is distinct from (old.start_date, old.end_date) and actor = new.owner_id then
+        perform public.add_notification(new.renter_id, actor, 'rental_changed', 'Rental dates changed',
+            format('%s moved your rental of %s to %s.', coalesce(owner, 'The owner'), item, dates),
+            'index.html?open=rentals');
+    end if;
+
+    if old.completion_requested_at is null and new.completion_requested_at is not null then
+        perform public.add_notification(new.owner_id, new.renter_id, 'rental_returned', 'Rental returned',
+            format('%s says %s was returned. Confirm it to complete the rental.', coalesce(renter, 'The renter'), item),
+            'index.html?open=requests');
+    end if;
+    if old.completed_at is null and new.completed_at is not null then
+        perform public.add_notification(new.renter_id, new.owner_id, 'rental_completed', 'Rental completed',
+            format('%s confirmed the return of %s. Your review is now published.', coalesce(owner, 'The owner'), item),
+            'index.html?open=rentals');
+    end if;
+    return new;
+end;
+$$;
+
+drop trigger if exists notify_booking_activity_after_write on public.booking_requests;
+create trigger notify_booking_activity_after_write
+after insert or update on public.booking_requests
+for each row execute function public.notify_booking_activity();
+
+-- A renter asks to cancel or move a booking, and the owner's answer.
+create or replace function public.notify_booking_change_activity()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+    item text;
+    renter text;
+    owner text;
+begin
+    select listings.name into item
+    from public.booking_requests join public.listings on listings.id = booking_requests.listing_id
+    where booking_requests.id = new.booking_id;
+    select display_name into renter from public.profiles where id = new.renter_id;
+    select display_name into owner from public.profiles where id = new.owner_id;
+    item := coalesce(item, 'your item');
+
+    if tg_op = 'INSERT' then
+        perform public.add_notification(new.owner_id, new.renter_id, 'change_request',
+            case when new.kind = 'cancel' then 'Cancellation request' else 'Date change request' end,
+            case when new.kind = 'cancel'
+                then format('%s asked to cancel their rental of %s.', coalesce(renter, 'The renter'), item)
+                else format('%s asked to move their rental of %s to %s through %s.', coalesce(renter, 'The renter'), item,
+                    public.short_date(new.new_start_date), public.short_date(new.new_end_date)) end,
+            'index.html?open=requests');
+    elsif new.status is distinct from old.status and new.status in ('accepted', 'declined') then
+        perform public.add_notification(new.renter_id, new.owner_id, 'change_' || new.status,
+            case when new.kind = 'cancel' then 'Cancellation ' else 'Date change ' end
+                || case when new.status = 'accepted' then 'approved' else 'declined' end,
+            format('%s %s your request to %s %s.', coalesce(owner, 'The owner'),
+                case when new.status = 'accepted' then 'approved' else 'declined' end,
+                case when new.kind = 'cancel' then 'cancel your rental of' else 'change the dates of' end, item),
+            'index.html?open=rentals');
+    end if;
+    return new;
+end;
+$$;
+
+drop trigger if exists notify_booking_change_activity_after_write on public.booking_change_requests;
+create trigger notify_booking_change_activity_after_write
+after insert or update on public.booking_change_requests
+for each row execute function public.notify_booking_change_activity();
+
+-- New chat messages: one notification per chat, updated with the latest message until it is read.
+create or replace function public.notify_message_activity()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+    chat public.conversations%rowtype;
+    recipient uuid;
+    sender text;
+    chat_link text;
+    preview text;
+begin
+    select * into chat from public.conversations where id = new.conversation_id;
+    if not found then
+        return new;
+    end if;
+    recipient := case when new.sender_id = chat.owner_id then chat.renter_id else chat.owner_id end;
+    if exists (select 1 from public.notification_preferences where user_id = recipient and not activity) then
+        return new;
+    end if;
+    select display_name into sender from public.profiles where id = new.sender_id;
+    chat_link := 'index.html?open=chat&conversation=' || chat.id::text;
+    preview := coalesce(sender, 'A member') || ': '
+        || case when btrim(new.body) = '' then 'sent a photo' else left(btrim(new.body), 140) end;
+    update public.notifications
+    set body = preview, created_at = now(), actor_id = new.sender_id
+    where user_id = recipient and kind = 'message' and link = chat_link and read_at is null;
+    if not found then
+        perform public.add_notification(recipient, new.sender_id, 'message', 'New message', preview, chat_link);
+    end if;
+    return new;
+end;
+$$;
+
+drop trigger if exists notify_message_activity_after_insert on public.messages;
+create trigger notify_message_activity_after_insert
+after insert on public.messages
+for each row execute function public.notify_message_activity();
+
+-- An admin approves, declines or removes a listing.
+create or replace function public.notify_listing_review()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+    if new.approval_status is not distinct from old.approval_status or new.approval_status = 'pending' then
+        return new;
+    end if;
+    perform public.add_notification(new.owner_id, null, 'listing_' || new.approval_status,
+        case new.approval_status
+            when 'approved' then 'Your listing is live'
+            when 'rejected' then 'Your listing was not approved'
+            else 'Your listing was removed' end,
+        case new.approval_status
+            when 'approved' then format('%s was approved and now appears in the marketplace.', new.name)
+            else format('%s: %s', new.name, coalesce(nullif(new.approval_note, ''), 'It does not follow the RentHub listing rules.'))
+                || case when new.approval_status = 'rejected' then ' Edit the listing to send it for review again.' else '' end
+        end,
+        'profile.html?view=listings');
+    return new;
+end;
+$$;
+
+drop trigger if exists notify_listing_review_after_update on public.listings;
+create trigger notify_listing_review_after_update
+after update of approval_status on public.listings
+for each row execute function public.notify_listing_review();
+
+-- Identity verification approved or declined by an admin.
+create or replace function public.notify_identity_review()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+    if new.status is not distinct from old.status or new.status = 'pending' then
+        return new;
+    end if;
+    perform public.add_notification(new.user_id, null, 'identity_' || new.status,
+        case when new.status = 'verified' then 'Your identity is verified' else 'Identity verification declined' end,
+        case when new.status = 'verified'
+            then 'Your profile now shows the verified badge.'
+            else coalesce(nullif(new.review_note, ''), 'Your ID could not be verified.') || ' You can submit it again from your profile.' end,
+        'profile.html');
+    return new;
+end;
+$$;
+
+drop trigger if exists notify_identity_review_after_update on public.identity_verifications;
+create trigger notify_identity_review_after_update
+after update of status on public.identity_verifications
+for each row execute function public.notify_identity_review();
+
+-- ---------------------------------------------------------------- Admin functions (admin.html uses these)
+
+create or replace function public.require_admin()
+returns void
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+    if not public.is_admin() then
+        raise exception 'Only RentHub admins can do this.';
+    end if;
+end;
+$$;
+
+revoke all on function public.require_admin() from public, anon;
+grant execute on function public.require_admin() to authenticated;
+
+-- Every account with what the admin needs to manage it.
+create or replace function public.admin_list_accounts()
+returns table (
+    id uuid,
+    display_name text,
+    email text,
+    username text,
+    created_at timestamptz,
+    last_sign_in_at timestamptz,
+    verification_status text,
+    two_step text,
+    locked boolean,
+    banned boolean,
+    moderation_reason text,
+    listing_count bigint,
+    open_report_count bigint,
+    is_admin boolean
+)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+#variable_conflict use_column
+begin
+    perform public.require_admin();
+    return query
+    select
+        u.id,
+        coalesce(p.display_name, ''),
+        coalesce(u.email, '')::text,
+        ad.username,
+        u.created_at,
+        u.last_sign_in_at,
+        coalesce(iv.status, 'none'),
+        case
+            when exists (select 1 from auth.mfa_factors f where f.user_id = u.id and f.status = 'verified') then 'on'
+            when exists (select 1 from public.disabled_mfa_factors d where d.user_id = u.id) then 'off'
+            else 'none'
+        end,
+        coalesce(m.locked, false),
+        coalesce(m.banned, false),
+        coalesce(m.reason, ''),
+        (select count(*) from public.listings l where l.owner_id = u.id),
+        (select count(*) from public.reports r where r.reported_user_id = u.id and r.status = 'open'),
+        exists (select 1 from public.app_admins a where a.user_id = u.id)
+    from auth.users u
+    left join public.profiles p on p.id = u.id
+    left join public.account_details ad on ad.user_id = u.id
+    left join public.identity_verifications iv on iv.user_id = u.id
+    left join public.account_moderation m on m.user_id = u.id
+    order by u.created_at desc;
+end;
+$$;
+
+revoke all on function public.admin_list_accounts() from public, anon;
+grant execute on function public.admin_list_accounts() to authenticated;
+
+-- Members an admin may act on: not admins (including the admin themself).
+create or replace function public.require_manageable_member(p_user_id uuid)
+returns void
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+    perform public.require_admin();
+    if not exists (select 1 from auth.users where id = p_user_id) then
+        raise exception 'That account no longer exists.';
+    end if;
+    if exists (select 1 from public.app_admins where user_id = p_user_id) then
+        raise exception 'Admin accounts can''t be changed here. Remove them from app_admins first.';
+    end if;
+end;
+$$;
+
+revoke all on function public.require_manageable_member(uuid) from public, anon, authenticated;
+
+-- lock / unlock / ban / unban. Locked or banned members can't sign in and are signed out.
+create or replace function public.admin_moderate_account(p_user_id uuid, p_action text, p_reason text default '')
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+    state public.account_moderation%rowtype;
+begin
+    perform public.require_manageable_member(p_user_id);
+    if p_action not in ('lock', 'unlock', 'ban', 'unban') then
+        raise exception 'Choose lock, unlock, ban or unban.';
+    end if;
+    insert into public.account_moderation (user_id) values (p_user_id) on conflict (user_id) do nothing;
+    update public.account_moderation
+    set locked = case p_action when 'lock' then true when 'unlock' then false else locked end,
+        banned = case p_action when 'ban' then true when 'unban' then false else banned end,
+        reason = case when p_action in ('lock', 'ban') then left(coalesce(btrim(p_reason), ''), 500) else reason end,
+        updated_at = now(),
+        updated_by = (select auth.uid())
+    where user_id = p_user_id
+    returning * into state;
+
+    update auth.users
+    set banned_until = case when state.locked or state.banned then timestamptz '2999-12-31' else null end
+    where id = p_user_id;
+    if state.locked or state.banned then
+        delete from auth.sessions where user_id = p_user_id;
+    end if;
+end;
+$$;
+
+revoke all on function public.admin_moderate_account(uuid, text, text) from public, anon;
+grant execute on function public.admin_moderate_account(uuid, text, text) to authenticated;
+
+-- Deletes a member's login and everything tied to their profile.
+create or replace function public.admin_delete_account(p_user_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+    perform public.require_manageable_member(p_user_id);
+    delete from auth.users where id = p_user_id;
+end;
+$$;
+
+revoke all on function public.admin_delete_account(uuid) from public, anon;
+grant execute on function public.admin_delete_account(uuid) to authenticated;
+
+-- Turns a member's authenticator app off (kept aside) or back on (the same app is restored).
+create or replace function public.admin_set_two_step(p_user_id uuid, p_on boolean)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+    perform public.require_manageable_member(p_user_id);
+    if p_on then
+        if not exists (select 1 from public.disabled_mfa_factors where user_id = p_user_id) then
+            raise exception 'This member has no authenticator app to turn back on. They can set one up in Settings.';
+        end if;
+        insert into auth.mfa_factors
+        select (jsonb_populate_record(null::auth.mfa_factors, d.factor)).*
+        from public.disabled_mfa_factors d
+        where d.user_id = p_user_id
+        on conflict do nothing;
+        delete from public.disabled_mfa_factors where user_id = p_user_id;
+        perform public.add_notification(p_user_id, null, 'two_step_on', 'Two-step login turned back on',
+            'A RentHub admin turned your authenticator app back on. Sign-ins need its code again.', 'index.html?open=settings');
+    else
+        insert into public.disabled_mfa_factors (factor_id, user_id, factor, disabled_by)
+        select f.id, f.user_id, to_jsonb(f), (select auth.uid())
+        from auth.mfa_factors f
+        where f.user_id = p_user_id and f.status = 'verified'
+        on conflict (factor_id) do update set factor = excluded.factor, disabled_at = now(), disabled_by = excluded.disabled_by;
+        if not found then
+            raise exception 'This member has not set up an authenticator app.';
+        end if;
+        delete from auth.mfa_factors where user_id = p_user_id;
+        perform public.add_notification(p_user_id, null, 'two_step_off', 'Two-step login turned off',
+            'A RentHub admin turned off your authenticator app. Contact RentHub if you did not ask for this.', 'index.html?open=settings');
+    end if;
+end;
+$$;
+
+revoke all on function public.admin_set_two_step(uuid, boolean) from public, anon;
+grant execute on function public.admin_set_two_step(uuid, boolean) to authenticated;
+
+-- Approve, decline or remove a listing. A note is required to decline or remove.
+create or replace function public.admin_review_listing(p_listing_id uuid, p_status text, p_note text default '')
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+    perform public.require_admin();
+    if p_status not in ('approved', 'rejected', 'removed') then
+        raise exception 'Choose approve, decline or remove.';
+    end if;
+    if p_status <> 'approved' and coalesce(btrim(p_note), '') = '' then
+        raise exception 'Tell the owner why.';
+    end if;
+    update public.listings
+    set approval_status = p_status,
+        approval_note = case when p_status = 'approved' then '' else left(btrim(p_note), 500) end,
+        approval_reviewed_at = now()
+    where id = p_listing_id;
+    if not found then
+        raise exception 'That listing no longer exists.';
+    end if;
+end;
+$$;
+
+revoke all on function public.admin_review_listing(uuid, text, text) from public, anon;
+grant execute on function public.admin_review_listing(uuid, text, text) to authenticated;
+
+-- Closes a report: dismiss it, remove the reported listing, or ban the reported member.
+-- Removing or banning also closes the other open reports about the same listing or member.
+create or replace function public.admin_resolve_report(p_report_id uuid, p_action text, p_note text default '')
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+    report public.reports%rowtype;
+    note text := left(coalesce(btrim(p_note), ''), 500);
+    closed record;
+    outcome text;
+begin
+    perform public.require_admin();
+    if p_action not in ('dismiss', 'remove_listing', 'ban_user') then
+        raise exception 'Choose dismiss, remove listing or ban account.';
+    end if;
+    select * into report from public.reports where id = p_report_id for update;
+    if not found then
+        raise exception 'That report no longer exists.';
+    end if;
+    if report.status <> 'open' then
+        raise exception 'This report was already handled.';
+    end if;
+
+    if p_action = 'remove_listing' then
+        if report.listing_id is null then
+            raise exception 'The reported listing no longer exists.';
+        end if;
+        perform public.admin_review_listing(report.listing_id, 'removed',
+            coalesce(nullif(note, ''), 'Removed after a member report.'));
+        outcome := 'The listing was removed.';
+    elsif p_action = 'ban_user' then
+        if report.reported_user_id is null then
+            raise exception 'The reported member no longer exists.';
+        end if;
+        perform public.admin_moderate_account(report.reported_user_id, 'ban',
+            coalesce(nullif(note, ''), 'Banned after a member report.'));
+        outcome := 'The account was banned.';
+    else
+        outcome := 'We reviewed it and did not find a rule violation.';
+    end if;
+
+    for closed in
+        update public.reports
+        set status = case when p_action = 'dismiss' then 'dismissed' else 'actioned' end,
+            action = case p_action when 'dismiss' then 'dismissed' when 'remove_listing' then 'listing_removed' else 'account_banned' end,
+            admin_note = note,
+            resolved_at = now(),
+            resolved_by = (select auth.uid())
+        where id = report.id
+            or (status = 'open' and p_action = 'remove_listing' and listing_id = report.listing_id)
+            or (status = 'open' and p_action = 'ban_user' and reported_user_id = report.reported_user_id)
+        returning reporter_id, target_type, listing_name
+    loop
+        perform public.add_notification(closed.reporter_id, null, 'report_resolved', 'Your report was reviewed',
+            case when closed.target_type = 'listing' and closed.listing_name <> ''
+                then format('Report about %s: %s', closed.listing_name, outcome)
+                else 'Report about a member: ' || outcome end,
+            '');
+    end loop;
+end;
+$$;
+
+revoke all on function public.admin_resolve_report(uuid, text, text) from public, anon;
+grant execute on function public.admin_resolve_report(uuid, text, text) to authenticated;
+
+-- Admins see every member's profile photo and signature next to their ID.
+drop policy if exists "Admins can view profile documents" on public.profile_documents;
+create policy "Admins can view profile documents"
+on public.profile_documents for select to authenticated
+using ((select public.is_admin()));
+
+drop policy if exists "Admins can view profile document files" on storage.objects;
+create policy "Admins can view profile document files"
+on storage.objects for select to authenticated
+using (bucket_id = 'profile-documents' and (select public.is_admin()));
+
+
+-- Admins can read lock/ban states, so the admin dashboard gets live updates about them.
+grant select on public.account_moderation to authenticated;
+drop policy if exists "Admins can view account moderation" on public.account_moderation;
+create policy "Admins can view account moderation"
+on public.account_moderation for select to authenticated
+using ((select public.is_admin()));
+
+-- Live updates: the notification bell, the member's ID status and the admin dashboard
+-- (new members, ID submissions, reports, locks and bans) update without reloading.
+do $$
+declare
+    realtime_table text;
+begin
+    if not exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+        return;
+    end if;
+    foreach realtime_table in array array['notifications', 'reports', 'identity_verifications', 'profiles', 'account_moderation'] loop
+        if not exists (
+            select 1 from pg_publication_tables
+            where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = realtime_table
+        ) then
+            execute format('alter publication supabase_realtime add table public.%I', realtime_table);
+        end if;
+    end loop;
+end;
+$$;
 
 -- Two-step login (authenticator app). A member who turned it on must also enter the app code
 -- before their session can read or change anything: a password alone is not enough.

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex">
     <meta name="theme-color" content="#0f172a">
-    <title>ID Review | RentHub</title>
+    <title>Admin | RentHub</title>
     <link rel="stylesheet" href="renthub-theme.css">
     <script src="renthub-theme.js"></script>
     <script src="https://cdn.tailwindcss.com"></script>
@@ -15,6 +15,7 @@
     <script src="https://unpkg.com/lucide@latest"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase-client.js"></script>
+    <script src="renthub-dialog.js"></script>
     <script>
         tailwind.config = {
             theme: {
@@ -28,46 +29,100 @@
 </head>
 <body class="min-h-screen bg-slate-50 font-sans text-slate-900 antialiased">
     <header class="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
-        <div class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-            <a href="index.html" class="flex items-center gap-2.5">
-                <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-600 text-white"><i data-lucide="boxes" class="h-5 w-5"></i></span>
-                <span class="whitespace-nowrap text-xl font-extrabold tracking-tight">Rent<span class="text-brand-600">Hub</span> <span class="ph-wordmark">PH</span></span>
+        <div class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+            <a href="index.html" class="flex min-w-0 items-center gap-2.5">
+                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white"><i data-lucide="boxes" class="h-5 w-5"></i></span>
+                <span class="hidden whitespace-nowrap text-xl font-extrabold tracking-tight sm:inline">Rent<span class="text-brand-600">Hub</span> <span class="ph-wordmark">PH</span></span>
+                <span class="inline-flex items-center gap-1.5 rounded-full bg-slate-900 px-3 py-1 text-xs font-bold uppercase tracking-wider text-white">
+                    <i data-lucide="shield-check" class="h-4 w-4"></i>Admin
+                </span>
             </a>
-            <span class="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-bold uppercase tracking-wider text-slate-600">
-                <i data-lucide="shield-check" class="h-4 w-4"></i>ID review
-            </span>
+            <div id="admin-account" class="hidden items-center gap-2">
+                <span id="admin-email" class="hidden max-w-[16rem] truncate text-sm text-slate-500 md:inline"></span>
+                <a href="index.html" class="hdr-btn h-10 min-h-10 gap-2 px-3 text-sm font-semibold" title="Marketplace"><i data-lucide="store" class="h-4 w-4"></i><span class="hidden sm:inline">Marketplace</span></a>
+                <button id="admin-sign-out" type="button" class="hdr-btn h-10 min-h-10 gap-2 px-3 text-sm font-semibold" title="Sign out"><i data-lucide="log-out" class="h-4 w-4"></i><span class="hidden sm:inline">Sign out</span></button>
+            </div>
         </div>
     </header>
 
     <main class="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-        <h1 class="text-2xl font-extrabold tracking-tight">Identity verification review</h1>
-        <p class="mt-1 text-sm text-slate-500">Each submission is checked automatically about a minute after it is sent: 80% or more is verified, lower is declined with the reasons. You can still approve or reject any of them here; submissions the check could not run on wait under review.</p>
+        <h1 class="text-2xl font-extrabold tracking-tight">Admin dashboard</h1>
+        <p class="mt-1 text-sm text-slate-500">Approve listings, verify members, manage accounts and handle reports.</p>
 
-        <div id="admin-message" class="mt-6 hidden rounded-xl border px-4 py-3 text-sm"></div>
+        <div id="admin-message" class="mt-6 hidden rounded-xl border px-4 py-3 text-sm" role="status" aria-live="polite"></div>
 
         <div id="admin-content" class="hidden">
-            <nav class="mt-6 flex flex-wrap gap-2" aria-label="Filter by status">
-                <button type="button" data-filter="pending" class="filter-tab min-h-10 rounded-xl px-4 text-sm font-semibold">Under review <span data-count="pending"></span></button>
-                <button type="button" data-filter="verified" class="filter-tab min-h-10 rounded-xl px-4 text-sm font-semibold">Verified <span data-count="verified"></span></button>
-                <button type="button" data-filter="rejected" class="filter-tab min-h-10 rounded-xl px-4 text-sm font-semibold">Rejected <span data-count="rejected"></span></button>
+            <nav id="admin-tabs" class="mt-6 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap" aria-label="Admin sections">
+                <button type="button" data-tab="listings" class="admin-tab flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold"><i data-lucide="package" class="h-4 w-4"></i>Listings<span data-tab-count="listings"></span></button>
+                <button type="button" data-tab="ids" class="admin-tab flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold"><i data-lucide="id-card" class="h-4 w-4"></i>ID verification<span data-tab-count="ids"></span></button>
+                <button type="button" data-tab="accounts" class="admin-tab flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold"><i data-lucide="users" class="h-4 w-4"></i>Accounts</button>
+                <button type="button" data-tab="reports" class="admin-tab flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold"><i data-lucide="flag" class="h-4 w-4"></i>Reports<span data-tab-count="reports"></span></button>
             </nav>
-            <div id="submissions" class="mt-5 space-y-5"></div>
+
+            <section id="panel-listings" data-panel="listings" class="mt-6 hidden"></section>
+            <section id="panel-ids" data-panel="ids" class="mt-6 hidden"></section>
+            <section id="panel-accounts" data-panel="accounts" class="mt-6 hidden"></section>
+            <section id="panel-reports" data-panel="reports" class="mt-6 hidden"></section>
         </div>
     </main>
 
+    <!-- Asks for a reason (lock, ban) before the action runs. -->
+    <div id="reason-modal" class="fixed inset-0 z-[70] hidden items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="reason-title">
+        <form id="reason-form" class="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl" novalidate>
+            <h2 id="reason-title" class="text-lg font-bold text-slate-900"></h2>
+            <p id="reason-text" class="mt-1 text-sm text-slate-600"></p>
+            <label for="reason-input" class="mb-1.5 mt-4 block text-sm font-semibold text-slate-700">Reason <span class="font-normal text-slate-500">(only admins see it)</span></label>
+            <textarea id="reason-input" rows="3" maxlength="500" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10"></textarea>
+            <div class="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                <button type="button" data-reason-cancel class="min-h-11 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
+                <button id="reason-confirm" type="submit" class="min-h-11 rounded-xl bg-rose-600 px-4 text-sm font-bold text-white hover:bg-rose-700"></button>
+            </div>
+        </form>
+    </div>
+
     <script>
         const client = window.rentHubSupabase;
-        let submissions = [];
-        let filter = 'pending';
+        const TABS = ['listings', 'ids', 'accounts', 'reports'];
+        const state = {
+            tab: 'listings',
+            filters: { listings: 'pending', ids: 'pending', accounts: 'all', reports: 'open' },
+            search: '',
+            me: null,
+            listings: [],
+            ids: [],
+            accounts: [],
+            reports: []
+        };
+
+        const REPORT_REASONS = {
+            scam: 'Scam or fraud',
+            prohibited: 'Prohibited or illegal item',
+            misleading: 'Misleading photos, price or description',
+            offensive: 'Offensive content',
+            harassment: 'Harassment or abusive messages',
+            fake_account: 'Fake account',
+            no_show: 'Did not show up or return an item',
+            other: 'Something else'
+        };
 
         const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+        const peso = value => `₱${Number(value || 0).toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
         const formatDate = (value, withTime = false) => {
             if (!value) return '—';
             const date = withTime ? new Date(value) : new Date(`${value}T00:00:00`);
-            return date.toLocaleString('en-PH', withTime
-                ? { dateStyle: 'medium', timeStyle: 'short' }
-                : { dateStyle: 'medium' });
+            return date.toLocaleString('en-PH', withTime ? { dateStyle: 'medium', timeStyle: 'short' } : { dateStyle: 'medium' });
         };
+        const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
+        const pill = (text, tone) => `<span class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold ${tone}">${text}</span>`;
+        const TONES = {
+            amber: 'bg-amber-100 text-amber-800',
+            green: 'bg-emerald-100 text-emerald-800',
+            red: 'bg-rose-100 text-rose-800',
+            slate: 'bg-slate-100 text-slate-700',
+            blue: 'bg-brand-50 text-brand-700',
+            dark: 'bg-slate-900 text-white'
+        };
+        const emptyState = text => `<p class="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">${text}</p>`;
 
         function showMessage(text, kind = 'info') {
             const box = document.getElementById('admin-message');
@@ -79,11 +134,183 @@
             }[kind]}`;
         }
 
-        function field(label, value) {
-            return `<div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-500">${label}</dt><dd class="mt-0.5 break-words text-sm font-medium text-slate-900">${escapeHTML(value || '—')}</dd></div>`;
+        // Errors from functions or tables that only exist after the latest supabase-schema.sql runs.
+        function explain(error) {
+            const missing = /Could not find the function|does not exist|PGRST20[0-9]|schema cache/i.test(`${error.code} ${error.message}`);
+            return missing ? `${error.message}. Run the latest supabase-schema.sql in the Supabase SQL Editor.` : error.message;
         }
 
-        // Gemini's findings: a ✓/✗ per check, what it read from the ID, and why it was not auto-approved.
+        // Sub-filters shown at the top of each tab.
+        function filterBar(tab, options) {
+            return `<div class="flex flex-wrap gap-2" role="group" aria-label="Filter">
+                ${options.map(([value, label, count]) => {
+                    const active = state.filters[tab] === value;
+                    return `<button type="button" data-filter="${value}" aria-pressed="${active}" class="min-h-10 rounded-full px-4 text-sm font-semibold ${active ? 'bg-slate-900 text-white' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}">${label}${count ? ` <span class="opacity-70">(${count})</span>` : ''}</button>`;
+                }).join('')}
+            </div>`;
+        }
+
+        function setTab(tab) {
+            state.tab = TABS.includes(tab) ? tab : 'listings';
+            history.replaceState(null, '', `#${state.tab}`);
+            for (const button of document.querySelectorAll('.admin-tab')) {
+                const active = button.dataset.tab === state.tab;
+                button.setAttribute('aria-current', active ? 'page' : 'false');
+                button.classList.toggle('bg-brand-600', active);
+                button.classList.toggle('text-white', active);
+                button.classList.toggle('bg-white', !active);
+                button.classList.toggle('border', !active);
+                button.classList.toggle('border-slate-200', !active);
+                button.classList.toggle('text-slate-700', !active);
+            }
+            for (const panel of document.querySelectorAll('[data-panel]')) panel.classList.toggle('hidden', panel.dataset.panel !== state.tab);
+            render();
+        }
+
+        function renderCounts() {
+            const counts = {
+                listings: state.listings.filter(item => item.approval_status === 'pending').length,
+                ids: state.ids.filter(item => item.status === 'pending').length,
+                reports: state.reports.filter(item => item.status === 'open').length
+            };
+            for (const [tab, count] of Object.entries(counts)) {
+                const badge = document.querySelector(`[data-tab-count="${tab}"]`);
+                badge.textContent = count ? String(count) : '';
+                badge.className = count ? 'rounded-full bg-rose-600 px-2 py-0.5 text-xs font-bold text-white' : '';
+            }
+        }
+
+        function render() {
+            renderCounts();
+            const panel = document.getElementById(`panel-${state.tab}`);
+            // Live updates and typing re-render the list: keep any note being written and the cursor.
+            const notes = [...panel.querySelectorAll('textarea')].map(field => [field.id, field.value]);
+            const active = panel.contains(document.activeElement) ? document.activeElement : null;
+            const cursor = active && 'selectionStart' in active ? [active.selectionStart, active.selectionEnd] : null;
+            panel.innerHTML = { listings: listingsPanel, ids: idsPanel, accounts: accountsPanel, reports: reportsPanel }[state.tab]();
+            lucide.createIcons({ root: panel });
+            for (const [id, value] of notes) {
+                const field = id && document.getElementById(id);
+                if (field) field.value = value;
+            }
+            const refocus = active?.id && document.getElementById(active.id);
+            if (refocus) {
+                refocus.focus({ preventScroll: true });
+                if (cursor) {
+                    try {
+                        refocus.setSelectionRange(...cursor);
+                    } catch {
+                        // Not a text field.
+                    }
+                }
+            }
+        }
+
+        // ------------------------------------------------------------------ Listings
+
+        async function loadListings() {
+            const { data, error } = await client
+                .from('listings')
+                .select('id, owner_id, name, category, price_php, deposit_php, service_fee_pct, available, location, description, image_url, image_urls, created_at, approval_status, approval_note, approval_reviewed_at, owner:profiles!listings_owner_id_fkey(display_name)')
+                .order('created_at', { ascending: false })
+                .limit(1000);
+            if (error) throw error;
+            state.listings = data || [];
+        }
+
+        function listingsPanel() {
+            const count = status => state.listings.filter(item => item.approval_status === status).length;
+            const list = state.listings.filter(item => item.approval_status === state.filters.listings);
+            return `
+                ${filterBar('listings', [['pending', 'Waiting for review', count('pending')], ['approved', 'Approved', count('approved')], ['rejected', 'Declined', count('rejected')], ['removed', 'Removed', count('removed')]])}
+                <div class="mt-5 space-y-5">${list.length ? list.map(listingCard).join('') : emptyState('No listings here.')}</div>`;
+        }
+
+        function listingCard(item) {
+            const photos = (item.image_urls?.length ? item.image_urls : [item.image_url]).filter(url => /^https:\/\//i.test(url || ''));
+            const status = {
+                pending: pill('Waiting for review', TONES.amber),
+                approved: pill('Approved', TONES.green),
+                rejected: pill('Declined', TONES.red),
+                removed: pill('Removed', TONES.red)
+            }[item.approval_status];
+            const buttons = {
+                pending: [['rejected', 'Decline', 'border border-rose-300 bg-white text-rose-700 hover:bg-rose-50'], ['approved', 'Approve', 'bg-emerald-600 text-white hover:bg-emerald-700']],
+                approved: [['removed', 'Remove from marketplace', 'border border-rose-300 bg-white text-rose-700 hover:bg-rose-50']],
+                rejected: [['approved', 'Approve', 'bg-emerald-600 text-white hover:bg-emerald-700']],
+                removed: [['approved', 'Restore', 'bg-emerald-600 text-white hover:bg-emerald-700']]
+            }[item.approval_status] || [];
+            const needsNote = buttons.some(([value]) => value !== 'approved');
+            return `
+                <article class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                    <div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 p-5">
+                        <div class="min-w-0">
+                            <h2 class="break-words text-lg font-bold">${escapeHTML(item.name)}</h2>
+                            <p class="text-sm text-slate-500">
+                                by <a href="profile.html?user=${encodeURIComponent(item.owner_id)}" target="_blank" rel="noopener" class="font-semibold text-brand-700 hover:underline">${escapeHTML(item.owner?.display_name || 'Member')}</a>
+                                · posted ${escapeHTML(formatDate(item.created_at, true))}${item.approval_reviewed_at ? ` · reviewed ${escapeHTML(formatDate(item.approval_reviewed_at, true))}` : ''}
+                            </p>
+                        </div>
+                        ${status}
+                    </div>
+                    <div class="grid grid-cols-1 gap-6 p-5 lg:grid-cols-2">
+                        <div class="space-y-4">
+                            <dl class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                                ${field('Category', item.category)}
+                                ${field('Daily rate', peso(item.price_php))}
+                                ${field('Deposit', peso(item.deposit_php))}
+                                ${field('Service fee', `${Number(item.service_fee_pct ?? 5)}%`)}
+                                ${field('Availability', item.available ? 'Available' : 'Unavailable')}
+                                ${field('Location', item.location)}
+                            </dl>
+                            <div>
+                                <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Description</p>
+                                <p class="mt-1 whitespace-pre-line break-words text-sm text-slate-700">${escapeHTML(item.description)}</p>
+                            </div>
+                            ${item.approval_note ? `<p class="rounded-xl bg-slate-50 p-3 text-sm text-slate-700"><span class="font-semibold">Note to owner:</span> ${escapeHTML(item.approval_note)}</p>` : ''}
+                        </div>
+                        <div class="grid grid-cols-3 gap-2 self-start sm:grid-cols-4">
+                            ${photos.length ? photos.map((url, index) => `
+                                <a href="${escapeHTML(url)}" target="_blank" rel="noopener" class="block aspect-square overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
+                                    <img src="${escapeHTML(url)}" alt="Photo ${index + 1} of ${escapeHTML(item.name)}" loading="lazy" class="h-full w-full object-cover">
+                                </a>`).join('') : '<p class="col-span-full text-sm text-rose-700">No photos.</p>'}
+                        </div>
+                    </div>
+                    ${buttons.length ? `
+                        <form class="listing-form flex flex-col gap-3 border-t border-slate-200 bg-slate-50 p-5" data-listing-id="${escapeHTML(item.id)}">
+                            ${needsNote ? `
+                                <label class="text-sm font-semibold text-slate-700" for="listing-note-${escapeHTML(item.id)}">Note to the owner <span class="font-normal text-slate-500">(required to ${item.approval_status === 'approved' ? 'remove' : 'decline'})</span></label>
+                                <textarea id="listing-note-${escapeHTML(item.id)}" name="note" rows="2" maxlength="500" placeholder="e.g., Photos must show the actual item. Please upload your own photos." class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10"></textarea>` : ''}
+                            <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                                ${buttons.map(([value, label, tone]) => `<button type="submit" value="${value}" class="min-h-11 rounded-xl px-4 text-sm font-bold ${tone}">${label}</button>`).join('')}
+                            </div>
+                        </form>` : ''}
+                </article>`;
+        }
+
+        async function reviewListing(form, status) {
+            const note = form.elements.note?.value.trim() || '';
+            if (status !== 'approved' && !note) {
+                form.elements.note?.focus();
+                return showMessage('Write a note telling the owner why.', 'error');
+            }
+            setFormBusy(form, true);
+            const { error } = await client.rpc('admin_review_listing', { p_listing_id: form.dataset.listingId, p_status: status, p_note: note });
+            if (error) {
+                setFormBusy(form, false);
+                return showMessage(`The listing could not be updated: ${explain(error)}`, 'error');
+            }
+            showMessage({ approved: 'Approved. The listing is now in the marketplace and the owner was notified.', rejected: 'Declined. The owner was notified with your note.', removed: 'Removed from the marketplace. The owner was notified.' }[status], 'success');
+            await refresh(loadListings);
+        }
+
+        // ------------------------------------------------------------------ Identity verification
+
+        function field(label, value) {
+            return `<div class="min-w-0"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-500">${label}</dt><dd class="mt-0.5 break-words text-sm font-medium text-slate-900">${escapeHTML(value || '—')}</dd></div>`;
+        }
+
+        // The automatic check's findings: a ✓/✗ per check, what it read from the ID, and why it was not auto-approved.
         function aiPanel(check) {
             if (!check) return '<p class="text-sm text-slate-500">No automatic check yet.</p>';
             if (check.state === 'checking') return '<p class="text-sm text-slate-600">The automatic check is still running (about a minute after submitting).</p>';
@@ -91,18 +318,19 @@
             const mark = ok => ok ? '<span class="font-bold text-emerald-600">✓</span>' : '<span class="font-bold text-rose-600">✗</span>';
             const percent = value => {
                 const score = Math.round(Number(value) || 0);
-                const tone = score >= 80 ? 'text-emerald-700' : score >= 50 ? 'text-amber-700' : 'text-rose-700';
+                const tone = score >= 100 ? 'text-emerald-700' : score >= 50 ? 'text-amber-700' : 'text-rose-700';
                 return `<span class="font-bold ${tone}">${score}%</span>`;
             };
-            const checks = [
-                ['Real ID', check.is_id_document], ['ID type', check.id_type_matches],
-                ['Photo quality', check.image_quality_ok], ['Not expired', !check.expired]
-            ];
+            const verdict = check.full_match
+                ? '<p class="mb-3 flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800"><i data-lucide="circle-check" class="h-4 w-4"></i>Full match: every detail matches the ID 100%.</p>'
+                : '<p class="mb-3 flex items-center gap-1.5 rounded-xl bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900"><i data-lucide="triangle-alert" class="h-4 w-4"></i>Not a full match. Verification needs a 100% match; check the reasons below before approving.</p>';
+            const checks = [['Real ID', check.is_id_document], ['ID type', check.id_type_matches], ['Photo quality', check.image_quality_ok], ['Not expired', !check.expired]];
             const scores = [['Name', check.name_match], ['ID number', check.id_number_match], ['Birth date', check.birth_date_match], ['Address', check.address_match]];
             return `
+                ${verdict}
                 <div class="flex flex-wrap items-baseline justify-between gap-2">
                     <p class="text-sm text-slate-700">${escapeHTML(check.summary)}</p>
-                    ${check.match_score != null ? `<p class="text-sm">Match score ${percent(check.match_score)} <span class="text-xs text-slate-500">(auto-approves at ${escapeHTML(check.approve_at ?? 80)}%)</span></p>` : ''}
+                    ${check.match_score != null ? `<p class="text-sm">Match score ${percent(check.match_score)} <span class="text-xs text-slate-500">(100% needed)</span></p>` : ''}
                 </div>
                 <ul class="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">
                     ${scores.map(([label, value]) => `<li>${label} ${percent(value)}</li>`).join('')}
@@ -118,20 +346,66 @@
                 ${check.review_reasons?.length ? `<ul class="mt-3 list-disc space-y-0.5 pl-5 text-sm text-amber-800">${check.review_reasons.map(reason => `<li>${escapeHTML(reason)}</li>`).join('')}</ul>` : ''}`;
         }
 
-        function card(item) {
+        const signedUrlCache = new Map();
+        async function loadIds() {
+            const { data, error } = await client.from('identity_verifications').select('*').order('submitted_at', { ascending: false });
+            if (error) throw error;
+            const userIds = data.map(item => item.user_id);
+            // Profile photo and signature, shown beside the ID so the admin can match the face and signature.
+            const { data: documents } = userIds.length
+                ? await client.from('profile_documents').select('user_id, kind, file_path').in('user_id', userIds)
+                : { data: [] };
+            // Signed links last 30 minutes; reuse them for 20 so live refreshes don't reload every photo.
+            const signed = async (bucket, list) => {
+                const fresh = Date.now() - 20 * 60 * 1000;
+                const missing = list.filter(path => !(signedUrlCache.get(`${bucket}/${path}`)?.at > fresh));
+                if (missing.length) {
+                    const { data: links } = await client.storage.from(bucket).createSignedUrls(missing, 60 * 30);
+                    for (const link of links || []) {
+                        if (link.signedUrl) signedUrlCache.set(`${bucket}/${link.path}`, { url: link.signedUrl, at: Date.now() });
+                    }
+                }
+                return list.map(path => ({ path, signedUrl: signedUrlCache.get(`${bucket}/${path}`)?.url || '' }));
+            };
+            const idPaths = data.flatMap(item => [item.id_front_path, item.id_back_path]).filter(Boolean);
+            const docPaths = (documents || []).map(doc => doc.file_path);
+            const [idLinks, docLinks] = await Promise.all([signed('identity-documents', idPaths), signed('profile-documents', docPaths)]);
+            const urlFor = (links, path) => links.find(link => link.path === path)?.signedUrl || '';
+            const docFor = (userId, kind) => (documents || []).find(doc => doc.user_id === userId && doc.kind === kind);
+            state.ids = data.map(item => ({
+                ...item,
+                frontUrl: urlFor(idLinks, item.id_front_path),
+                backUrl: item.id_back_path ? urlFor(idLinks, item.id_back_path) : '',
+                photoUrl: docFor(item.user_id, 'photo') ? urlFor(docLinks, docFor(item.user_id, 'photo').file_path) : '',
+                signatureUrl: docFor(item.user_id, 'signature') ? urlFor(docLinks, docFor(item.user_id, 'signature').file_path) : ''
+            }));
+        }
+
+        function idsPanel() {
+            const count = status => state.ids.filter(item => item.status === status).length;
+            const list = state.ids.filter(item => item.status === state.filters.ids);
+            return `
+                <p class="mb-4 text-sm text-slate-500">Nothing is approved automatically. The automatic check compares each ID with the typed details and shows whether it is a full (100%) match; you approve or reject every submission here.</p>
+                ${filterBar('ids', [['pending', 'Under review', count('pending')], ['verified', 'Verified', count('verified')], ['rejected', 'Rejected', count('rejected')]])}
+                <div class="mt-5 space-y-5">${list.length ? list.map(idCard).join('') : emptyState('Nothing here.')}</div>`;
+        }
+
+        function idCard(item) {
             const name = [item.first_name, item.middle_name, item.last_name, item.suffix].filter(Boolean).join(' ');
             const address = [item.address_line, item.barangay, item.city, item.province, item.postal_code].filter(Boolean).join(', ');
-            const photo = (url, label) => url
-                ? `<a href="${escapeHTML(url)}" target="_blank" rel="noopener" class="block overflow-hidden rounded-xl border border-slate-200 bg-slate-100"><img src="${escapeHTML(url)}" alt="${label}" class="h-48 w-full object-contain"></a><p class="mt-1 text-xs text-slate-500">${label} · opens full size</p>`
-                : '';
+            const email = state.accounts.find(account => account.id === item.user_id)?.email || '';
+            const photo = (url, label, fit = 'object-contain') => url
+                ? `<a href="${escapeHTML(url)}" target="_blank" rel="noopener" class="block overflow-hidden rounded-xl border border-slate-200 bg-slate-100"><img src="${escapeHTML(url)}" alt="${label}" class="h-44 w-full ${fit}"></a><p class="mt-1 text-xs text-slate-500">${label} · opens full size</p>`
+                : `<div class="flex h-44 items-center justify-center rounded-xl border border-dashed border-slate-300 text-xs text-slate-400">No ${label.charAt(0).toLowerCase()}${label.slice(1)}</div>`;
             return `
-                <article class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm" data-user="${escapeHTML(item.user_id)}">
+                <article class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                     <div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 p-5">
                         <div>
                             <h2 class="text-lg font-bold">${escapeHTML(name)}</h2>
+                            ${email ? `<a href="mailto:${escapeHTML(email)}" class="inline-flex items-center gap-1.5 break-all text-sm font-semibold text-brand-700 hover:underline"><i data-lucide="mail" class="h-4 w-4 shrink-0"></i>${escapeHTML(email)}</a>` : ''}
                             <p class="text-sm text-slate-500">Submitted ${escapeHTML(formatDate(item.submitted_at, true))}${item.reviewed_at ? ` · reviewed ${escapeHTML(formatDate(item.reviewed_at, true))}` : ''}</p>
                         </div>
-                        <span class="rounded-full px-3 py-1 text-xs font-bold ${{ pending: 'bg-amber-100 text-amber-800', verified: 'bg-emerald-100 text-emerald-800', rejected: 'bg-rose-100 text-rose-800' }[item.status]}">${{ pending: 'Under review', verified: 'Verified', rejected: 'Rejected' }[item.status]}</span>
+                        ${{ pending: pill('Under review', TONES.amber), verified: pill('Verified', TONES.green), rejected: pill('Rejected', TONES.red) }[item.status]}
                     </div>
                     <div class="grid grid-cols-1 gap-6 p-5 lg:grid-cols-2">
                         <div class="space-y-4">
@@ -150,12 +424,14 @@
                                 ${aiPanel(item.ai_check)}
                             </section>
                         </div>
-                        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-                            <div>${photo(item.frontUrl, 'Front of ID') || '<p class="text-sm text-rose-700">Front photo missing.</p>'}</div>
+                        <div class="grid grid-cols-1 content-start gap-4 sm:grid-cols-2">
+                            <div>${photo(item.frontUrl, 'Front of ID')}</div>
                             <div>${photo(item.backUrl, 'Back of ID')}</div>
+                            <div>${photo(item.photoUrl, 'Profile photo', 'object-cover')}</div>
+                            <div>${photo(item.signatureUrl, 'Signature')}</div>
                         </div>
                     </div>
-                    <form class="review-form flex flex-col gap-3 border-t border-slate-200 bg-slate-50 p-5" data-user="${escapeHTML(item.user_id)}">
+                    <form class="id-form flex flex-col gap-3 border-t border-slate-200 bg-slate-50 p-5" data-user="${escapeHTML(item.user_id)}">
                         ${item.review_note ? `<p class="text-sm text-slate-600">Current note: ${escapeHTML(item.review_note)}</p>` : ''}
                         <label class="text-sm font-semibold text-slate-700" for="note-${escapeHTML(item.user_id)}">Note to the member <span class="font-normal text-slate-500">(required to reject)</span></label>
                         <textarea id="note-${escapeHTML(item.user_id)}" name="note" rows="2" maxlength="500" placeholder="e.g., The name on your ID does not match. Please upload a clearer photo." class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10"></textarea>
@@ -167,87 +443,396 @@
                 </article>`;
         }
 
-        function render() {
-            for (const tab of document.querySelectorAll('.filter-tab')) {
-                const active = tab.dataset.filter === filter;
-                tab.classList.toggle('bg-brand-600', active);
-                tab.classList.toggle('text-white', active);
-                tab.classList.toggle('bg-white', !active);
-                tab.classList.toggle('border', !active);
-                tab.classList.toggle('border-slate-200', !active);
-                tab.classList.toggle('text-slate-700', !active);
-            }
-            for (const status of ['pending', 'verified', 'rejected']) {
-                const count = submissions.filter(item => item.status === status).length;
-                document.querySelector(`[data-count="${status}"]`).textContent = count ? `(${count})` : '';
-            }
-            const list = submissions.filter(item => item.status === filter);
-            const container = document.getElementById('submissions');
-            container.innerHTML = list.length
-                ? list.map(card).join('')
-                : `<p class="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">Nothing here.</p>`;
-            lucide.createIcons({ root: container });
-        }
-
-        async function loadSubmissions() {
-            const { data, error } = await client
-                .from('identity_verifications')
-                .select('*')
-                .order('submitted_at', { ascending: false });
-            if (error) throw error;
-            const paths = data.flatMap(item => [item.id_front_path, item.id_back_path]).filter(Boolean);
-            const { data: links } = paths.length
-                ? await client.storage.from('identity-documents').createSignedUrls(paths, 60 * 30)
-                : { data: [] };
-            const urlFor = path => links?.find(link => link.path === path)?.signedUrl || '';
-            submissions = data.map(item => ({ ...item, frontUrl: urlFor(item.id_front_path), backUrl: item.id_back_path ? urlFor(item.id_back_path) : '' }));
-            render();
-        }
-
-        document.querySelector('nav[aria-label="Filter by status"]').addEventListener('click', event => {
-            const tab = event.target.closest('[data-filter]');
-            if (!tab) return;
-            filter = tab.dataset.filter;
-            render();
-        });
-
-        document.getElementById('submissions').addEventListener('submit', async event => {
-            event.preventDefault();
-            const form = event.target;
-            const status = event.submitter?.value;
+        async function reviewId(form, status) {
             const note = form.elements.note.value.trim();
             if (status === 'rejected' && !note) {
                 form.elements.note.focus();
                 return showMessage('Write a note telling the member why their ID was rejected.', 'error');
             }
-            for (const button of form.querySelectorAll('button')) button.disabled = true;
+            const item = state.ids.find(entry => entry.user_id === form.dataset.user);
+            if (status === 'verified' && !item?.ai_check?.full_match
+                && !(await showConfirmDialog({ title: 'Not a 100% match', message: 'The automatic check did not find a full match (or could not run). Approve only if you checked the ID photos against the details yourself.', confirmText: 'Approve anyway' }))) return;
+            setFormBusy(form, true);
             const { error } = await client.rpc('review_identity_verification', { p_user_id: form.dataset.user, p_status: status, p_note: note });
             if (error) {
-                for (const button of form.querySelectorAll('button')) button.disabled = false;
-                return showMessage(`The review could not be saved: ${error.message}`, 'error');
+                setFormBusy(form, false);
+                return showMessage(`The review could not be saved: ${explain(error)}`, 'error');
             }
             showMessage(status === 'verified' ? 'Approved. The member is now verified.' : 'Rejected. The member will see your note.', 'success');
-            await loadSubmissions().catch(loadError => showMessage(`Saved, but the list could not refresh: ${loadError.message}`, 'error'));
+            await refresh(loadIds);
+        }
+
+        // ------------------------------------------------------------------ Accounts
+
+        async function loadAccounts() {
+            const { data, error } = await client.rpc('admin_list_accounts');
+            if (error) throw error;
+            state.accounts = data || [];
+        }
+
+        function accountsPanel() {
+            const query = state.search.trim().toLowerCase();
+            const matches = account => !query || [account.display_name, account.email, account.username].some(value => (value || '').toLowerCase().includes(query));
+            const filters = {
+                all: () => true,
+                locked: account => account.locked,
+                banned: account => account.banned,
+                reported: account => account.open_report_count > 0,
+                twostep: account => account.two_step !== 'none'
+            };
+            const count = key => state.accounts.filter(filters[key]).length;
+            const list = state.accounts.filter(filters[state.filters.accounts] || filters.all).filter(matches);
+            return `
+                <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                    ${filterBar('accounts', [['all', 'All', count('all')], ['reported', 'Reported', count('reported')], ['locked', 'Locked', count('locked')], ['banned', 'Banned', count('banned')], ['twostep', 'Two-step login', count('twostep')]])}
+                    <div class="relative lg:w-80">
+                        <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
+                        <input id="account-search" type="search" value="${escapeHTML(state.search)}" placeholder="Search name, email or username" aria-label="Search accounts" class="min-h-11 w-full rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10">
+                    </div>
+                </div>
+                <div class="mt-5 space-y-3">${list.length ? list.map(accountCard).join('') : emptyState('No accounts match.')}</div>`;
+        }
+
+        function accountCard(account) {
+            const badges = [
+                account.is_admin ? pill('Admin', TONES.dark) : '',
+                account.banned ? pill('<i data-lucide="ban" class="h-3.5 w-3.5"></i>Banned', TONES.red) : '',
+                account.locked ? pill('<i data-lucide="lock" class="h-3.5 w-3.5"></i>Locked', TONES.red) : '',
+                { verified: pill('ID verified', TONES.green), pending: pill('ID under review', TONES.amber), rejected: pill('ID rejected', TONES.red), none: pill('Not verified', TONES.slate) }[account.verification_status] || '',
+                { on: pill('Authenticator on', TONES.blue), off: pill('Authenticator off by admin', TONES.amber), none: '' }[account.two_step] || '',
+                account.open_report_count ? pill(`<i data-lucide="flag" class="h-3.5 w-3.5"></i>${plural(Number(account.open_report_count), 'open report')}`, TONES.amber) : ''
+            ].join('');
+            const action = (name, label, icon, tone = 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50') =>
+                `<button type="button" data-account-action="${name}" data-user-id="${escapeHTML(account.id)}" class="inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-bold ${tone}"><i data-lucide="${icon}" class="h-4 w-4"></i>${label}</button>`;
+            const danger = 'border border-rose-300 bg-white text-rose-700 hover:bg-rose-50';
+            const actions = account.is_admin ? '<p class="text-xs text-slate-500">Admin accounts are managed in the database (app_admins).</p>' : [
+                account.locked ? action('unlock', 'Unlock', 'lock-open') : action('lock', 'Lock', 'lock'),
+                account.banned ? action('unban', 'Unban', 'undo-2') : action('ban', 'Ban', 'ban', danger),
+                account.two_step === 'on' ? action('twostep-off', 'Turn off authenticator', 'shield-off') : '',
+                account.two_step === 'off' ? action('twostep-on', 'Turn on authenticator', 'shield-check') : '',
+                action('delete', 'Delete', 'trash-2', danger)
+            ].join('');
+            return `
+                <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+                    <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                        <div class="flex min-w-0 items-start gap-3">
+                            <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-100 text-base font-bold text-brand-700">${escapeHTML((account.display_name || account.email || '?').trim().charAt(0).toUpperCase())}</span>
+                            <div class="min-w-0">
+                                <a href="profile.html?user=${encodeURIComponent(account.id)}" target="_blank" rel="noopener" class="break-words font-bold text-slate-900 hover:text-brand-700 hover:underline">${escapeHTML(account.display_name || 'No name')}</a>
+                                <p class="break-all text-sm text-slate-600">${escapeHTML(account.email)}${account.username ? ` · @${escapeHTML(account.username)}` : ''}</p>
+                                <p class="mt-0.5 text-xs text-slate-500">Joined ${escapeHTML(formatDate(account.created_at, true))} · last sign-in ${escapeHTML(account.last_sign_in_at ? formatDate(account.last_sign_in_at, true) : 'never')} · ${plural(Number(account.listing_count), 'listing')}</p>
+                                <div class="mt-2 flex flex-wrap gap-1.5">${badges}</div>
+                                ${account.moderation_reason && (account.locked || account.banned) ? `<p class="mt-2 text-xs text-slate-600"><span class="font-semibold">Reason:</span> ${escapeHTML(account.moderation_reason)}</p>` : ''}
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap gap-2 lg:max-w-sm lg:justify-end">${actions}</div>
+                    </div>
+                </article>`;
+        }
+
+        // Asks for a reason; resolves to the text, or null when cancelled.
+        function askReason(title, text, confirmText) {
+            const modal = document.getElementById('reason-modal');
+            document.getElementById('reason-title').textContent = title;
+            document.getElementById('reason-text').textContent = text;
+            document.getElementById('reason-confirm').textContent = confirmText;
+            const input = document.getElementById('reason-input');
+            input.value = '';
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            input.focus();
+            return new Promise(resolve => {
+                const finish = value => {
+                    modal.classList.add('hidden');
+                    modal.classList.remove('flex');
+                    form.removeEventListener('submit', onSubmit);
+                    modal.removeEventListener('click', onClick);
+                    modal.removeEventListener('keydown', onKey);
+                    resolve(value);
+                };
+                const form = document.getElementById('reason-form');
+                const onSubmit = event => {
+                    event.preventDefault();
+                    if (!input.value.trim()) {
+                        input.focus();
+                        return;
+                    }
+                    finish(input.value.trim());
+                };
+                const onClick = event => {
+                    if (event.target === modal || event.target.closest('[data-reason-cancel]')) finish(null);
+                };
+                const onKey = event => {
+                    if (event.key === 'Escape') finish(null);
+                };
+                form.addEventListener('submit', onSubmit);
+                modal.addEventListener('click', onClick);
+                modal.addEventListener('keydown', onKey);
+            });
+        }
+
+        async function accountAction(button) {
+            const account = state.accounts.find(item => item.id === button.dataset.userId);
+            if (!account) return;
+            const name = account.display_name || account.email;
+            let call;
+            let done;
+            switch (button.dataset.accountAction) {
+                case 'lock': {
+                    const reason = await askReason(`Lock ${name}?`, 'They are signed out and can\'t sign in until you unlock the account. Their listings stay in the marketplace.', 'Lock account');
+                    if (reason === null) return;
+                    call = () => client.rpc('admin_moderate_account', { p_user_id: account.id, p_action: 'lock', p_reason: reason });
+                    done = 'Account locked. The member was signed out.';
+                    break;
+                }
+                case 'unlock':
+                    call = () => client.rpc('admin_moderate_account', { p_user_id: account.id, p_action: 'unlock', p_reason: '' });
+                    done = account.banned ? 'Unlocked, but the account is still banned.' : 'Account unlocked. The member can sign in again.';
+                    break;
+                case 'ban': {
+                    const reason = await askReason(`Ban ${name}?`, 'They are signed out, can\'t sign in, and all their listings are hidden from the marketplace.', 'Ban account');
+                    if (reason === null) return;
+                    call = () => client.rpc('admin_moderate_account', { p_user_id: account.id, p_action: 'ban', p_reason: reason });
+                    done = 'Account banned. Their listings are hidden.';
+                    break;
+                }
+                case 'unban':
+                    call = () => client.rpc('admin_moderate_account', { p_user_id: account.id, p_action: 'unban', p_reason: '' });
+                    done = account.locked ? 'Unbanned, but the account is still locked.' : 'Account unbanned. Their listings are visible again.';
+                    break;
+                case 'twostep-off':
+                    if (!(await showConfirmDialog({ title: 'Turn off the authenticator?', message: `${name} will sign in with only their password. You can turn the same authenticator app back on later.`, confirmText: 'Turn off', tone: 'danger' }))) return;
+                    call = () => client.rpc('admin_set_two_step', { p_user_id: account.id, p_on: false });
+                    done = 'Authenticator turned off. The member was notified.';
+                    break;
+                case 'twostep-on':
+                    call = () => client.rpc('admin_set_two_step', { p_user_id: account.id, p_on: true });
+                    done = 'Authenticator turned back on. Sign-ins need its code again.';
+                    break;
+                case 'delete':
+                    if (!(await showConfirmDialog({ title: `Delete ${name}?`, message: 'This permanently deletes the account and its listings, rentals, chats, reviews and verification. It can\'t be undone.', confirmText: 'Delete account', tone: 'danger' }))) return;
+                    call = () => client.rpc('admin_delete_account', { p_user_id: account.id });
+                    done = 'Account deleted.';
+                    break;
+                default:
+                    return;
+            }
+            button.disabled = true;
+            const { error } = await call();
+            if (error) {
+                button.disabled = false;
+                return showMessage(`That did not work: ${explain(error)}`, 'error');
+            }
+            showMessage(done, 'success');
+            await refresh(loadAccounts, loadListings);
+        }
+
+        // ------------------------------------------------------------------ Reports
+
+        async function loadReports() {
+            const { data, error } = await client
+                .from('reports')
+                .select('*, reporter:profiles!reports_reporter_id_fkey(display_name), reported:profiles!reports_reported_user_id_fkey(display_name), listing:listings!reports_listing_id_fkey(id, name, image_url, image_urls, approval_status)')
+                .order('created_at', { ascending: false })
+                .limit(500);
+            if (error) throw error;
+            state.reports = data || [];
+        }
+
+        function reportsPanel() {
+            const open = state.reports.filter(item => item.status === 'open');
+            const list = state.filters.reports === 'open' ? open : state.reports.filter(item => item.status !== 'open');
+            return `
+                ${filterBar('reports', [['open', 'Open', open.length], ['resolved', 'Resolved', state.reports.length - open.length]])}
+                <div class="mt-5 space-y-4">${list.length ? list.map(reportCard).join('') : emptyState(state.filters.reports === 'open' ? 'No open reports.' : 'No resolved reports yet.')}</div>`;
+        }
+
+        function reportCard(report) {
+            const isListing = report.target_type === 'listing';
+            const sameTarget = state.reports.filter(item => item.status === 'open' && item.id !== report.id
+                && (isListing ? item.listing_id === report.listing_id : item.reported_user_id === report.reported_user_id)).length;
+            const cover = report.listing ? (report.listing.image_urls?.[0] || report.listing.image_url) : '';
+            const account = state.accounts.find(item => item.id === report.reported_user_id);
+            const target = isListing ? `
+                <div class="flex items-center gap-3">
+                    <span class="h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-slate-100">${cover && /^https:\/\//i.test(cover) ? `<img src="${escapeHTML(cover)}" alt="" class="h-full w-full object-cover">` : ''}</span>
+                    <div class="min-w-0">
+                        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Listing</p>
+                        ${report.listing
+                            ? `<a href="index.html?listing=${encodeURIComponent(report.listing.id)}" target="_blank" rel="noopener" class="break-words font-bold text-slate-900 hover:text-brand-700 hover:underline">${escapeHTML(report.listing.name)}</a>
+                               ${report.listing.approval_status !== 'approved' ? ` ${pill(escapeHTML({ pending: 'Waiting for review', rejected: 'Declined', removed: 'Removed' }[report.listing.approval_status] || report.listing.approval_status), TONES.red)}` : ''}`
+                            : `<p class="font-bold text-slate-900">${escapeHTML(report.listing_name || 'Deleted listing')} <span class="text-xs font-normal text-slate-500">(deleted)</span></p>`}
+                        <p class="text-sm text-slate-600">Owner: ${report.reported_user_id ? `<a href="profile.html?user=${encodeURIComponent(report.reported_user_id)}" target="_blank" rel="noopener" class="font-semibold text-brand-700 hover:underline">${escapeHTML(report.reported?.display_name || 'Member')}</a>` : 'deleted account'}</p>
+                    </div>
+                </div>` : `
+                <div>
+                    <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Member</p>
+                    ${report.reported_user_id
+                        ? `<a href="profile.html?user=${encodeURIComponent(report.reported_user_id)}" target="_blank" rel="noopener" class="font-bold text-slate-900 hover:text-brand-700 hover:underline">${escapeHTML(report.reported?.display_name || 'Member')}</a>`
+                        : '<p class="font-bold text-slate-900">Deleted account</p>'}
+                </div>`;
+            const outcome = { dismissed: 'Dismissed', listing_removed: 'Listing removed', account_banned: 'Account banned' }[report.action] || '';
+            return `
+                <article class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                    <div class="flex flex-wrap items-start justify-between gap-3 p-5">
+                        <div class="min-w-0 flex-1 space-y-3">
+                            <div class="flex flex-wrap items-center gap-2">
+                                ${pill(`<i data-lucide="${isListing ? 'package' : 'user-round'}" class="h-3.5 w-3.5"></i>${isListing ? 'Listing report' : 'Member report'}`, TONES.slate)}
+                                ${pill(escapeHTML(REPORT_REASONS[report.reason] || report.reason), TONES.amber)}
+                                ${sameTarget ? pill(`+${plural(sameTarget, 'other open report')}`, TONES.red) : ''}
+                                ${account?.banned ? pill('Account banned', TONES.red) : ''}
+                            </div>
+                            ${target}
+                            ${report.details ? `<blockquote class="rounded-xl bg-slate-50 p-3 text-sm text-slate-700">${escapeHTML(report.details)}</blockquote>` : '<p class="text-sm text-slate-500">No details given.</p>'}
+                            <p class="text-xs text-slate-500">Reported by ${escapeHTML(report.reporter?.display_name || 'a member')} · ${escapeHTML(formatDate(report.created_at, true))}</p>
+                            ${report.status !== 'open' ? `<p class="text-sm text-slate-700"><span class="font-semibold">${escapeHTML(outcome)}</span> · ${escapeHTML(formatDate(report.resolved_at, true))}${report.admin_note ? ` · ${escapeHTML(report.admin_note)}` : ''}</p>` : ''}
+                        </div>
+                    </div>
+                    ${report.status === 'open' ? `
+                        <form class="report-form flex flex-col gap-3 border-t border-slate-200 bg-slate-50 p-5" data-report-id="${escapeHTML(report.id)}">
+                            <label class="text-sm font-semibold text-slate-700" for="report-note-${escapeHTML(report.id)}">Note <span class="font-normal text-slate-500">(optional; sent to the owner when a listing is removed)</span></label>
+                            <textarea id="report-note-${escapeHTML(report.id)}" name="note" rows="2" maxlength="500" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10"></textarea>
+                            <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                                <button type="submit" value="dismiss" class="min-h-11 rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-700 hover:bg-slate-100">Dismiss</button>
+                                ${isListing && report.listing && report.listing.approval_status !== 'removed' ? '<button type="submit" value="remove_listing" class="min-h-11 rounded-xl border border-rose-300 bg-white px-4 text-sm font-bold text-rose-700 hover:bg-rose-50">Remove listing</button>' : ''}
+                                ${report.reported_user_id && !account?.banned && !account?.is_admin ? `<button type="submit" value="ban_user" class="min-h-11 rounded-xl bg-rose-600 px-4 text-sm font-bold text-white hover:bg-rose-700">Ban ${isListing ? 'owner' : 'account'}</button>` : ''}
+                            </div>
+                        </form>` : ''}
+                </article>`;
+        }
+
+        async function resolveReport(form, action) {
+            const report = state.reports.find(item => item.id === form.dataset.reportId);
+            if (action === 'ban_user') {
+                const name = report?.reported?.display_name || 'this member';
+                if (!(await showConfirmDialog({ title: `Ban ${name}?`, message: 'They are signed out, can\'t sign in, and all their listings are hidden. Other open reports about them are closed too.', confirmText: 'Ban account', tone: 'danger' }))) return;
+            }
+            setFormBusy(form, true);
+            const { error } = await client.rpc('admin_resolve_report', { p_report_id: form.dataset.reportId, p_action: action, p_note: form.elements.note.value.trim() });
+            if (error) {
+                setFormBusy(form, false);
+                return showMessage(`The report could not be resolved: ${explain(error)}`, 'error');
+            }
+            showMessage({ dismiss: 'Report dismissed. The reporter was notified.', remove_listing: 'Listing removed. The owner and the reporters were notified.', ban_user: 'Account banned. The reporters were notified.' }[action], 'success');
+            await refresh(loadReports, loadAccounts, loadListings);
+        }
+
+        // ------------------------------------------------------------------ Shared
+
+        function setFormBusy(form, busy) {
+            for (const button of form.querySelectorAll('button')) button.disabled = busy;
+        }
+
+        async function refresh(...loaders) {
+            try {
+                await Promise.all(loaders.map(load => load()));
+            } catch (error) {
+                showMessage(`Saved, but the list could not refresh: ${explain(error)}`, 'error');
+            }
+            render();
+        }
+
+        // Live updates: other admins' decisions, new listings, ID submissions, reports, sign-ups, locks and bans.
+        // Each change reloads only its section (debounced). A check every minute catches anything realtime
+        // does not cover, such as authenticator changes and sign-in times.
+        const liveTimers = {};
+        function reloadLive(key, loader) {
+            clearTimeout(liveTimers[key]);
+            liveTimers[key] = setTimeout(async () => {
+                try {
+                    await loader();
+                    render();
+                } catch (error) {
+                    console.warn(`Live update of ${key} failed:`, error.message);
+                }
+            }, 500);
+        }
+
+        function subscribeLive() {
+            const on = (channel, table, key, loader) =>
+                channel.on('postgres_changes', { event: '*', schema: 'public', table }, () => reloadLive(key, loader));
+            let channel = client.channel('admin-live');
+            channel = on(channel, 'listings', 'listings', loadListings);
+            channel = on(channel, 'identity_verifications', 'ids', loadIds);
+            channel = on(channel, 'reports', 'reports', loadReports);
+            channel = on(channel, 'profiles', 'accounts', loadAccounts);
+            channel = on(channel, 'account_moderation', 'accounts', loadAccounts);
+            channel.subscribe();
+            const reloadAll = () => {
+                reloadLive('listings', loadListings);
+                reloadLive('ids', loadIds);
+                reloadLive('reports', loadReports);
+                reloadLive('accounts', loadAccounts);
+            };
+            window.addEventListener('focus', reloadAll);
+            setInterval(() => {
+                if (document.visibilityState === 'visible') reloadAll();
+            }, 60000);
+        }
+
+        document.getElementById('admin-tabs').addEventListener('click', event => {
+            const tab = event.target.closest('[data-tab]');
+            if (tab) setTab(tab.dataset.tab);
+        });
+
+        document.getElementById('admin-content').addEventListener('click', event => {
+            const filter = event.target.closest('[data-filter]');
+            if (filter) {
+                state.filters[state.tab] = filter.dataset.filter;
+                render();
+                return;
+            }
+            const action = event.target.closest('[data-account-action]');
+            if (action) accountAction(action);
+        });
+
+        document.getElementById('admin-content').addEventListener('input', event => {
+            if (event.target.id !== 'account-search') return;
+            state.search = event.target.value;
+            render();
+        });
+
+        document.getElementById('admin-content').addEventListener('submit', event => {
+            event.preventDefault();
+            const form = event.target;
+            const value = event.submitter?.value;
+            if (!value) return;
+            if (form.classList.contains('listing-form')) reviewListing(form, value);
+            else if (form.classList.contains('id-form')) reviewId(form, value);
+            else if (form.classList.contains('report-form')) resolveReport(form, value);
+        });
+
+        document.getElementById('admin-sign-out').addEventListener('click', async () => {
+            await client.auth.signOut();
+            window.location.replace('login.html');
         });
 
         (async () => {
             lucide.createIcons();
             const { data: { session } } = await client.auth.getSession();
             if (!session) {
-                showMessage('Sign in with an admin account to review IDs.', 'info');
+                showMessage('Sign in with an admin account to open the dashboard.', 'info');
                 document.getElementById('admin-message').insertAdjacentHTML('beforeend', ' <a href="login.html" class="font-bold text-brand-700 underline">Sign in</a>');
                 return;
             }
             if (!(await window.rentHubTwoStepCheck)) return;
             const { data: isAdmin, error } = await client.rpc('is_admin');
-            if (error) return showMessage(`Admin access could not be checked: ${error.message}. Run the latest supabase-schema.sql.`, 'error');
-            if (!isAdmin) return showMessage('This account is not a RentHub admin.', 'error');
+            if (error) return showMessage(`Admin access could not be checked: ${explain(error)}`, 'error');
+            if (!isAdmin) return showMessage('This account is not a RentHub admin. Sign in with your admin email and password.', 'error');
+
+            state.me = session.user;
+            document.getElementById('admin-email').textContent = session.user.email || '';
+            document.getElementById('admin-account').classList.remove('hidden');
+            document.getElementById('admin-account').classList.add('flex');
             document.getElementById('admin-content').classList.remove('hidden');
-            try {
-                await loadSubmissions();
-            } catch (loadError) {
-                showMessage(`Submissions could not be loaded: ${loadError.message}`, 'error');
-            }
+            lucide.createIcons();
+
+            const results = await Promise.allSettled([loadListings(), loadIds(), loadAccounts(), loadReports()]);
+            const names = ['Listings', 'ID verifications', 'Accounts', 'Reports'];
+            const failed = results.map((result, index) => result.status === 'rejected' ? `${names[index]}: ${explain(result.reason)}` : '').filter(Boolean);
+            if (failed.length) showMessage(`Some sections could not load. ${failed.join(' ')}`, 'error');
+            setTab(location.hash.slice(1));
+            subscribeLive();
         })();
     </script>
 </body>

@@ -2,6 +2,7 @@
 // member is. Sections:
 //   Personal Details   – first, middle and last name, birthday
 //   Login and Security – username, contact information (email and mobile number), password, two-step login
+//   Notifications      – activity notifications (the bell) and rental request emails
 //   Manage Account     – delete the account
 //   Language
 // Names, birthday and mobile number are kept in account_details, which only the member can read.
@@ -14,10 +15,11 @@
 //     onNameSaved,        // called with the new display name after the name is saved
 //     onDetailsSaved,     // called with the saved name/birthday/mobile details (they also update identity verification)
 //     onSignInRequired,   // called with a reason when a signed-out visitor picks a members-only section
-//     returnFocus         // element to focus when the dialog closes
+//     returnFocus,        // element to focus when the dialog closes
+//     section             // optional: the section to open, e.g. 'notifications'
 // })
 (function () {
-    const SECTIONS = ['personal', 'security', 'account', 'language'];
+    const SECTIONS = ['personal', 'security', 'notifications', 'account', 'language'];
     const PHONE_PATTERN = /^(\+639|09)[0-9]{9}$/;
     const inputClass = 'min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10';
     const labelClass = 'mb-1.5 block text-sm font-semibold text-slate-700';
@@ -43,6 +45,21 @@
                 </span>
                 <i data-lucide="chevron-right" class="h-5 w-5 shrink-0 text-slate-400"></i>
             </button>`;
+    }
+
+    // An on/off switch for a notification setting.
+    function switchRow(key, label, hint) {
+        return `
+            <div class="flex items-center gap-4 px-4 py-4 sm:px-5">
+                <span class="min-w-0 flex-1">
+                    <span id="settings-notify-${key}-label" class="block text-sm font-semibold text-slate-900">${label}</span>
+                    <span class="mt-0.5 block text-sm text-slate-500">${hint}</span>
+                </span>
+                <button type="button" role="switch" aria-checked="true" aria-labelledby="settings-notify-${key}-label" data-notify-pref="${key}"
+                    class="group relative inline-flex h-7 w-12 shrink-0 items-center rounded-full bg-slate-300 transition-colors aria-checked:bg-brand-600 disabled:opacity-60">
+                    <span class="absolute left-0.5 h-6 w-6 rounded-full shadow transition-transform group-aria-checked:translate-x-5" style="background:#fff"></span>
+                </button>
+            </div>`;
     }
 
     // The form for one item, hidden until its row is pressed.
@@ -83,6 +100,7 @@
                     <nav id="settings-nav" class="flex flex-col gap-2 p-4 sm:flex sm:border-r sm:border-slate-200" role="tablist" aria-label="Settings sections">
                         <button id="settings-tab-personal" type="button" role="tab" aria-controls="settings-panel-personal" data-settings-tab="personal" class="${tabClass}"><i data-lucide="user-round" class="h-5 w-5 shrink-0 sm:hidden"></i><span class="flex-1">Personal Details</span><i data-lucide="chevron-right" class="h-5 w-5 shrink-0 text-slate-400 sm:hidden"></i></button>
                         <button id="settings-tab-security" type="button" role="tab" aria-controls="settings-panel-security" data-settings-tab="security" class="${tabClass}"><i data-lucide="shield-check" class="h-5 w-5 shrink-0 sm:hidden"></i><span class="flex-1">Login and Security</span><i data-lucide="chevron-right" class="h-5 w-5 shrink-0 text-slate-400 sm:hidden"></i></button>
+                        <button id="settings-tab-notifications" type="button" role="tab" aria-controls="settings-panel-notifications" data-settings-tab="notifications" class="${tabClass}"><i data-lucide="bell" class="h-5 w-5 shrink-0 sm:hidden"></i><span class="flex-1">Notifications</span><i data-lucide="chevron-right" class="h-5 w-5 shrink-0 text-slate-400 sm:hidden"></i></button>
                         <button id="settings-tab-account" type="button" role="tab" aria-controls="settings-panel-account" data-settings-tab="account" class="${tabClass}"><i data-lucide="user-cog" class="h-5 w-5 shrink-0 sm:hidden"></i><span class="flex-1">Manage Account</span><i data-lucide="chevron-right" class="h-5 w-5 shrink-0 text-slate-400 sm:hidden"></i></button>
                         <button id="settings-tab-language" type="button" role="tab" aria-controls="settings-panel-language" data-settings-tab="language" class="${tabClass}"><i data-lucide="languages" class="h-5 w-5 shrink-0 sm:hidden"></i><span class="flex-1">Language</span><i data-lucide="chevron-right" class="h-5 w-5 shrink-0 text-slate-400 sm:hidden"></i></button>
                     </nav>
@@ -153,6 +171,15 @@
                                     <label for="settings-confirm-password" class="${labelClass}">Confirm new password</label>
                                     <input id="settings-confirm-password" type="password" required minlength="8" autocomplete="new-password" class="${inputClass}">
                                 </div>`, 'Update password')}
+                        </section>
+
+                        <section id="settings-panel-notifications" class="hidden" role="tabpanel" aria-labelledby="settings-tab-notifications">
+                            <h3 class="text-lg font-bold text-slate-900">Notifications</h3>
+                            <p class="mt-1 text-sm text-slate-500">Choose what RentHub tells you about.</p>
+                            <div class="${listClass}">
+                                ${switchRow('activity', 'Activity notifications', 'Show every activity in the bell: rental requests and replies, chats, reviews of your listings and ID, and reports.')}
+                                ${switchRow('rental_emails', 'Rental request emails', 'Email me when someone asks to rent my item, and when an owner approves my request.')}
+                            </div>
                         </section>
 
                         <section id="settings-panel-account" class="hidden" role="tabpanel" aria-labelledby="settings-tab-account">
@@ -239,6 +266,8 @@
             if (back) closeEditor(back.closest('[data-settings-editor]').dataset.settingsEditor);
             if (event.target.closest('#settings-contact')) handleContactClick(event);
             if (event.target.closest('#settings-twostep')) handleTwoStepClick(event);
+            const notifySwitch = event.target.closest('[data-notify-pref]');
+            if (notifySwitch) toggleNotificationPref(notifySwitch.dataset.notifyPref);
         });
         for (const key of ['first', 'middle', 'last']) $(`settings-edit-${key}`).addEventListener('submit', event => saveName(event, key));
         $('settings-edit-birthday').addEventListener('submit', saveBirthday);
@@ -294,8 +323,9 @@
         options = nextOptions;
         $('settings-language').value = window.rentHubI18n?.getLanguage?.() || 'en';
         $('settings-status').classList.add('hidden');
-        setTab(options.user ? 'personal' : 'language');
-        showMobileView('menu', false);
+        const section = options.user && SECTIONS.includes(options.section) ? options.section : null;
+        setTab(section || (options.user ? 'personal' : 'language'));
+        showMobileView(section ? 'panel' : 'menu', false);
 
         const modal = $('settings-modal');
         modal.classList.remove('hidden');
@@ -306,9 +336,55 @@
             fillDetails(defaultsFromName(options.displayName));
             loadDetails();
             loadTwoStep();
+            loadNotificationPrefs();
         }
         if (mobileQuery.matches) $('settings-tab-personal').focus();
         else (options.user ? $('settings-row-first') : $('settings-language')).focus();
+    }
+
+    // --- Notifications ---
+    let notifyPrefs = { activity: true, rental_emails: true };
+
+    function renderNotificationPrefs(disabled = false) {
+        for (const button of document.querySelectorAll('[data-notify-pref]')) {
+            button.setAttribute('aria-checked', String(notifyPrefs[button.dataset.notifyPref] !== false));
+            button.disabled = disabled;
+        }
+    }
+
+    async function loadNotificationPrefs() {
+        notifyPrefs = { activity: true, rental_emails: true };
+        renderNotificationPrefs(true);
+        const { data, error } = await options.client
+            .from('notification_preferences')
+            .select('activity, rental_emails')
+            .eq('user_id', options.user.id)
+            .maybeSingle();
+        if (error) {
+            renderNotificationPrefs(true);
+            return;
+        }
+        notifyPrefs = { activity: data?.activity ?? true, rental_emails: data?.rental_emails ?? true };
+        renderNotificationPrefs();
+    }
+
+    async function toggleNotificationPref(key) {
+        if (!options.user || !(key in notifyPrefs)) return;
+        const previous = { ...notifyPrefs };
+        notifyPrefs = { ...notifyPrefs, [key]: !notifyPrefs[key] };
+        renderNotificationPrefs(true);
+        const { error } = await options.client
+            .from('notification_preferences')
+            .upsert({ user_id: options.user.id, ...notifyPrefs, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+        if (error) {
+            notifyPrefs = previous;
+            renderNotificationPrefs();
+            showStatus(`Your notification settings could not be saved: ${error.message}`, false);
+            return;
+        }
+        renderNotificationPrefs();
+        const label = key === 'activity' ? 'Activity notifications' : 'Rental request emails';
+        showStatus(`${label} turned ${notifyPrefs[key] ? 'on' : 'off'}.`, true);
     }
 
     // --- Rows and editors ---
@@ -395,7 +471,7 @@
 
     function setTab(active) {
         if (!options.user && active !== 'language') {
-            const reasons = { personal: 'edit your personal details', security: 'change your login details', account: 'manage your account' };
+            const reasons = { personal: 'edit your personal details', security: 'change your login details', notifications: 'change your notifications', account: 'manage your account' };
             options.onSignInRequired?.(reasons[active]);
             return false;
         }
