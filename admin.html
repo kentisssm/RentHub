@@ -496,6 +496,9 @@
             const { data, error } = await client.rpc('admin_list_accounts');
             if (error) throw error;
             state.accounts = data || [];
+            // Only the super admin gets the co-admin buttons (the database checks it again). Read from the
+            // list each time, so a role change shows without reloading the page.
+            state.isSuperAdmin = state.accounts.some(account => account.id === state.me?.id && account.admin_role === 'super_admin');
         }
 
         function accountsPanel() {
@@ -877,8 +880,6 @@
             if (!isAdmin) return showMessage('This account is not a RentHub admin. Sign in with your admin email and password.', 'error');
 
             state.me = session.user;
-            // Only the super admin gets the co-admin buttons (the database checks it again).
-            state.isSuperAdmin = (await client.rpc('is_super_admin')).data === true;
             document.getElementById('admin-email').textContent = session.user.email || '';
             document.getElementById('admin-account').classList.remove('hidden');
             document.getElementById('admin-account').classList.add('flex');
