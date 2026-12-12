@@ -628,10 +628,13 @@
             })[character]);
         }
 
-        function showStatus(message) {
+        function showStatus(message, success = false) {
             const status = document.getElementById('status-message');
             status.textContent = message;
             status.classList.remove('hidden');
+            for (const name of ['border-rose-200', 'bg-rose-50', 'text-rose-800']) status.classList.toggle(name, !success);
+            for (const name of ['border-emerald-200', 'bg-emerald-50', 'text-emerald-800']) status.classList.toggle(name, success);
+            if (success) status.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         }
 
         function showEditStatus(message) {
@@ -736,17 +739,58 @@
             if (!status || status === 'approved') return '';
             const notices = {
                 pending: ['hourglass', 'border-amber-200 bg-amber-50 text-amber-900', 'Waiting for review', 'A RentHub admin checks new listings before they appear in the marketplace.'],
-                rejected: ['circle-x', 'border-rose-200 bg-rose-50 text-rose-900', 'Not approved', 'Edit the listing to fix it and send it for review again.'],
-                removed: ['ban', 'border-rose-200 bg-rose-50 text-rose-900', 'Removed by RentHub', 'This listing is hidden from the marketplace.']
+                rejected: ['circle-x', 'border-rose-200 bg-rose-50 text-rose-900', 'Not approved', 'Fix what the reason says (Edit), then resubmit it. A RentHub admin reviews it again.'],
+                removed: ['ban', 'border-rose-200 bg-rose-50 text-rose-900', 'Removed by RentHub', 'It is hidden from the marketplace. Fix it (Edit), then resubmit it for review.']
             };
             const [icon, tone, title, hint] = notices[status] || notices.pending;
+            const own = myListings?.some?.(item => item.id === listing.id);
+            const canResubmit = own && (status === 'rejected' || status === 'removed');
             return `
                 <div class="mt-3 rounded-xl border px-3 py-2.5 text-xs ${tone}">
                     <p class="flex items-center gap-1.5 font-bold"><i data-lucide="${icon}" class="h-4 w-4"></i>${title}</p>
-                    ${listing.approval_note ? `<p class="mt-1">Reason: ${escapeHTML(listing.approval_note)}</p>` : ''}
+                    ${status !== 'pending' && listing.approval_note ? `<p class="mt-1">Reason: ${escapeHTML(listing.approval_note)}</p>` : ''}
                     <p class="mt-1 opacity-80">${hint}</p>
+                    ${canResubmit ? `
+                        <button type="button" data-resubmit-listing="${escapeHTML(listing.id)}" class="mt-2.5 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-brand-600 px-3 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-60">
+                            <i data-lucide="send" class="h-4 w-4"></i><span>Resubmit for review</span>
+                        </button>` : ''}
                 </div>`;
         }
+
+        // Sends a declined or removed listing back to the admins for another review.
+        async function resubmitListing(button) {
+            if (window.rentHubLock?.guard()) return;
+            const listingId = button.dataset.resubmitListing;
+            const label = button.querySelector('span');
+            button.disabled = true;
+            label.textContent = 'Resubmitting…';
+            try {
+                const { data, error } = await supabaseClient
+                    .from('listings')
+                    .update({ approval_status: 'pending' })
+                    .eq('id', listingId)
+                    .eq('owner_id', currentUserId)
+                    .select('approval_status')
+                    .maybeSingle();
+                if (error) throw error;
+                if (data?.approval_status !== 'pending') {
+                    throw new Error('Resubmitting is not set up yet. Run the latest supabase-schema.sql, or edit the listing to send it for review.');
+                }
+                window.rentHubNotifications?.sendEmails(); // emails the admins
+                const listing = myListings.find(item => item.id === listingId);
+                if (listing) listing.approval_status = 'pending';
+                renderListings(myListings);
+                showStatus('Resubmitted. A RentHub admin will review your listing again; you get a notification when it is done.', true);
+            } catch (error) {
+                button.disabled = false;
+                label.textContent = 'Resubmit for review';
+                showStatus(`Your listing could not be resubmitted: ${error.message}`);
+            }
+        }
+        document.addEventListener('click', event => {
+            const button = event.target.closest('[data-resubmit-listing]');
+            if (button && !button.disabled) resubmitListing(button);
+        });
 
         function listingCardHTML(listing, actions) {
             const photoUrls = window.rentHubPhotos.listingPhotoUrls(listing);

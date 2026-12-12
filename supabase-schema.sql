@@ -1787,14 +1787,19 @@ begin
         new.approval_reviewed_at := null;
         return new;
     end if;
+    -- Owners can't approve their own listings. The one change they may ask for: send a declined or
+    -- removed listing back for review ("Resubmit for review", or editing it). An admin then decides again.
+    if old.approval_status in ('rejected', 'removed')
+        and (new.approval_status = 'pending'
+            or (new.name, new.category, new.description, new.location, new.price_php, new.deposit_php, new.image_urls)
+                is distinct from (old.name, old.category, old.description, old.location, old.price_php, old.deposit_php, old.image_urls)) then
+        new.approval_status := 'pending';
+        new.approval_reviewed_at := old.approval_reviewed_at;
+        return new; -- the admin's last note stays visible to the admin reviewing it again
+    end if;
     new.approval_status := old.approval_status;
     new.approval_note := old.approval_note;
     new.approval_reviewed_at := old.approval_reviewed_at;
-    if old.approval_status = 'rejected'
-        and (new.name, new.category, new.description, new.location, new.price_php, new.deposit_php, new.image_urls)
-            is distinct from (old.name, old.category, old.description, old.location, old.price_php, old.deposit_php, old.image_urls) then
-        new.approval_status := 'pending';
-    end if;
     return new;
 end;
 $$;
@@ -2752,16 +2757,22 @@ set search_path = ''
 as $$
 declare
     owner_name text;
+    action text := 'posted';
 begin
-    if new.approval_status <> 'pending' or (tg_op = 'UPDATE' and old.approval_status = 'pending') then
+    if new.approval_status <> 'pending' then
         return new;
+    end if;
+    if tg_op = 'UPDATE' then
+        if old.approval_status = 'pending' then
+            return new;
+        end if;
+        action := format('resubmitted (it was %s)', case when old.approval_status = 'removed' then 'removed' else 'declined' end);
     end if;
     select display_name into owner_name from public.profiles where id = new.owner_id;
     perform public.notify_admins(new.owner_id, 'admin_listing',
-        case when tg_op = 'INSERT' then 'New listing to review' else 'Listing sent back for review' end,
+        case when tg_op = 'INSERT' then 'New listing to review' else 'Listing resubmitted for review' end,
         format('%s %s "%s" (%s, %s a day). Approve or decline it in the admin dashboard.',
-            coalesce(owner_name, 'A member'),
-            case when tg_op = 'INSERT' then 'posted' else 'edited' end,
+            coalesce(owner_name, 'A member'), action,
             new.name, new.category, public.peso(new.price_php)),
         'admin.html#listings');
     return new;

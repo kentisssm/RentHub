@@ -267,7 +267,9 @@
                                 <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Description</p>
                                 <p class="mt-1 whitespace-pre-line break-words text-sm text-slate-700">${escapeHTML(item.description)}</p>
                             </div>
-                            ${item.approval_note ? `<p class="rounded-xl bg-slate-50 p-3 text-sm text-slate-700"><span class="font-semibold">Note to owner:</span> ${escapeHTML(item.approval_note)}</p>` : ''}
+                            ${item.approval_status === 'pending' && item.approval_reviewed_at
+                                ? `<p class="flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900"><i data-lucide="rotate-ccw" class="mt-0.5 h-4 w-4 shrink-0"></i><span><span class="font-semibold">Resubmitted.</span> It was declined or removed before${item.approval_note ? `. Your earlier note: ${escapeHTML(item.approval_note)}` : '.'}</span></p>`
+                                : item.approval_note ? `<p class="rounded-xl bg-slate-50 p-3 text-sm text-slate-700"><span class="font-semibold">Note to owner:</span> ${escapeHTML(item.approval_note)}</p>` : ''}
                         </div>
                         <div class="grid grid-cols-3 gap-2 self-start sm:grid-cols-4">
                             ${photos.length ? photos.map((url, index) => `
