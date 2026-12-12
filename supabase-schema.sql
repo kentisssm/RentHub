@@ -1331,9 +1331,6 @@ begin
     if p_status not in ('verified', 'rejected') then
         raise exception 'Choose approve or reject.';
     end if;
-    if p_status = 'rejected' and coalesce(btrim(p_note), '') = '' then
-        raise exception 'Give the member a reason for the rejection.';
-    end if;
     update public.identity_verifications
     set status = p_status,
         review_note = left(coalesce(btrim(p_note), ''), 500)
@@ -2449,12 +2446,9 @@ begin
     if p_status not in ('approved', 'rejected', 'removed') then
         raise exception 'Choose approve, decline or remove.';
     end if;
-    if p_status <> 'approved' and coalesce(btrim(p_note), '') = '' then
-        raise exception 'Tell the owner why.';
-    end if;
     update public.listings
     set approval_status = p_status,
-        approval_note = case when p_status = 'approved' then '' else left(btrim(p_note), 500) end,
+        approval_note = case when p_status = 'approved' then '' else left(coalesce(btrim(p_note), ''), 500) end,
         approval_reviewed_at = now()
     where id = p_listing_id;
     if not found then

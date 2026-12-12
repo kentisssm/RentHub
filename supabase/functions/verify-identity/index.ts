@@ -10,7 +10,14 @@
 // ID number, birth date and address are all 100%, and the hard checks pass: a real ID, the chosen ID type,
 // not expired, no signs of tampering. Anything less is listed for the admin under "review_reasons".
 //
-// Secrets: GEMINI_API_KEY (from Google AI Studio). Optional: GEMINI_MODEL (default gemini-flash-latest).
+// Admins can run the check again for a pending submission (admin.html > ID verification > Run check again):
+// POST { "user_id": "<member id>" } with an admin's session.
+//
+// Speed: Gemini's "thinking" is turned off, and when the main model is slow or busy (no answer within
+// 60 seconds, or overloaded) it asks the lighter fallback model instead.
+//
+// Secrets: GEMINI_API_KEY (from Google AI Studio). Optional: GEMINI_MODEL (default gemini-flash-latest),
+// GEMINI_FALLBACK_MODEL (default gemini-flash-lite-latest; set to "none" to turn the fallback off).
 // SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase.
 
 import { createClient } from 'jsr:@supabase/supabase-js@2';
@@ -106,34 +113,48 @@ Deno.serve(async request => {
         if (!user) return reply({ error: 'Sign in again to verify your identity.' }, 401);
 
         const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
+        const input = await request.json().catch(() => ({}));
+        // An admin re-running the check for a member.
+        let memberId = user.id;
+        let rerun = false;
+        if (typeof input?.user_id === 'string' && input.user_id !== user.id) {
+            const { data: isAdmin } = await admin.from('app_admins').select('user_id').eq('user_id', user.id).maybeSingle();
+            if (!isAdmin) return reply({ error: 'Only RentHub admins can run the check for another member.' }, 403);
+            memberId = input.user_id;
+            rerun = true;
+        }
         const { data: row, error: rowError } = await admin
             .from('identity_verifications')
             .select('*')
-            .eq('user_id', user.id)
+            .eq('user_id', memberId)
             .maybeSingle();
         if (rowError) throw rowError;
         if (!row) return reply({ error: 'Submit your identity verification first.' }, 400);
-        // Only new submissions are checked, once each. A check stuck "checking" for over 2 minutes
-        // (the worker was stopped) may run again.
-        const stuck = row.ai_check?.state === 'checking' && row.ai_checked_at && Date.now() - Date.parse(row.ai_checked_at) > 120000;
-        if (row.status !== 'pending' || (!stuck && row.ai_checked_at && row.ai_checked_at >= row.submitted_at)) {
-            return reply({ status: row.status, checking: row.status === 'pending' && row.ai_check?.state === 'checking' });
-        }
+        if (row.status !== 'pending') return reply({ status: row.status, checking: false });
+        // New submissions are checked once each. A check stuck "checking" for over 3 minutes (the worker
+        // was stopped) may run again, and an admin may run it again unless it is running right now.
+        const checking = row.ai_check?.state === 'checking';
+        const stuck = checking && row.ai_checked_at && Date.now() - Date.parse(row.ai_checked_at) > 180000;
+        const alreadyChecked = row.ai_checked_at && row.ai_checked_at >= row.submitted_at;
+        if (checking && !stuck) return reply({ status: 'pending', checking: true });
+        if (alreadyChecked && !stuck && !rerun) return reply({ status: 'pending', checking: false });
 
         const apiKey = Deno.env.get('GEMINI_API_KEY');
         if (!apiKey) return reply({ status: 'pending', checking: false, note: 'GEMINI_API_KEY is not set; an admin will review it.' });
         const model = Deno.env.get('GEMINI_MODEL') || 'gemini-flash-latest';
+        const fallbackSetting = Deno.env.get('GEMINI_FALLBACK_MODEL') || 'gemini-flash-lite-latest';
+        const fallback = fallbackSetting === 'none' || fallbackSetting === model ? null : fallbackSetting;
 
         // Mark it as being checked, so a second call does not start another check.
         const { data: claimed } = await admin.from('identity_verifications')
             .update({ ai_check: { state: 'checking', model }, ai_checked_at: new Date().toISOString() })
-            .eq('user_id', user.id)
+            .eq('user_id', memberId)
             .eq('submitted_at', row.submitted_at)
             .eq('status', 'pending')
             .select('user_id');
         if (!claimed?.length) return reply({ status: row.status, checking: true });
 
-        const work = checkInBackground(admin, row, user.id, apiKey, model);
+        const work = checkInBackground(admin, row, memberId, apiKey, model, fallback);
         if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(work);
         else await work;
         return reply({ status: 'pending', checking: true });
@@ -143,7 +164,8 @@ Deno.serve(async request => {
 });
 
 // Gemini's check. Only the findings are saved; the status is left for the admin.
-async function checkInBackground(admin: ReturnType<typeof createClient>, row: Record<string, any>, userId: string, apiKey: string, model: string) {
+async function checkInBackground(admin: ReturnType<typeof createClient>, row: Record<string, any>, userId: string, apiKey: string, model: string, fallback: string | null) {
+    const started = Date.now();
     const save = async (changes: Record<string, unknown>) => {
         await admin.from('identity_verifications')
             .update({ ...changes, ai_checked_at: new Date().toISOString() })
@@ -177,21 +199,32 @@ async function checkInBackground(admin: ReturnType<typeof createClient>, row: Re
         ];
 
         let result: Record<string, unknown>;
+        let usedModel = model;
         try {
-            result = await askGemini(apiKey, model, parts);
+            try {
+                result = await askGemini(apiKey, model, parts, fallback ? MAIN_TIMEOUT_MS : SOLO_TIMEOUT_MS);
+            } catch (error) {
+                // Slow or overloaded: the lighter model usually answers within seconds.
+                if (!fallback || !isSlowOrBusy(error)) throw error;
+                usedModel = fallback;
+                result = await askGemini(apiKey, fallback, parts, FALLBACK_TIMEOUT_MS);
+            }
         } catch (error) {
             // Gemini unavailable: keep it for an admin, and note why.
-            await save({ ai_check: { error: error instanceof Error ? error.message : String(error), model } });
+            await save({ ai_check: { error: friendlyError(error), model: usedModel, duration_ms: Date.now() - started } });
             return;
         }
 
         const score = matchScore(result);
         const reasons = reviewReasons(result, score, REQUIRED_SCORE);
         await save({
-            ai_check: { ...result, match_score: score, required_score: REQUIRED_SCORE, full_match: reasons.length === 0, review_reasons: reasons, model }
+            ai_check: {
+                ...result, match_score: score, required_score: REQUIRED_SCORE, full_match: reasons.length === 0,
+                review_reasons: reasons, model: usedModel, duration_ms: Date.now() - started
+            }
         });
     } catch (error) {
-        await save({ ai_check: { error: error instanceof Error ? error.message : String(error), model } }).catch(() => {});
+        await save({ ai_check: { error: friendlyError(error), model, duration_ms: Date.now() - started } }).catch(() => {});
     }
 }
 
@@ -199,9 +232,35 @@ async function checkInBackground(admin: ReturnType<typeof createClient>, row: Re
 // instead of tens of seconds. Models differ in how thinking is set, so it tries the fastest setting
 // first and falls back when the model refuses it (that refusal is instant).
 const THINKING_OPTIONS: (Record<string, unknown> | null)[] = [{ thinkingBudget: 0 }, { thinkingLevel: 'minimal' }, { thinkingLevel: 'low' }, null];
-const GEMINI_TIMEOUT_MS = 45000;
+// Supabase stops background work after about 150 seconds, so main + fallback stay below that.
+const MAIN_TIMEOUT_MS = 60000;
+const FALLBACK_TIMEOUT_MS = 70000;
+const SOLO_TIMEOUT_MS = 130000;
 
-async function askGemini(apiKey: string, model: string, parts: unknown[]) {
+class GeminiError extends Error {
+    constructor(message: string, readonly status = 0) {
+        super(message);
+    }
+}
+
+function isSlowOrBusy(error: unknown) {
+    if (error instanceof DOMException && (error.name === 'TimeoutError' || error.name === 'AbortError')) return true;
+    if (error instanceof GeminiError) return error.status === 429 || error.status >= 500;
+    return error instanceof TypeError; // network failure
+}
+
+function friendlyError(error: unknown) {
+    if (error instanceof DOMException && error.name === 'TimeoutError') {
+        return 'Gemini took too long to answer (it may be busy). Use "Run check again", or check the ID yourself.';
+    }
+    if (error instanceof GeminiError && error.status === 429) {
+        return 'Gemini is busy or the API key reached its limit. Try "Run check again" in a minute.';
+    }
+    return error instanceof Error ? error.message : String(error);
+}
+
+async function askGemini(apiKey: string, model: string, parts: unknown[], timeoutMs: number) {
+    const deadline = Date.now() + timeoutMs;
     let lastError: Error | null = null;
     for (const thinkingConfig of THINKING_OPTIONS) {
         const generationConfig: Record<string, unknown> = { temperature: 0, responseMimeType: 'application/json', responseSchema: RESULT_SCHEMA };
@@ -210,11 +269,11 @@ async function askGemini(apiKey: string, model: string, parts: unknown[]) {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
             body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig }),
-            signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS)
+            signal: AbortSignal.timeout(Math.max(1000, deadline - Date.now()))
         });
         const body = await response.json().catch(() => ({}));
         if (!response.ok) {
-            lastError = new Error(body?.error?.message || `Gemini returned HTTP ${response.status}`);
+            lastError = new GeminiError(body?.error?.message || `Gemini returned HTTP ${response.status}`, response.status);
             // Only a refused thinking setting is worth another try; anything else is a real failure.
             if (response.status === 400 && /think/i.test(lastError.message)) continue;
             throw lastError;

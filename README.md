@@ -15,7 +15,7 @@
        `SMTP_USER=you@gmail.com`, `SMTP_PASS=<app password>`, and optionally `MAIL_FROM`.
 3. Identity verification check (optional but recommended):
    - Deploy the `verify-identity` Edge Function the same way (`supabase/functions/verify-identity/index.ts`).
-   - Add the secret `GEMINI_API_KEY` (from https://aistudio.google.com/apikey). Optional: `GEMINI_MODEL`.
+   - Add the secret `GEMINI_API_KEY` (from https://aistudio.google.com/apikey). Optional: `GEMINI_MODEL` (default `gemini-flash-latest`) and `GEMINI_FALLBACK_MODEL` (default `gemini-flash-lite-latest`, used when the main model is slow or busy; `none` turns it off). Admins can re-run a failed check from the ID verification tab.
    - Make yourself an admin in the SQL Editor:
      `insert into public.app_admins (user_id) select id from auth.users where email = 'you@example.com' on conflict do nothing;`
    - The check only reports whether the ID is a full (100%) match; nothing is approved automatically.
