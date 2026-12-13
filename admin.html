@@ -27,10 +27,69 @@
             }
         };
     </script>
+    <style>
+        /* Card lists: as many columns as fit, so wide screens are used and small ones get a single column. */
+        .adm-grid { display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 43rem), 1fr)); }
+        .adm-grid-accounts { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 25rem), 1fr)); }
+        .adm-grid-reports { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr)); }
+        .adm-card { display: flex; flex-direction: column; min-width: 0; container-type: inline-size; }
+        .adm-card > form { margin-top: auto; }
+        .adm-fields { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr)); }
+        .adm-fields > .adm-wide { grid-column: 1 / -1; }
+        /* A card's details and photos: photos first when narrow, side by side when the card itself is wide. */
+        .adm-body { display: grid; gap: 1.25rem; grid-template-columns: minmax(0, 1fr); }
+        .adm-body > .adm-photos { order: -1; }
+        @container (min-width: 40rem) {
+            .adm-body { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; }
+            .adm-body > .adm-photos { order: 0; }
+        }
+        /* Decision buttons: share the row on phones, sit on the right on larger screens. */
+        .adm-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+        .adm-actions > button { flex: 1 1 auto; justify-content: center; }
+        @media (min-width: 640px) {
+            .adm-actions { justify-content: flex-end; }
+            .adm-actions > button { flex: 0 0 auto; }
+        }
+        .adm-photo-grid { display: grid; gap: 0.5rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 6.5rem), 1fr)); }
+        .adm-filters { scrollbar-width: none; }
+        .adm-filters::-webkit-scrollbar { display: none; }
+
+        /* Sections: a bar at the bottom on phones and tablets, a list on the left on computers. */
+        .admin-tab { position: relative; display: flex; align-items: center; color: #475569; font-weight: 600; }
+        .admin-tab:focus-visible { outline: 2px solid #3b82f6; outline-offset: -2px; }
+        .admin-tab [data-tab-count]:empty { display: none; }
+        .admin-tab [data-tab-count] { border-radius: 9999px; background: #e11d48; color: #fff; font-weight: 700; text-align: center; }
+        html.dark .admin-tab { color: #94a3b8; }
+        @media (max-width: 1023.98px) {
+            #admin-tabs { position: fixed; inset: auto 0 0; z-index: 40; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-top-width: 1px; padding-bottom: env(safe-area-inset-bottom); }
+            .admin-tab { flex-direction: column; justify-content: center; gap: 0.25rem; min-height: 3.75rem; font-size: 0.6875rem; line-height: 1; }
+            .admin-tab svg { width: 1.375rem; height: 1.375rem; }
+            .admin-tab [data-tab-count] { position: absolute; top: 0.3rem; left: calc(50% + 0.3rem); min-width: 1.1rem; padding: 0.2rem 0.25rem; font-size: 0.625rem; }
+            .admin-tab[aria-current="page"] { color: #2563eb; }
+            .admin-tab[aria-current="page"]::before { content: ''; position: absolute; top: 0; width: 2rem; height: 3px; border-radius: 0 0 3px 3px; background: currentColor; }
+            html.dark .admin-tab[aria-current="page"] { color: #60a5fa; }
+            /* Folded details, opened with the button under them. */
+            .adm-fold:not(.is-open) { display: none; }
+        }
+        /* Leaves room for the on-screen keyboard while typing. */
+        @media (max-width: 1023.98px) and (pointer: coarse) {
+            body:has(#admin-content textarea:focus, #account-search:focus) #admin-tabs { display: none; }
+        }
+        @media (min-width: 1024px) {
+            #admin-tabs { position: sticky; top: 5.5rem; display: flex; flex-direction: column; gap: 0.25rem; width: 14rem; flex-shrink: 0; border-width: 1px; border-radius: 1rem; padding: 0.5rem; }
+            .admin-tab { gap: 0.75rem; min-height: 2.75rem; border-radius: 0.75rem; padding: 0 0.75rem; font-size: 0.875rem; text-align: left; }
+            .admin-tab svg { width: 1.125rem; height: 1.125rem; }
+            .admin-tab [data-tab-count] { margin-left: auto; min-width: 1.5rem; padding: 0.125rem 0.5rem; font-size: 0.75rem; }
+            .admin-tab:hover { background: #f1f5f9; }
+            html.dark .admin-tab:hover { background: #1e293b; }
+            .admin-tab[aria-current="page"], html.dark .admin-tab[aria-current="page"] { background: #2563eb; color: #fff; }
+            .adm-fold-button { display: none !important; }
+        }
+    </style>
 </head>
 <body class="min-h-screen bg-slate-50 font-sans text-slate-900 antialiased">
     <header class="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
-        <div class="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
+        <div class="flex h-16 items-center justify-between gap-3 px-4 sm:px-6 2xl:px-8">
             <a href="/home" class="flex min-w-0 items-center gap-2.5">
                 <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white"><i data-lucide="boxes" class="h-5 w-5"></i></span>
                 <span class="hidden whitespace-nowrap text-xl font-extrabold tracking-tight sm:inline">Rent<span class="text-brand-600">Hub</span> <span class="ph-wordmark">PH</span></span>
@@ -46,24 +105,24 @@
         </div>
     </header>
 
-    <main class="mx-auto max-w-7xl px-4 py-8 sm:px-6">
-        <h1 class="text-2xl font-extrabold tracking-tight">Admin dashboard</h1>
-        <p class="mt-1 text-sm text-slate-500">Approve listings, verify members and businesses, manage accounts and handle reports.</p>
+    <main class="px-4 pb-28 pt-5 sm:px-6 lg:pb-10 lg:pt-6 2xl:px-8">
+        <h1 id="admin-title" class="text-xl font-extrabold tracking-tight sm:text-2xl">Admin dashboard</h1>
+        <p id="admin-subtitle" class="mt-1 max-w-4xl text-sm text-slate-500">Approve listings, verify members and businesses, manage accounts and handle reports.</p>
 
-        <div id="admin-message" class="mt-6 hidden rounded-xl border px-4 py-3 text-sm" role="status" aria-live="polite"></div>
+        <!-- Stays in view while scrolling, so the result of an action is never missed. -->
+        <div id="admin-message" class="hidden" role="status" aria-live="polite"></div>
 
         <div id="admin-content" class="hidden">
-            <!-- Sections: a list on the left on large screens, buttons above the content on small ones -->
-            <div class="mt-6 lg:flex lg:items-start lg:gap-6">
-                <nav id="admin-tabs" class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap lg:sticky lg:top-24 lg:w-60 lg:shrink-0 lg:flex-col lg:flex-nowrap lg:gap-1 lg:rounded-2xl lg:border lg:border-slate-200 lg:bg-white lg:p-2" aria-label="Admin sections">
-                    <button type="button" data-tab="listings" class="admin-tab flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold lg:w-full lg:justify-start lg:gap-3 lg:border-0 lg:px-3"><i data-lucide="package" class="h-4 w-4"></i>Listings<span data-tab-count="listings"></span></button>
-                    <button type="button" data-tab="ids" class="admin-tab flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold lg:w-full lg:justify-start lg:gap-3 lg:border-0 lg:px-3"><i data-lucide="id-card" class="h-4 w-4 shrink-0"></i><span class="sm:hidden">IDs</span><span class="hidden sm:inline">ID verification</span><span data-tab-count="ids"></span></button>
-                    <button type="button" data-tab="businesses" class="admin-tab flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold lg:w-full lg:justify-start lg:gap-3 lg:border-0 lg:px-3"><i data-lucide="store" class="h-4 w-4 shrink-0"></i>Businesses<span data-tab-count="businesses"></span></button>
-                    <button type="button" data-tab="accounts" class="admin-tab flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold lg:w-full lg:justify-start lg:gap-3 lg:border-0 lg:px-3"><i data-lucide="users" class="h-4 w-4"></i>Accounts</button>
-                    <button type="button" data-tab="reports" class="admin-tab flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold lg:w-full lg:justify-start lg:gap-3 lg:border-0 lg:px-3"><i data-lucide="flag" class="h-4 w-4"></i>Reports<span data-tab-count="reports"></span></button>
+            <div class="mt-4 lg:mt-5 lg:flex lg:items-start lg:gap-6">
+                <nav id="admin-tabs" class="border-slate-200 bg-white" aria-label="Admin sections">
+                    <button type="button" data-tab="listings" class="admin-tab"><i data-lucide="package"></i>Listings<span data-tab-count="listings"></span></button>
+                    <button type="button" data-tab="ids" class="admin-tab"><i data-lucide="id-card"></i><span class="lg:hidden">IDs</span><span class="hidden lg:inline">ID verification</span><span data-tab-count="ids"></span></button>
+                    <button type="button" data-tab="businesses" class="admin-tab"><i data-lucide="store"></i>Businesses<span data-tab-count="businesses"></span></button>
+                    <button type="button" data-tab="accounts" class="admin-tab"><i data-lucide="users"></i>Accounts</button>
+                    <button type="button" data-tab="reports" class="admin-tab"><i data-lucide="flag"></i>Reports<span data-tab-count="reports"></span></button>
                 </nav>
 
-                <div class="mt-6 min-w-0 flex-1 lg:mt-0">
+                <div class="min-w-0 flex-1">
                     <section id="panel-listings" data-panel="listings" class="hidden"></section>
                     <section id="panel-ids" data-panel="ids" class="hidden"></section>
                     <section id="panel-businesses" data-panel="businesses" class="hidden"></section>
@@ -80,7 +139,7 @@
             <h2 id="reason-title" class="text-lg font-bold text-slate-900"></h2>
             <p id="reason-text" class="mt-1 text-sm text-slate-600"></p>
             <label for="reason-input" class="mb-1.5 mt-4 block text-sm font-semibold text-slate-700">Reason <span class="font-normal text-slate-500">(optional, only admins see it)</span></label>
-            <textarea id="reason-input" rows="3" maxlength="500" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10"></textarea>
+            <textarea id="reason-input" rows="3" maxlength="500" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base outline-none sm:text-sm focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10"></textarea>
             <div class="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
                 <button type="button" data-reason-cancel class="min-h-11 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
                 <button id="reason-confirm" type="submit" class="min-h-11 rounded-xl bg-rose-600 px-4 text-sm font-bold text-white hover:bg-rose-700"></button>
@@ -91,10 +150,18 @@
     <script>
         const client = window.rentHubSupabase;
         const TABS = ['listings', 'ids', 'businesses', 'accounts', 'reports'];
+        const TITLES = {
+            listings: ['Listings', 'Check each new listing before it appears in the marketplace.'],
+            ids: ['ID verification', 'Nothing is approved automatically. Compare each ID with the typed details, then approve or reject it.'],
+            businesses: ['Businesses', "An approved business name replaces the member's own name, with a gold check. Compare the photos with the details first."],
+            accounts: ['Accounts', 'Find members, and lock, ban or delete accounts.'],
+            reports: ['Reports', 'Listings and members reported by other members.']
+        };
         const state = {
             tab: 'listings',
             filters: { listings: 'pending', ids: 'pending', businesses: 'pending', accounts: 'all', reports: 'open' },
             search: '',
+            expanded: new Set(), // folded details opened on a small screen
             me: null,
             listings: [],
             ids: [],
@@ -133,14 +200,27 @@
         };
         const emptyState = text => `<p class="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">${text}</p>`;
 
+        let messageTimer;
         function showMessage(text, kind = 'info') {
             const box = document.getElementById('admin-message');
+            clearTimeout(messageTimer);
             box.textContent = text;
-            box.className = `mt-6 rounded-xl border px-4 py-3 text-sm ${{
+            box.className = `sticky top-[4.5rem] z-20 mt-4 rounded-xl border px-4 py-3 text-sm ${{
                 info: 'border-slate-200 bg-white text-slate-700',
                 error: 'border-rose-200 bg-rose-50 text-rose-800',
                 success: 'border-emerald-200 bg-emerald-50 text-emerald-900'
             }[kind]}`;
+            // Messages about opening the dashboard itself stay; the ones after that can be closed.
+            if (document.getElementById('admin-content').classList.contains('hidden')) return;
+            box.classList.add('flex', 'items-start', 'justify-between', 'gap-3', 'shadow-lg');
+            box.insertAdjacentHTML('beforeend', '<button type="button" aria-label="Close message" class="-my-2 -mr-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg"><i data-lucide="x" class="h-4 w-4"></i></button>');
+            lucide.createIcons({ root: box });
+            box.querySelector('button').addEventListener('click', hideMessage);
+            if (kind === 'success') messageTimer = setTimeout(hideMessage, 6000);
+        }
+
+        function hideMessage() {
+            document.getElementById('admin-message').className = 'hidden';
         }
 
         // Errors from functions or tables that only exist after the latest supabase-schema.sql runs.
@@ -151,27 +231,38 @@
 
         // Sub-filters shown at the top of each tab.
         function filterBar(tab, options) {
-            return `<div class="flex flex-wrap gap-2" role="group" aria-label="Filter">
+            return `<div class="adm-filters -mx-4 flex min-w-0 gap-2 overflow-x-auto px-4 py-0.5 sm:mx-0 sm:flex-wrap sm:px-0" role="group" aria-label="Filter">
                 ${options.map(([value, label, count]) => {
                     const active = state.filters[tab] === value;
-                    return `<button type="button" data-filter="${value}" aria-pressed="${active}" class="min-h-10 rounded-full px-4 text-sm font-semibold ${active ? 'bg-slate-900 text-white' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}">${label}${count ? ` <span class="opacity-70">(${count})</span>` : ''}</button>`;
+                    return `<button type="button" data-filter="${value}" aria-pressed="${active}" class="min-h-10 shrink-0 whitespace-nowrap rounded-full px-4 text-sm font-semibold ${active ? 'bg-slate-900 text-white' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}">${label}${count ? ` <span class="opacity-70">(${count})</span>` : ''}</button>`;
                 }).join('')}
             </div>`;
+        }
+
+        // Extra details: always shown on computers, folded behind a button on phones and tablets.
+        function fold(key, label, html) {
+            const open = state.expanded.has(key);
+            return `
+                <div class="adm-fold space-y-4${open ? ' is-open' : ''}" id="fold-${escapeHTML(key)}">${html}</div>
+                <button type="button" data-fold="${escapeHTML(key)}" data-label="${label}" aria-expanded="${open}" aria-controls="fold-${escapeHTML(key)}" class="adm-fold-button flex min-h-11 w-full items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">${open ? 'Show less' : label}</button>`;
+        }
+
+        function toggleFold(button) {
+            const open = !state.expanded.has(button.dataset.fold);
+            state.expanded[open ? 'add' : 'delete'](button.dataset.fold);
+            document.getElementById(button.getAttribute('aria-controls')).classList.toggle('is-open', open);
+            button.setAttribute('aria-expanded', String(open));
+            button.textContent = open ? 'Show less' : button.dataset.label;
         }
 
         function setTab(tab) {
             state.tab = TABS.includes(tab) ? tab : 'listings';
             history.replaceState(null, '', `/admin/${state.tab}`);
+            const [title, subtitle] = TITLES[state.tab];
+            document.getElementById('admin-title').textContent = title;
+            document.getElementById('admin-subtitle').textContent = subtitle;
             for (const button of document.querySelectorAll('.admin-tab')) {
-                const active = button.dataset.tab === state.tab;
-                button.setAttribute('aria-current', active ? 'page' : 'false');
-                button.classList.toggle('bg-brand-600', active);
-                button.classList.toggle('text-white', active);
-                button.classList.toggle('bg-white', !active);
-                button.classList.toggle('border', !active);
-                button.classList.toggle('border-slate-200', !active);
-                button.classList.toggle('text-slate-700', !active);
-                button.classList.toggle('hover:bg-slate-100', !active);
+                button.setAttribute('aria-current', button.dataset.tab === state.tab ? 'page' : 'false');
             }
             for (const panel of document.querySelectorAll('[data-panel]')) panel.classList.toggle('hidden', panel.dataset.panel !== state.tab);
             render();
@@ -187,7 +278,6 @@
             for (const [tab, count] of Object.entries(counts)) {
                 const badge = document.querySelector(`[data-tab-count="${tab}"]`);
                 badge.textContent = count ? String(count) : '';
-                badge.className = count ? 'rounded-full bg-rose-600 px-2 py-0.5 text-xs font-bold text-white lg:ml-auto' : '';
             }
         }
 
@@ -198,8 +288,11 @@
             const notes = [...panel.querySelectorAll('textarea')].map(field => [field.id, field.value]);
             const active = panel.contains(document.activeElement) ? document.activeElement : null;
             const cursor = active && 'selectionStart' in active ? [active.selectionStart, active.selectionEnd] : null;
+            const filterScroll = panel.querySelector('.adm-filters')?.scrollLeft || 0;
             panel.innerHTML = { listings: listingsPanel, ids: idsPanel, businesses: businessesPanel, accounts: accountsPanel, reports: reportsPanel }[state.tab]();
             lucide.createIcons({ root: panel });
+            const filters = panel.querySelector('.adm-filters');
+            if (filters) filters.scrollLeft = filterScroll;
             for (const [id, value] of notes) {
                 const field = id && document.getElementById(id);
                 if (field) field.value = value;
@@ -238,7 +331,7 @@
             const list = state.listings.filter(item => item.approval_status === state.filters.listings);
             return `
                 ${filterBar('listings', [['pending', 'Waiting for review', count('pending')], ['approved', 'Approved', count('approved')], ['rejected', 'Declined', count('rejected')], ['removed', 'Removed', count('removed')]])}
-                <div class="mt-5 space-y-5">${list.length ? list.map(listingCard).join('') : emptyState('No listings here.')}</div>`;
+                <div class="adm-grid mt-4">${list.length ? list.map(listingCard).join('') : emptyState('No listings here.')}</div>`;
         }
 
         function specificationsHTML(item) {
@@ -247,7 +340,7 @@
                 <div>
                     <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Category specifications</p>
                     ${entries.length
-                        ? `<dl class="mt-2 grid grid-cols-2 gap-3 rounded-xl border border-slate-200 p-3 sm:grid-cols-3">${entries.map(entry => field(escapeHTML(entry.label), entry.value)).join('')}</dl>`
+                        ? `<dl class="adm-fields mt-2 rounded-xl border border-slate-200 p-3">${entries.map(entry => field(escapeHTML(entry.label), entry.value)).join('')}</dl>`
                         : '<p class="mt-1 text-sm text-slate-500">None given.</p>'}
                 </div>`;
         }
@@ -268,8 +361,8 @@
             }[item.approval_status] || [];
             const needsNote = buttons.some(([value]) => value !== 'approved');
             return `
-                <article class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                    <div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 p-5">
+                <article class="adm-card overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                    <div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 border-b border-slate-200 p-4 sm:p-5">
                         <div class="min-w-0">
                             <h2 class="break-words text-lg font-bold">${escapeHTML(item.name)}</h2>
                             <p class="text-sm text-slate-500">
@@ -279,27 +372,30 @@
                         </div>
                         ${status}
                     </div>
-                    <div class="grid grid-cols-1 gap-6 p-5 lg:grid-cols-2">
+                    <div class="adm-body p-4 sm:p-5">
                         <div class="space-y-4">
-                            <dl class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                            <dl class="adm-fields">
                                 ${field('Category', window.rentHubRental.categoryName(item.category))}
                                 ${field('Rental rate', `${peso(item.price_php)} per ${window.rentHubRental.unitOf(item.rate_unit).one}`)}
                                 ${field('Deposit', peso(item.deposit_php))}
-                                ${field('Service fee', `${Number(item.service_fee_pct ?? 5)}%`)}
-                                ${field('Availability', item.available ? 'Available' : 'Unavailable')}
                                 ${field('Location', item.location)}
-                                ${window.rentHubRental.termEntries(window.rentHubRental.fromListing(item), peso).map(entry => field(escapeHTML(entry.label), entry.value)).join('')}
                             </dl>
-                            ${specificationsHTML(item)}
                             <div>
                                 <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Description</p>
                                 <p class="mt-1 whitespace-pre-line break-words text-sm text-slate-700">${escapeHTML(item.description)}</p>
                             </div>
+                            ${fold(`listing-${item.id}`, 'Show rental terms and specifications', `
+                                <dl class="adm-fields">
+                                    ${field('Service fee', `${Number(item.service_fee_pct ?? 5)}%`)}
+                                    ${field('Availability', item.available ? 'Available' : 'Unavailable')}
+                                    ${window.rentHubRental.termEntries(window.rentHubRental.fromListing(item), peso).map(entry => field(escapeHTML(entry.label), entry.value)).join('')}
+                                </dl>
+                                ${specificationsHTML(item)}`)}
                             ${item.approval_status === 'pending' && item.approval_reviewed_at
                                 ? `<p class="flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900"><i data-lucide="rotate-ccw" class="mt-0.5 h-4 w-4 shrink-0"></i><span><span class="font-semibold">Resubmitted.</span> It was declined or removed before${item.approval_note ? `. Your earlier note: ${escapeHTML(item.approval_note)}` : '.'}</span></p>`
                                 : item.approval_note ? `<p class="rounded-xl bg-slate-50 p-3 text-sm text-slate-700"><span class="font-semibold">Note to owner:</span> ${escapeHTML(item.approval_note)}</p>` : ''}
                         </div>
-                        <div class="grid grid-cols-3 gap-2 self-start sm:grid-cols-4">
+                        <div class="adm-photos adm-photo-grid self-start">
                             ${photos.length ? photos.map((url, index) => `
                                 <a href="${escapeHTML(url)}" target="_blank" rel="noopener" class="block aspect-square overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
                                     <img src="${escapeHTML(url)}" alt="Photo ${index + 1} of ${escapeHTML(item.name)}" loading="lazy" class="h-full w-full object-cover">
@@ -307,11 +403,11 @@
                         </div>
                     </div>
                     ${buttons.length ? `
-                        <form class="listing-form flex flex-col gap-3 border-t border-slate-200 bg-slate-50 p-5" data-listing-id="${escapeHTML(item.id)}">
+                        <form class="listing-form flex flex-col gap-3 border-t border-slate-200 bg-slate-50 p-4 sm:p-5" data-listing-id="${escapeHTML(item.id)}">
                             ${needsNote ? `
                                 <label class="text-sm font-semibold text-slate-700" for="listing-note-${escapeHTML(item.id)}">Note to the owner <span class="font-normal text-slate-500">(optional)</span></label>
-                                <textarea id="listing-note-${escapeHTML(item.id)}" name="note" rows="2" maxlength="500" placeholder="e.g., Photos must show the actual item. Please upload your own photos." class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10"></textarea>` : ''}
-                            <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                                <textarea id="listing-note-${escapeHTML(item.id)}" name="note" rows="2" maxlength="500" placeholder="e.g., Photos must show the actual item. Please upload your own photos." class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base outline-none sm:text-sm focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10"></textarea>` : ''}
+                            <div class="adm-actions">
                                 ${buttons.map(([value, label, tone]) => `<button type="submit" value="${value}" class="min-h-11 rounded-xl px-4 text-sm font-bold ${tone}">${label}</button>`).join('')}
                             </div>
                         </form>` : ''}
@@ -359,8 +455,8 @@
                 return `<span class="font-bold ${tone}">${score}%</span>`;
             };
             const verdict = check.full_match
-                ? '<p class="mb-3 flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800"><i data-lucide="circle-check" class="h-4 w-4"></i>Full match: every detail matches the ID 100%.</p>'
-                : '<p class="mb-3 flex items-center gap-1.5 rounded-xl bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900"><i data-lucide="triangle-alert" class="h-4 w-4"></i>Not a full match. Verification needs a 100% match; check the reasons below before approving.</p>';
+                ? '<p class="mb-3 flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800"><i data-lucide="circle-check" class="h-4 w-4 shrink-0"></i>Full match: every detail matches the ID 100%.</p>'
+                : '<p class="mb-3 flex items-center gap-1.5 rounded-xl bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900"><i data-lucide="triangle-alert" class="h-4 w-4 shrink-0"></i>Not a full match. Verification needs a 100% match; check the reasons below before approving.</p>';
             const checks = [['Real ID', check.is_id_document], ['ID type', check.id_type_matches], ['Photo quality', check.image_quality_ok], ['Not expired', !check.expired]];
             const scores = [['Name', check.name_match], ['ID number', check.id_number_match], ['Birth date', check.birth_date_match], ['Address', check.address_match]];
             return `
@@ -369,18 +465,19 @@
                     <p class="text-sm text-slate-700">${escapeHTML(check.summary)}</p>
                     ${check.match_score != null ? `<p class="text-sm">Match score ${percent(check.match_score)} <span class="text-xs text-slate-500">(100% needed)</span></p>` : ''}
                 </div>
-                <ul class="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">
+                ${check.review_reasons?.length ? `<ul class="mt-3 list-disc space-y-0.5 pl-5 text-sm text-amber-800">${check.review_reasons.map(reason => `<li>${escapeHTML(reason)}</li>`).join('')}</ul>` : ''}
+                <div class="mt-3">${fold(`check-${item.user_id}`, 'Show what the check read', `
+                <ul class="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
                     ${scores.map(([label, value]) => `<li>${label} ${percent(value)}</li>`).join('')}
                     ${checks.map(([label, ok]) => `<li>${mark(ok)} ${label}</li>`).join('')}
                 </ul>
-                <dl class="mt-3 grid grid-cols-1 gap-2 rounded-xl bg-slate-50 p-3 text-xs sm:grid-cols-2">
+                <dl class="grid grid-cols-1 gap-2 rounded-xl bg-slate-50 p-3 text-xs sm:grid-cols-2">
                     <div><dt class="font-semibold text-slate-500">Name on ID</dt><dd>${escapeHTML(check.extracted_name || '—')}</dd></div>
                     <div><dt class="font-semibold text-slate-500">Birth date on ID</dt><dd>${escapeHTML(check.extracted_birth_date || '—')}</dd></div>
                     <div><dt class="font-semibold text-slate-500">ID number on ID</dt><dd>${escapeHTML(check.extracted_id_number || '—')}</dd></div>
                     <div><dt class="font-semibold text-slate-500">Expiry on ID</dt><dd>${escapeHTML(check.extracted_expiry_date || '—')}</dd></div>
                     <div class="sm:col-span-2"><dt class="font-semibold text-slate-500">Address on ID</dt><dd>${escapeHTML(check.extracted_address || '—')}</dd></div>
-                </dl>
-                ${check.review_reasons?.length ? `<ul class="mt-3 list-disc space-y-0.5 pl-5 text-sm text-amber-800">${check.review_reasons.map(reason => `<li>${escapeHTML(reason)}</li>`).join('')}</ul>` : ''}
+                </dl>`)}</div>
                 <div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
                     <span>${check.duration_ms ? `Checked in ${(check.duration_ms / 1000).toFixed(1)} s` : ''}${check.model ? ` · ${escapeHTML(check.model)}` : ''}</span>
                     ${pending ? rerunButton(item) : ''}
@@ -446,15 +543,14 @@
             const count = status => state.ids.filter(item => item.status === status).length;
             const list = state.ids.filter(item => item.status === state.filters.ids);
             return `
-                <p class="mb-4 text-sm text-slate-500">Nothing is approved automatically. The automatic check compares each ID with the typed details and shows whether it is a full (100%) match; you approve or reject every submission here.</p>
                 ${filterBar('ids', [['pending', 'Under review', count('pending')], ['verified', 'Verified', count('verified')], ['rejected', 'Rejected', count('rejected')]])}
-                <div class="mt-5 space-y-5">${list.length ? list.map(idCard).join('') : emptyState('Nothing here.')}</div>`;
+                <div class="adm-grid mt-4">${list.length ? list.map(idCard).join('') : emptyState('Nothing here.')}</div>`;
         }
 
         function photo(url, label, fit = 'object-contain') {
             return url
-                ? `<a href="${escapeHTML(url)}" target="_blank" rel="noopener" class="block overflow-hidden rounded-xl border border-slate-200 bg-slate-100"><img src="${escapeHTML(url)}" alt="${label}" class="h-44 w-full ${fit}"></a><p class="mt-1 text-xs text-slate-500">${label} · opens full size</p>`
-                : `<div class="flex h-44 items-center justify-center rounded-xl border border-dashed border-slate-300 text-xs text-slate-400">No ${label.charAt(0).toLowerCase()}${label.slice(1)}</div>`;
+                ? `<a href="${escapeHTML(url)}" target="_blank" rel="noopener" class="block overflow-hidden rounded-xl border border-slate-200 bg-slate-100"><img src="${escapeHTML(url)}" alt="${label}" class="h-32 w-full sm:h-44 ${fit}"></a><p class="mt-1 text-xs text-slate-500">${label}<span class="hidden sm:inline"> · opens full size</span></p>`
+                : `<div class="flex h-32 items-center justify-center rounded-xl border border-dashed border-slate-300 px-2 text-center text-xs sm:h-44 text-slate-400">No ${label.charAt(0).toLowerCase()}${label.slice(1)}</div>`;
         }
 
         function idCard(item) {
@@ -462,8 +558,8 @@
             const address = [item.address_line, item.barangay, item.city, item.province, item.postal_code].filter(Boolean).join(', ');
             const email = state.accounts.find(account => account.id === item.user_id)?.email || '';
             return `
-                <article class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                    <div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 p-5">
+                <article class="adm-card overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                    <div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 border-b border-slate-200 p-4 sm:p-5">
                         <div>
                             <h2 class="text-lg font-bold">${escapeHTML(name)}</h2>
                             ${email ? `<a href="mailto:${escapeHTML(email)}" class="inline-flex items-center gap-1.5 break-all text-sm font-semibold text-brand-700 hover:underline"><i data-lucide="mail" class="h-4 w-4 shrink-0"></i>${escapeHTML(email)}</a>` : ''}
@@ -471,9 +567,9 @@
                         </div>
                         ${{ pending: pill('Under review', TONES.amber), verified: pill('Verified', TONES.green), rejected: pill('Rejected', TONES.red) }[item.status]}
                     </div>
-                    <div class="grid grid-cols-1 gap-6 p-5 lg:grid-cols-2">
+                    <div class="adm-body p-4 sm:p-5">
                         <div class="space-y-4">
-                            <dl class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <dl class="adm-fields">
                                 ${field('ID type', item.id_type)}
                                 ${field('ID number', item.id_number)}
                                 ${field('Birth date', formatDate(item.birth_date))}
@@ -481,25 +577,25 @@
                                 ${field('Sex', item.sex)}
                                 ${field('Nationality', item.nationality)}
                                 ${field('Mobile number', item.phone)}
-                                <div class="sm:col-span-2">${field('Address', address)}</div>
+                                <div class="adm-wide">${field('Address', address)}</div>
                             </dl>
                             <section class="rounded-xl border border-slate-200 p-4">
                                 <h3 class="mb-2 flex items-center gap-1.5 text-sm font-bold"><i data-lucide="sparkles" class="h-4 w-4 text-brand-600"></i>Automatic check</h3>
                                 ${aiPanel(item.ai_check, item)}
                             </section>
                         </div>
-                        <div class="grid grid-cols-1 content-start gap-4 sm:grid-cols-2">
+                        <div class="adm-photos grid grid-cols-2 content-start gap-3 sm:gap-4">
                             <div>${photo(item.frontUrl, 'Front of ID')}</div>
                             <div>${photo(item.backUrl, 'Back of ID')}</div>
                             <div>${photo(item.photoUrl, 'Profile photo', 'object-cover')}</div>
                             <div>${photo(item.signatureUrl, 'Signature')}</div>
                         </div>
                     </div>
-                    <form class="id-form flex flex-col gap-3 border-t border-slate-200 bg-slate-50 p-5" data-user="${escapeHTML(item.user_id)}">
+                    <form class="id-form flex flex-col gap-3 border-t border-slate-200 bg-slate-50 p-4 sm:p-5" data-user="${escapeHTML(item.user_id)}">
                         ${item.review_note ? `<p class="text-sm text-slate-600">Current note: ${escapeHTML(item.review_note)}</p>` : ''}
                         <label class="text-sm font-semibold text-slate-700" for="note-${escapeHTML(item.user_id)}">Note to the member <span class="font-normal text-slate-500">(optional)</span></label>
-                        <textarea id="note-${escapeHTML(item.user_id)}" name="note" rows="2" maxlength="500" placeholder="e.g., The name on your ID does not match. Please upload a clearer photo." class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10"></textarea>
-                        <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                        <textarea id="note-${escapeHTML(item.user_id)}" name="note" rows="2" maxlength="500" placeholder="e.g., The name on your ID does not match. Please upload a clearer photo." class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base outline-none sm:text-sm focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10"></textarea>
+                        <div class="adm-actions">
                             <button type="submit" value="rejected" class="min-h-11 rounded-xl border border-rose-300 bg-white px-4 text-sm font-bold text-rose-700 hover:bg-rose-50">Reject</button>
                             <button type="submit" value="verified" class="min-h-11 rounded-xl bg-emerald-600 px-4 text-sm font-bold text-white hover:bg-emerald-700">Approve</button>
                         </div>
@@ -536,9 +632,8 @@
             const count = status => state.businesses.filter(item => item.status === status).length;
             const list = state.businesses.filter(item => item.status === state.filters.businesses);
             return `
-                <p class="mb-4 text-sm text-slate-500">Once approved, the business name replaces the member's own name everywhere on RentHub, with a gold check. Open the photos and compare the names and number before you approve.</p>
                 ${filterBar('businesses', [['pending', 'Under review', count('pending')], ['verified', 'Approved', count('verified')], ['rejected', 'Rejected', count('rejected')]])}
-                <div class="mt-5 space-y-5">${list.length ? list.map(businessCard).join('') : emptyState('Nothing here.')}</div>`;
+                <div class="adm-grid mt-4">${list.length ? list.map(businessCard).join('') : emptyState('Nothing here.')}</div>`;
         }
 
         function businessCard(item) {
@@ -553,8 +648,8 @@
             ].filter(Boolean);
             const approved = item.status === 'verified';
             return `
-                <article class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                    <div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 p-5">
+                <article class="adm-card overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                    <div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 border-b border-slate-200 p-4 sm:p-5">
                         <div class="min-w-0">
                             <h2 class="break-words text-lg font-bold">${escapeHTML(item.business_name)}</h2>
                             <p class="text-sm text-slate-600">by <a href="/profile?user=${encodeURIComponent(item.user_id)}" target="_blank" rel="noopener" class="font-semibold text-brand-700 hover:underline">${escapeHTML(legalName || 'Member')}</a>${email ? ` · ${escapeHTML(email)}` : ''}</p>
@@ -562,9 +657,9 @@
                         </div>
                         ${{ pending: pill('Under review', TONES.amber), verified: pill('Approved', TONES.green), rejected: pill('Rejected', TONES.red) }[item.status]}
                     </div>
-                    <div class="grid grid-cols-1 gap-6 p-5 lg:grid-cols-2">
+                    <div class="adm-body p-4 sm:p-5">
                         <div class="space-y-4">
-                            <dl class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <dl class="adm-fields">
                                 ${field('Business or brand name', item.business_name)}
                                 ${field('Registered name', item.registered_name)}
                                 ${field('Document', item.document_type)}
@@ -575,16 +670,16 @@
                             ${warnings.length ? `<ul class="list-disc space-y-1 rounded-xl bg-amber-50 py-3 pl-8 pr-4 text-sm text-amber-900">${warnings.map(text => `<li>${escapeHTML(text)}</li>`).join('')}</ul>` : ''}
                             ${item.document_type.startsWith('DTI') ? '<p class="text-sm text-slate-600">You can look up DTI names at <a href="https://bnrs.dti.gov.ph" target="_blank" rel="noopener" class="font-semibold text-brand-700 underline">bnrs.dti.gov.ph</a>.</p>' : ''}
                         </div>
-                        <div class="grid grid-cols-1 content-start gap-4 sm:grid-cols-2">
+                        <div class="adm-photos grid grid-cols-2 content-start gap-3 sm:gap-4">
                             <div>${photo(item.proofUrl, 'Certificate or permit')}</div>
                             <div>${photo(item.extraUrl, 'Supporting document')}</div>
                         </div>
                     </div>
-                    <form class="business-form flex flex-col gap-3 border-t border-slate-200 bg-slate-50 p-5" data-user="${escapeHTML(item.user_id)}" data-submitted="${escapeHTML(item.submitted_at)}">
+                    <form class="business-form flex flex-col gap-3 border-t border-slate-200 bg-slate-50 p-4 sm:p-5" data-user="${escapeHTML(item.user_id)}" data-submitted="${escapeHTML(item.submitted_at)}">
                         ${item.review_note ? `<p class="text-sm text-slate-600">Current note: ${escapeHTML(item.review_note)}</p>` : ''}
                         <label class="text-sm font-semibold text-slate-700" for="business-note-${escapeHTML(item.user_id)}">Note to the member <span class="font-normal text-slate-500">(optional)</span></label>
-                        <textarea id="business-note-${escapeHTML(item.user_id)}" name="note" rows="2" maxlength="500" placeholder="e.g., The certificate has expired. Please upload the current one." class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10"></textarea>
-                        <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                        <textarea id="business-note-${escapeHTML(item.user_id)}" name="note" rows="2" maxlength="500" placeholder="e.g., The certificate has expired. Please upload the current one." class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base outline-none sm:text-sm focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10"></textarea>
+                        <div class="adm-actions">
                             ${item.status === 'rejected' ? '' : `<button type="submit" value="rejected" class="min-h-11 rounded-xl border border-rose-300 bg-white px-4 text-sm font-bold text-rose-700 hover:bg-rose-50">${approved ? 'Take back approval' : 'Reject'}</button>`}
                             ${approved ? '' : '<button type="submit" value="verified" class="min-h-11 rounded-xl bg-emerald-600 px-4 text-sm font-bold text-white hover:bg-emerald-700">Approve</button>'}
                         </div>
@@ -640,19 +735,19 @@
                 ['Members', 'users', 'Everyone else who uses RentHub.', list.filter(account => !account.is_admin)]
             ];
             return `
-                <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                <div class="flex flex-col-reverse gap-3 xl:flex-row xl:items-center xl:justify-between">
                     ${filterBar('accounts', [['all', 'All', count('all')], ['reported', 'Reported', count('reported')], ['locked', 'Locked', count('locked')], ['banned', 'Banned', count('banned')], ['twostep', 'Two-step login', count('twostep')]])}
-                    <div class="relative lg:w-80">
+                    <div class="relative xl:w-80 xl:shrink-0">
                         <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
-                        <input id="account-search" type="search" value="${escapeHTML(state.search)}" placeholder="Search name, email or username" aria-label="Search accounts" class="min-h-11 w-full rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10">
+                        <input id="account-search" type="search" value="${escapeHTML(state.search)}" placeholder="Search name, email or username" aria-label="Search accounts" class="min-h-11 w-full rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-3 text-base outline-none sm:text-sm focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10">
                     </div>
                 </div>
-                ${list.length ? sections.map(([title, icon, hint, accounts]) => accounts.length || showEmpty ? `
-                    <section class="mt-7">
+                ${list.length ? `<div class="grid grid-cols-1 gap-6 pt-6 xl:grid-cols-2 xl:gap-x-3 2xl:grid-cols-3">${sections.map(([title, icon, hint, accounts], index) => accounts.length || showEmpty ? `
+                    <section class="min-w-0 ${['', '2xl:col-span-2', 'xl:col-span-full'][index]}">
                         <h2 class="flex items-center gap-2 text-lg font-bold text-slate-900"><i data-lucide="${icon}" class="h-5 w-5 text-brand-600"></i>${title} <span class="text-sm font-semibold text-slate-500">(${accounts.length})</span></h2>
                         <p class="mt-0.5 text-sm text-slate-500">${hint}</p>
-                        <div class="mt-3 space-y-3">${accounts.length ? accounts.map(accountCard).join('') : emptyState('None yet.')}</div>
-                    </section>` : '').join('') : `<div class="mt-5">${emptyState('No accounts match.')}</div>`}`;
+                        <div class="adm-grid-accounts mt-3">${accounts.length ? accounts.map(accountCard).join('') : emptyState('None yet.')}</div>
+                    </section>` : '').join('')}</div>` : `<div class="mt-5">${emptyState('No accounts match.')}</div>`}`;
         }
 
         function accountCard(account) {
@@ -665,7 +760,7 @@
                 account.open_report_count ? pill(`<i data-lucide="flag" class="h-3.5 w-3.5"></i>${plural(Number(account.open_report_count), 'open report')}`, TONES.amber) : ''
             ].join('');
             const action = (name, label, icon, tone = 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50') =>
-                `<button type="button" data-account-action="${name}" data-user-id="${escapeHTML(account.id)}" class="inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-bold ${tone}"><i data-lucide="${icon}" class="h-4 w-4"></i>${label}</button>`;
+                `<button type="button" data-account-action="${name}" data-user-id="${escapeHTML(account.id)}" class="inline-flex min-h-11 grow items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-bold lg:min-h-10 lg:grow-0 ${tone}"><i data-lucide="${icon}" class="h-4 w-4"></i>${label}</button>`;
             const danger = 'border border-rose-300 bg-white text-rose-700 hover:bg-rose-50';
             const note = text => `<p class="text-xs text-slate-500">${text}</p>`;
             const actions = account.admin_role === 'super_admin' ? note('The super admin account is managed in the database (app_admins).')
@@ -678,20 +773,20 @@
                 action('delete', 'Delete', 'trash-2', danger)
             ].join('');
             return `
-                <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-                    <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                <article class="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                    <div class="flex h-full flex-col gap-4">
                         <div class="flex min-w-0 items-start gap-3">
                             <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-100 text-base font-bold text-brand-700">${escapeHTML((account.display_name || account.email || '?').trim().charAt(0).toUpperCase())}</span>
                             <div class="min-w-0">
                                 <a href="/profile?user=${encodeURIComponent(account.id)}" target="_blank" rel="noopener" class="break-words font-bold text-slate-900 hover:text-brand-700 hover:underline">${escapeHTML(account.display_name || 'No name')}</a>
                                 ${account.personal_name ? `<p class="text-sm text-slate-600">Business name of <span class="font-semibold">${escapeHTML(account.personal_name)}</span></p>` : ''}
-                                <p class="break-all text-sm text-slate-600">${escapeHTML(account.email)}${account.username ? ` · @${escapeHTML(account.username)}` : ''}</p>
+                                <p class="break-all text-sm text-slate-600">${escapeHTML(account.email)}${account.username ? ` · <span class="inline-block">@${escapeHTML(account.username)}</span>` : ''}</p>
                                 <p class="mt-0.5 text-xs text-slate-500">Joined ${escapeHTML(formatDate(account.created_at, true))} · last sign-in ${escapeHTML(account.last_sign_in_at ? formatDate(account.last_sign_in_at, true) : 'never')} · ${plural(Number(account.listing_count), 'listing')}</p>
                                 <div class="mt-2 flex flex-wrap gap-1.5">${badges}</div>
                                 ${account.moderation_reason && (account.locked || account.banned) ? `<p class="mt-2 text-xs text-slate-600"><span class="font-semibold">Reason:</span> ${escapeHTML(account.moderation_reason)}</p>` : ''}
                             </div>
                         </div>
-                        <div class="flex flex-wrap gap-2 lg:max-w-sm lg:justify-end">${actions}</div>
+                        <div class="mt-auto space-y-2 border-t border-slate-200 pt-3">${actions.startsWith('<p') ? actions : fold(`account-${account.id}`, 'Manage account', `<div class="flex flex-wrap gap-2">${actions}</div>`)}</div>
                     </div>
                 </article>`;
         }
@@ -816,7 +911,7 @@
             const list = state.filters.reports === 'open' ? open : state.reports.filter(item => item.status !== 'open');
             return `
                 ${filterBar('reports', [['open', 'Open', open.length], ['resolved', 'Resolved', state.reports.length - open.length]])}
-                <div class="mt-5 space-y-4">${list.length ? list.map(reportCard).join('') : emptyState(state.filters.reports === 'open' ? 'No open reports.' : 'No resolved reports yet.')}</div>`;
+                <div class="adm-grid-reports mt-4">${list.length ? list.map(reportCard).join('') : emptyState(state.filters.reports === 'open' ? 'No open reports.' : 'No resolved reports yet.')}</div>`;
         }
 
         function reportCard(report) {
@@ -845,8 +940,8 @@
                 </div>`;
             const outcome = { dismissed: 'Dismissed', listing_removed: 'Listing removed', account_banned: 'Account banned' }[report.action] || '';
             return `
-                <article class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                    <div class="flex flex-wrap items-start justify-between gap-3 p-5">
+                <article class="adm-card overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                    <div class="flex flex-wrap items-start justify-between gap-3 p-4 sm:p-5">
                         <div class="min-w-0 flex-1 space-y-3">
                             <div class="flex flex-wrap items-center gap-2">
                                 ${pill(`<i data-lucide="${isListing ? 'package' : 'user-round'}" class="h-3.5 w-3.5"></i>${isListing ? 'Listing report' : 'Member report'}`, TONES.slate)}
@@ -861,10 +956,10 @@
                         </div>
                     </div>
                     ${report.status === 'open' ? `
-                        <form class="report-form flex flex-col gap-3 border-t border-slate-200 bg-slate-50 p-5" data-report-id="${escapeHTML(report.id)}">
+                        <form class="report-form flex flex-col gap-3 border-t border-slate-200 bg-slate-50 p-4 sm:p-5" data-report-id="${escapeHTML(report.id)}">
                             <label class="text-sm font-semibold text-slate-700" for="report-note-${escapeHTML(report.id)}">Note <span class="font-normal text-slate-500">(optional; sent to the owner when a listing is removed)</span></label>
-                            <textarea id="report-note-${escapeHTML(report.id)}" name="note" rows="2" maxlength="500" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10"></textarea>
-                            <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                            <textarea id="report-note-${escapeHTML(report.id)}" name="note" rows="2" maxlength="500" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base outline-none sm:text-sm focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10"></textarea>
+                            <div class="adm-actions">
                                 <button type="submit" value="dismiss" class="min-h-11 rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-700 hover:bg-slate-100">Dismiss</button>
                                 ${isListing && report.listing && report.listing.approval_status !== 'removed' ? '<button type="submit" value="remove_listing" class="min-h-11 rounded-xl border border-rose-300 bg-white px-4 text-sm font-bold text-rose-700 hover:bg-rose-50">Remove listing</button>' : ''}
                                 ${report.reported_user_id && !account?.banned && !account?.is_admin ? `<button type="submit" value="ban_user" class="min-h-11 rounded-xl bg-rose-600 px-4 text-sm font-bold text-white hover:bg-rose-700">Ban ${isListing ? 'owner' : 'account'}</button>` : ''}
@@ -962,7 +1057,9 @@
 
         document.getElementById('admin-tabs').addEventListener('click', event => {
             const tab = event.target.closest('[data-tab]');
-            if (tab) setTab(tab.dataset.tab);
+            if (!tab) return;
+            setTab(tab.dataset.tab);
+            window.scrollTo(0, 0);
         });
 
         document.getElementById('admin-content').addEventListener('click', event => {
@@ -974,6 +1071,8 @@
             }
             const action = event.target.closest('[data-account-action]');
             if (action) accountAction(action);
+            const foldButton = event.target.closest('[data-fold]');
+            if (foldButton) toggleFold(foldButton);
             const rerun = event.target.closest('[data-rerun-check]');
             if (rerun) rerunCheck(rerun);
         });
