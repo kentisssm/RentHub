@@ -48,7 +48,7 @@
 
     <main class="mx-auto max-w-6xl px-4 py-8 sm:px-6">
         <h1 class="text-2xl font-extrabold tracking-tight">Admin dashboard</h1>
-        <p class="mt-1 text-sm text-slate-500">Approve listings, verify members, manage accounts and handle reports.</p>
+        <p class="mt-1 text-sm text-slate-500">Approve listings, verify members and businesses, manage accounts and handle reports.</p>
 
         <div id="admin-message" class="mt-6 hidden rounded-xl border px-4 py-3 text-sm" role="status" aria-live="polite"></div>
 
@@ -56,12 +56,14 @@
             <nav id="admin-tabs" class="mt-6 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap" aria-label="Admin sections">
                 <button type="button" data-tab="listings" class="admin-tab flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold"><i data-lucide="package" class="h-4 w-4"></i>Listings<span data-tab-count="listings"></span></button>
                 <button type="button" data-tab="ids" class="admin-tab flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold"><i data-lucide="id-card" class="h-4 w-4 shrink-0"></i><span class="sm:hidden">IDs</span><span class="hidden sm:inline">ID verification</span><span data-tab-count="ids"></span></button>
+                <button type="button" data-tab="businesses" class="admin-tab flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold"><i data-lucide="store" class="h-4 w-4 shrink-0"></i>Businesses<span data-tab-count="businesses"></span></button>
                 <button type="button" data-tab="accounts" class="admin-tab flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold"><i data-lucide="users" class="h-4 w-4"></i>Accounts</button>
                 <button type="button" data-tab="reports" class="admin-tab flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold"><i data-lucide="flag" class="h-4 w-4"></i>Reports<span data-tab-count="reports"></span></button>
             </nav>
 
             <section id="panel-listings" data-panel="listings" class="mt-6 hidden"></section>
             <section id="panel-ids" data-panel="ids" class="mt-6 hidden"></section>
+            <section id="panel-businesses" data-panel="businesses" class="mt-6 hidden"></section>
             <section id="panel-accounts" data-panel="accounts" class="mt-6 hidden"></section>
             <section id="panel-reports" data-panel="reports" class="mt-6 hidden"></section>
         </div>
@@ -83,14 +85,15 @@
 
     <script>
         const client = window.rentHubSupabase;
-        const TABS = ['listings', 'ids', 'accounts', 'reports'];
+        const TABS = ['listings', 'ids', 'businesses', 'accounts', 'reports'];
         const state = {
             tab: 'listings',
-            filters: { listings: 'pending', ids: 'pending', accounts: 'all', reports: 'open' },
+            filters: { listings: 'pending', ids: 'pending', businesses: 'pending', accounts: 'all', reports: 'open' },
             search: '',
             me: null,
             listings: [],
             ids: [],
+            businesses: [],
             accounts: [],
             reports: []
         };
@@ -172,6 +175,7 @@
             const counts = {
                 listings: state.listings.filter(item => item.approval_status === 'pending').length,
                 ids: state.ids.filter(item => item.status === 'pending').length,
+                businesses: state.businesses.filter(item => item.status === 'pending').length,
                 reports: state.reports.filter(item => item.status === 'open').length
             };
             for (const [tab, count] of Object.entries(counts)) {
@@ -188,7 +192,7 @@
             const notes = [...panel.querySelectorAll('textarea')].map(field => [field.id, field.value]);
             const active = panel.contains(document.activeElement) ? document.activeElement : null;
             const cursor = active && 'selectionStart' in active ? [active.selectionStart, active.selectionEnd] : null;
-            panel.innerHTML = { listings: listingsPanel, ids: idsPanel, accounts: accountsPanel, reports: reportsPanel }[state.tab]();
+            panel.innerHTML = { listings: listingsPanel, ids: idsPanel, businesses: businessesPanel, accounts: accountsPanel, reports: reportsPanel }[state.tab]();
             lucide.createIcons({ root: panel });
             for (const [id, value] of notes) {
                 const field = id && document.getElementById(id);
@@ -397,6 +401,19 @@
         }
 
         const signedUrlCache = new Map();
+        // Signed links last 30 minutes; reuse them for 20 so live refreshes don't reload every photo.
+        async function signed(bucket, list) {
+            const fresh = Date.now() - 20 * 60 * 1000;
+            const missing = list.filter(path => !(signedUrlCache.get(`${bucket}/${path}`)?.at > fresh));
+            if (missing.length) {
+                const { data: links } = await client.storage.from(bucket).createSignedUrls(missing, 60 * 30);
+                for (const link of links || []) {
+                    if (link.signedUrl) signedUrlCache.set(`${bucket}/${link.path}`, { url: link.signedUrl, at: Date.now() });
+                }
+            }
+            return list.map(path => ({ path, signedUrl: signedUrlCache.get(`${bucket}/${path}`)?.url || '' }));
+        }
+
         async function loadIds() {
             const { data, error } = await client.from('identity_verifications').select('*').order('submitted_at', { ascending: false });
             if (error) throw error;
@@ -405,18 +422,6 @@
             const { data: documents } = userIds.length
                 ? await client.from('profile_documents').select('user_id, kind, file_path').in('user_id', userIds)
                 : { data: [] };
-            // Signed links last 30 minutes; reuse them for 20 so live refreshes don't reload every photo.
-            const signed = async (bucket, list) => {
-                const fresh = Date.now() - 20 * 60 * 1000;
-                const missing = list.filter(path => !(signedUrlCache.get(`${bucket}/${path}`)?.at > fresh));
-                if (missing.length) {
-                    const { data: links } = await client.storage.from(bucket).createSignedUrls(missing, 60 * 30);
-                    for (const link of links || []) {
-                        if (link.signedUrl) signedUrlCache.set(`${bucket}/${link.path}`, { url: link.signedUrl, at: Date.now() });
-                    }
-                }
-                return list.map(path => ({ path, signedUrl: signedUrlCache.get(`${bucket}/${path}`)?.url || '' }));
-            };
             const idPaths = data.flatMap(item => [item.id_front_path, item.id_back_path]).filter(Boolean);
             const docPaths = (documents || []).map(doc => doc.file_path);
             const [idLinks, docLinks] = await Promise.all([signed('identity-documents', idPaths), signed('profile-documents', docPaths)]);
@@ -440,13 +445,16 @@
                 <div class="mt-5 space-y-5">${list.length ? list.map(idCard).join('') : emptyState('Nothing here.')}</div>`;
         }
 
+        function photo(url, label, fit = 'object-contain') {
+            return url
+                ? `<a href="${escapeHTML(url)}" target="_blank" rel="noopener" class="block overflow-hidden rounded-xl border border-slate-200 bg-slate-100"><img src="${escapeHTML(url)}" alt="${label}" class="h-44 w-full ${fit}"></a><p class="mt-1 text-xs text-slate-500">${label} · opens full size</p>`
+                : `<div class="flex h-44 items-center justify-center rounded-xl border border-dashed border-slate-300 text-xs text-slate-400">No ${label.charAt(0).toLowerCase()}${label.slice(1)}</div>`;
+        }
+
         function idCard(item) {
             const name = [item.first_name, item.middle_name, item.last_name, item.suffix].filter(Boolean).join(' ');
             const address = [item.address_line, item.barangay, item.city, item.province, item.postal_code].filter(Boolean).join(', ');
             const email = state.accounts.find(account => account.id === item.user_id)?.email || '';
-            const photo = (url, label, fit = 'object-contain') => url
-                ? `<a href="${escapeHTML(url)}" target="_blank" rel="noopener" class="block overflow-hidden rounded-xl border border-slate-200 bg-slate-100"><img src="${escapeHTML(url)}" alt="${label}" class="h-44 w-full ${fit}"></a><p class="mt-1 text-xs text-slate-500">${label} · opens full size</p>`
-                : `<div class="flex h-44 items-center justify-center rounded-xl border border-dashed border-slate-300 text-xs text-slate-400">No ${label.charAt(0).toLowerCase()}${label.slice(1)}</div>`;
             return `
                 <article class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                     <div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 p-5">
@@ -508,6 +516,93 @@
             await refresh(loadIds);
         }
 
+        // ------------------------------------------------------------------ Business names
+
+        async function loadBusinesses() {
+            const { data, error } = await client.from('business_verifications').select('*').order('submitted_at', { ascending: false });
+            if (error) throw error;
+            const links = await signed('identity-documents', data.flatMap(item => [item.proof_path, item.extra_path]).filter(Boolean));
+            const urlFor = path => links.find(link => link.path === path)?.signedUrl || '';
+            state.businesses = data.map(item => ({ ...item, proofUrl: urlFor(item.proof_path), extraUrl: item.extra_path ? urlFor(item.extra_path) : '' }));
+        }
+
+        function businessesPanel() {
+            const count = status => state.businesses.filter(item => item.status === status).length;
+            const list = state.businesses.filter(item => item.status === state.filters.businesses);
+            return `
+                <p class="mb-4 text-sm text-slate-500">Once approved, the business name replaces the member's own name everywhere on RentHub, with a gold check. Open the photos and compare the names and number before you approve.</p>
+                ${filterBar('businesses', [['pending', 'Under review', count('pending')], ['verified', 'Approved', count('verified')], ['rejected', 'Rejected', count('rejected')]])}
+                <div class="mt-5 space-y-5">${list.length ? list.map(businessCard).join('') : emptyState('Nothing here.')}</div>`;
+        }
+
+        function businessCard(item) {
+            const id = state.ids.find(entry => entry.user_id === item.user_id);
+            const legalName = id ? [id.first_name, id.middle_name, id.last_name, id.suffix].filter(Boolean).join(' ') : '';
+            const email = state.accounts.find(account => account.id === item.user_id)?.email || '';
+            const key = text => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+            const warnings = [
+                key(item.business_name) !== key(item.registered_name) ? 'The brand is different from the registered name: the supporting document must show the link.' : '',
+                item.member_role !== 'Owner' ? 'This member is a representative: look for an authorization letter from the owner.' : '',
+                id?.status !== 'verified' ? 'This member\'s ID is not approved right now. Approve it in ID verifications first.' : ''
+            ].filter(Boolean);
+            const approved = item.status === 'verified';
+            return `
+                <article class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                    <div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 p-5">
+                        <div class="min-w-0">
+                            <h2 class="break-words text-lg font-bold">${escapeHTML(item.business_name)}</h2>
+                            <p class="text-sm text-slate-600">by <a href="/profile?user=${encodeURIComponent(item.user_id)}" target="_blank" rel="noopener" class="font-semibold text-brand-700 hover:underline">${escapeHTML(legalName || 'Member')}</a>${email ? ` · ${escapeHTML(email)}` : ''}</p>
+                            <p class="text-sm text-slate-500">Submitted ${escapeHTML(formatDate(item.submitted_at, true))}${item.reviewed_at ? ` · reviewed ${escapeHTML(formatDate(item.reviewed_at, true))}` : ''}</p>
+                        </div>
+                        ${{ pending: pill('Under review', TONES.amber), verified: pill('Approved', TONES.green), rejected: pill('Rejected', TONES.red) }[item.status]}
+                    </div>
+                    <div class="grid grid-cols-1 gap-6 p-5 lg:grid-cols-2">
+                        <div class="space-y-4">
+                            <dl class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                ${field('Business or brand name', item.business_name)}
+                                ${field('Registered name', item.registered_name)}
+                                ${field('Document', item.document_type)}
+                                ${field('Registration number', item.registration_number)}
+                                ${field('Member\'s role', item.member_role)}
+                                ${field('Name on their ID', legalName)}
+                            </dl>
+                            ${warnings.length ? `<ul class="list-disc space-y-1 rounded-xl bg-amber-50 py-3 pl-8 pr-4 text-sm text-amber-900">${warnings.map(text => `<li>${escapeHTML(text)}</li>`).join('')}</ul>` : ''}
+                            ${item.document_type.startsWith('DTI') ? '<p class="text-sm text-slate-600">You can look up DTI names at <a href="https://bnrs.dti.gov.ph" target="_blank" rel="noopener" class="font-semibold text-brand-700 underline">bnrs.dti.gov.ph</a>.</p>' : ''}
+                        </div>
+                        <div class="grid grid-cols-1 content-start gap-4 sm:grid-cols-2">
+                            <div>${photo(item.proofUrl, 'Certificate or permit')}</div>
+                            <div>${photo(item.extraUrl, 'Supporting document')}</div>
+                        </div>
+                    </div>
+                    <form class="business-form flex flex-col gap-3 border-t border-slate-200 bg-slate-50 p-5" data-user="${escapeHTML(item.user_id)}" data-submitted="${escapeHTML(item.submitted_at)}">
+                        ${item.review_note ? `<p class="text-sm text-slate-600">Current note: ${escapeHTML(item.review_note)}</p>` : ''}
+                        <label class="text-sm font-semibold text-slate-700" for="business-note-${escapeHTML(item.user_id)}">Note to the member <span class="font-normal text-slate-500">(optional)</span></label>
+                        <textarea id="business-note-${escapeHTML(item.user_id)}" name="note" rows="2" maxlength="500" placeholder="e.g., The certificate has expired. Please upload the current one." class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10"></textarea>
+                        <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                            ${item.status === 'rejected' ? '' : `<button type="submit" value="rejected" class="min-h-11 rounded-xl border border-rose-300 bg-white px-4 text-sm font-bold text-rose-700 hover:bg-rose-50">${approved ? 'Take back approval' : 'Reject'}</button>`}
+                            ${approved ? '' : '<button type="submit" value="verified" class="min-h-11 rounded-xl bg-emerald-600 px-4 text-sm font-bold text-white hover:bg-emerald-700">Approve</button>'}
+                        </div>
+                    </form>
+                </article>`;
+        }
+
+        async function reviewBusiness(form, status) {
+            const item = state.businesses.find(entry => entry.user_id === form.dataset.user);
+            if (item?.status === 'verified'
+                && !(await showConfirmDialog({ title: 'Take back this business name?', message: `Other members will see the member's own name instead of "${item.business_name}".`, confirmText: 'Take back' }))) return;
+            setFormBusy(form, true);
+            const { error } = await client.rpc('review_business_verification', {
+                p_user_id: form.dataset.user, p_status: status, p_note: form.elements.note.value.trim(), p_submitted_at: form.dataset.submitted
+            });
+            if (error) {
+                setFormBusy(form, false);
+                showMessage(`The review could not be saved: ${explain(error)}`, 'error');
+                return refresh(loadBusinesses);
+            }
+            showMessage(status === 'verified' ? 'Approved. Members now see the business name.' : 'Saved. Members see the person\'s own name, and they can read your note.', 'success');
+            await refresh(loadBusinesses, loadAccounts);
+        }
+
         // ------------------------------------------------------------------ Accounts
 
         async function loadAccounts() {
@@ -521,7 +616,7 @@
 
         function accountsPanel() {
             const query = state.search.trim().toLowerCase();
-            const matches = account => !query || [account.display_name, account.email, account.username].some(value => (value || '').toLowerCase().includes(query));
+            const matches = account => !query || [account.display_name, account.personal_name, account.email, account.username].some(value => (value || '').toLowerCase().includes(query));
             const filters = {
                 all: () => true,
                 locked: account => account.locked,
@@ -583,6 +678,7 @@
                             <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-100 text-base font-bold text-brand-700">${escapeHTML((account.display_name || account.email || '?').trim().charAt(0).toUpperCase())}</span>
                             <div class="min-w-0">
                                 <a href="/profile?user=${encodeURIComponent(account.id)}" target="_blank" rel="noopener" class="break-words font-bold text-slate-900 hover:text-brand-700 hover:underline">${escapeHTML(account.display_name || 'No name')}</a>
+                                ${account.personal_name ? `<p class="text-sm text-slate-600">Business name of <span class="font-semibold">${escapeHTML(account.personal_name)}</span></p>` : ''}
                                 <p class="break-all text-sm text-slate-600">${escapeHTML(account.email)}${account.username ? ` · @${escapeHTML(account.username)}` : ''}</p>
                                 <p class="mt-0.5 text-xs text-slate-500">Joined ${escapeHTML(formatDate(account.created_at, true))} · last sign-in ${escapeHTML(account.last_sign_in_at ? formatDate(account.last_sign_in_at, true) : 'never')} · ${plural(Number(account.listing_count), 'listing')}</p>
                                 <div class="mt-2 flex flex-wrap gap-1.5">${badges}</div>
@@ -825,11 +921,12 @@
         }
 
         function subscribeLive() {
-            const sections = { listings: loadListings, ids: loadIds, reports: loadReports, accounts: loadAccounts };
+            const sections = { listings: loadListings, ids: loadIds, businesses: loadBusinesses, reports: loadReports, accounts: loadAccounts };
             // Each table and the sections that show it (the Accounts cards also count listings, reports and ID status).
             const tables = {
                 listings: ['listings', 'accounts'],
                 identity_verifications: ['ids', 'accounts'],
+                business_verifications: ['businesses', 'accounts'],
                 profile_documents: ['ids'],
                 reports: ['reports', 'accounts'],
                 profiles: ['accounts', 'ids'],
@@ -847,6 +944,7 @@
                 checkAccess();
                 reloadLive('listings', loadListings);
                 reloadLive('ids', loadIds);
+                reloadLive('businesses', loadBusinesses);
                 reloadLive('reports', loadReports);
                 reloadLive('accounts', loadAccounts);
             };
@@ -887,6 +985,7 @@
             if (!value) return;
             if (form.classList.contains('listing-form')) reviewListing(form, value);
             else if (form.classList.contains('id-form')) reviewId(form, value);
+            else if (form.classList.contains('business-form')) reviewBusiness(form, value);
             else if (form.classList.contains('report-form')) resolveReport(form, value);
         });
 
@@ -915,8 +1014,8 @@
             document.getElementById('admin-content').classList.remove('hidden');
             lucide.createIcons();
 
-            const results = await Promise.allSettled([loadListings(), loadIds(), loadAccounts(), loadReports()]);
-            const names = ['Listings', 'ID verifications', 'Accounts', 'Reports'];
+            const results = await Promise.allSettled([loadListings(), loadIds(), loadBusinesses(), loadAccounts(), loadReports()]);
+            const names = ['Listings', 'ID verifications', 'Businesses', 'Accounts', 'Reports'];
             const failed = results.map((result, index) => result.status === 'rejected' ? `${names[index]}: ${explain(result.reason)}` : '').filter(Boolean);
             if (failed.length) showMessage(`Some sections could not load. ${failed.join(' ')}`, 'error');
             // The tab comes from the address: /admin/accounts (older links: admin.html#accounts).

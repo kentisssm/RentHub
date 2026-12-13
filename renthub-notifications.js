@@ -40,6 +40,8 @@
         listing_removed: ['ban', 'bg-rose-500', 'bg-rose-100 text-rose-700'],
         identity_verified: ['badge-check', 'bg-emerald-500', 'bg-emerald-100 text-emerald-700'],
         identity_rejected: ['shield-alert', 'bg-rose-500', 'bg-rose-100 text-rose-700'],
+        business_verified: ['badge-check', 'bg-amber-500', 'bg-amber-100 text-amber-700'],
+        business_rejected: ['store', 'bg-rose-500', 'bg-rose-100 text-rose-700'],
         report_resolved: ['flag', 'bg-slate-500', 'bg-slate-200 text-slate-700'],
         two_step_off: ['shield-off', 'bg-amber-500', 'bg-amber-100 text-amber-700'],
         two_step_on: ['shield-check', 'bg-emerald-500', 'bg-emerald-100 text-emerald-700'],
@@ -47,6 +49,7 @@
         co_admin_off: ['user-minus', 'bg-slate-500', 'bg-slate-200 text-slate-700'],
         admin_listing: ['store', 'bg-violet-500', 'bg-violet-100 text-violet-700'],
         admin_identity: ['id-card', 'bg-violet-500', 'bg-violet-100 text-violet-700'],
+        admin_business: ['store', 'bg-violet-500', 'bg-violet-100 text-violet-700'],
         admin_report: ['flag', 'bg-rose-600', 'bg-rose-100 text-rose-700']
     };
     const DEFAULT_ICON = ['bell', 'bg-slate-500', 'bg-slate-200 text-slate-700'];

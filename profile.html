@@ -16,6 +16,7 @@
     <script src="supabase-client.js"></script>
     <script src="renthub-photos.js"></script>
     <script src="renthub-rental.js"></script>
+    <script src="renthub-business.js"></script>
     <script src="renthub-avatars.js"></script>
     <script src="renthub-panels.js"></script>
     <script src="renthub-dialog.js"></script>
@@ -503,6 +504,14 @@
                         </button>
                     </div>
                 </form>
+            </section>
+
+            <section id="business-verification" class="mt-8 scroll-mt-6" aria-labelledby="business-heading">
+                <div class="mb-5">
+                    <h2 id="business-heading" class="text-xl font-extrabold tracking-tight sm:text-2xl">Business name</h2>
+                    <p class="mt-1 text-sm text-slate-600">Show your business or brand instead of your own name.</p>
+                </div>
+                <div id="business-content"></div>
             </section>
 
             <section id="profile-documents" class="mt-8 scroll-mt-6" aria-labelledby="profile-documents-heading">
@@ -1549,12 +1558,13 @@
                 if (photo) window.rentHubAvatars.fillAvatar(avatar, name, photo);
             });
             const badge = document.getElementById('public-verified-badge');
-            badge.innerHTML = member.verified ? window.rentHubAvatars.verifiedBadge('h-7 w-7') : '';
+            badge.innerHTML = member.verified ? window.rentHubAvatars.verifiedBadge('h-7 w-7', member.business) : '';
             badge.classList.toggle('hidden', !member.verified);
 
             const fact = (icon, text, tone = 'bg-slate-100 text-slate-700') =>
                 `<li class="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-semibold ${tone}"><i data-lucide="${icon}" class="h-4 w-4"></i>${escapeHTML(text)}</li>`;
             const facts = [
+                member.business ? fact('store', 'Verified business', 'bg-amber-100 text-amber-800') : '',
                 member.verified
                     ? fact('badge-check', 'Identity verified', 'bg-brand-50 text-brand-700')
                     : fact('shield', 'Not verified yet'),
@@ -1679,10 +1689,11 @@
         }
 
         // Blue check beside the member's name once a reviewer has verified them.
+        let ownNameIsBusiness = false;
         function updateVerifiedBadge() {
             const badge = document.getElementById('profile-verified-badge');
             const verified = kycRecord?.status === 'verified';
-            badge.innerHTML = verified ? window.rentHubAvatars.verifiedBadge('h-7 w-7') : '';
+            badge.innerHTML = verified ? window.rentHubAvatars.verifiedBadge('h-7 w-7', ownNameIsBusiness) : '';
             badge.classList.toggle('hidden', !verified);
         }
 
@@ -2332,7 +2343,17 @@
                 if (pageView === 'listings') {
                     await loadMyListings();
                 } else {
+                    window.rentHubBusiness.init({
+                        client: supabaseClient,
+                        userId: user.id,
+                        container: document.getElementById('business-content'),
+                        shrinkPhoto: shrinkIdPhoto,
+                        formatDate: kycFormatDate,
+                        onNameChanged: liveOwnName
+                    });
                     await Promise.all([
+                        loadOwnName(),
+                        window.rentHubBusiness.load(),
                         loadIdentityVerification().catch(error => showKycError(`Your verification details could not be loaded: ${error.message}`)),
                         loadProfileDocuments().catch(error => showDocumentsStatus(`Your photo and signature could not be loaded: ${error.message}`))
                     ]);
@@ -2364,15 +2385,23 @@
             const tasks = [];
             if (!documentsBusy()) tasks.push(loadProfileDocuments());
             if (!kycFormOpen()) tasks.push(loadIdentityVerification());
+            tasks.push(window.rentHubBusiness.load(), loadOwnName());
             await Promise.all(tasks);
         });
-        const liveOwnName = debounceLive(async () => {
-            const { data } = await supabaseClient.from('profiles').select('display_name').eq('id', currentUserId).maybeSingle();
+        // The name others see: the member's own, or their approved business name.
+        async function loadOwnName() {
+            const { data } = await supabaseClient.from('profiles').select('*').eq('id', currentUserId).maybeSingle();
             const name = data?.display_name?.trim();
             if (!name) return;
-            document.getElementById('profile-name').textContent = name;
-            document.getElementById('profile-avatar').textContent = Array.from(name)[0]?.toUpperCase() || 'R';
-        });
+            ownNameIsBusiness = Boolean(data.business_name);
+            updateVerifiedBadge();
+            const heading = document.getElementById('profile-name');
+            if (heading.textContent === name) return;
+            heading.textContent = name;
+            window.rentHubAvatars.fillAvatar(document.getElementById('profile-avatar'), name, window.rentHubAvatars.photoFor(currentUserId));
+            if (headerAccount) fillHeaderAccount(headerAccount.user, name);
+        }
+        const liveOwnName = debounceLive(loadOwnName);
 
         function startOwnProfileLive(userId) {
             const own = `user_id=eq.${userId}`;
@@ -2383,12 +2412,13 @@
                 .on('postgres_changes', { event: '*', schema: 'public', table: 'booking_requests', filter: `owner_id=eq.${userId}` }, liveOwnListings)
                 .on('postgres_changes', { event: '*', schema: 'public', table: 'profile_documents', filter: own }, liveOwnProfile)
                 .on('postgres_changes', { event: '*', schema: 'public', table: 'identity_verifications', filter: own }, liveOwnProfile)
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'business_verifications', filter: own }, liveOwnProfile)
                 .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles', filter: `id=eq.${userId}` }, liveOwnName)
                 .subscribe();
             window.addEventListener('renthub:notification', event => {
                 const kind = event.detail?.kind || '';
                 if (kind.startsWith('listing_') || kind.startsWith('rental_')) liveOwnListings();
-                if (kind.startsWith('identity_')) liveOwnProfile();
+                if (kind.startsWith('identity_') || kind.startsWith('business_')) liveOwnProfile();
             });
             const catchUp = () => {
                 if (document.visibilityState !== 'visible') return;
@@ -2485,7 +2515,7 @@
             window.rentHubAvatars.loadVerified(supabaseClient, [user.id]).then(() => {
                 const badge = document.getElementById('profile-menu-verified');
                 const verified = window.rentHubAvatars.isVerified(user.id);
-                badge.innerHTML = verified ? window.rentHubAvatars.verifiedBadge('h-4 w-4') : '';
+                badge.innerHTML = verified ? window.rentHubAvatars.verifiedBadge('h-4 w-4', window.rentHubAvatars.isBusiness(user.id)) : '';
                 badge.classList.toggle('hidden', !verified);
             });
             window.rentHubAvatars.loadProfilePhotos(supabaseClient, [user.id]).then(() => {

@@ -1740,16 +1740,248 @@ using (user_id = (select auth.uid()));
 revoke all on public.conversation_settings from anon, authenticated;
 grant select, insert, update, delete on public.conversation_settings to authenticated;
 
+-- ---------------------------------------------------------------- Business names
+-- A member with a verified ID can ask to be shown under their business or brand name. They send proof
+-- (photos in identity-documents/<user id>/business-...), an admin reviews it, and once approved
+-- profiles.business_name is set: every page, notification and email then shows it as the display name.
+-- The member's own name is kept in business_verifications.personal_name, which only they and admins can read.
+alter table public.profiles add column if not exists business_name text;
+alter table public.profiles drop constraint if exists profiles_business_name_check;
+alter table public.profiles add constraint profiles_business_name_check
+    check (business_name is null or char_length(business_name) between 2 and 80);
+
+create table if not exists public.business_verifications (
+    user_id uuid primary key references public.profiles (id) on delete cascade,
+    business_name text not null check (char_length(business_name) between 2 and 80),
+    registered_name text not null check (char_length(registered_name) between 2 and 160),
+    document_type text not null check (document_type in (
+        'DTI Business Name Certificate',
+        'SEC Certificate of Registration',
+        'CDA Certificate of Registration',
+        'Mayor''s / Business Permit',
+        'BIR Certificate of Registration (Form 2303)'
+    )),
+    registration_number text not null check (char_length(registration_number) between 3 and 60),
+    member_role text not null check (member_role in ('Owner', 'Authorized representative')),
+    proof_path text not null check (proof_path like user_id::text || '/business-proof%'),
+    extra_path text check (extra_path is null or extra_path like user_id::text || '/business-extra%'),
+    personal_name text not null default '',
+    status text not null default 'pending' check (status in ('pending', 'verified', 'rejected')),
+    review_note text not null default '' check (char_length(review_note) <= 500),
+    submitted_at timestamptz not null default now(),
+    reviewed_at timestamptz
+);
+
+-- Names are compared without capitals, spaces or punctuation: "Lens Hub" and "LENS-HUB" are the same.
+create or replace function public.name_key(p_name text)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$
+    select lower(regexp_replace(coalesce(p_name, ''), '[^[:alnum:]]', '', 'g'));
+$$;
+
+-- One approved business per name.
+create unique index if not exists profiles_business_name_key on public.profiles (public.name_key(business_name)) where business_name is not null;
+
+create or replace function public.business_name_in_use(p_user_id uuid, p_name text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+    select exists (
+        select 1 from public.profiles
+        where business_name is not null
+            and id <> p_user_id
+            and public.name_key(business_name) = public.name_key(p_name)
+    );
+$$;
+
+revoke all on function public.business_name_in_use(uuid, text) from public, anon;
+grant execute on function public.business_name_in_use(uuid, text) to authenticated;
+
+create or replace function public.prepare_business_verification()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+    if current_user in ('authenticated', 'anon') then
+        -- A member's own submission: it always waits for an admin.
+        if tg_op = 'UPDATE' and old.status = 'verified' then
+            raise exception 'This business name is already approved. Stop using it first to submit another one.';
+        end if;
+        if not exists (select 1 from public.identity_verifications where user_id = new.user_id and status = 'verified') then
+            raise exception 'Verify your identity first. A business name needs a verified person behind it.';
+        end if;
+        new.business_name := regexp_replace(btrim(new.business_name), '\s+', ' ', 'g');
+        new.registered_name := regexp_replace(btrim(new.registered_name), '\s+', ' ', 'g');
+        new.registration_number := btrim(new.registration_number);
+        if char_length(public.name_key(new.business_name)) < 2 then
+            raise exception 'Enter the business name with letters or numbers.';
+        end if;
+        if public.name_key(new.business_name) like '%renthub%' then
+            raise exception 'A business name can''t contain "RentHub".';
+        end if;
+        if public.business_name_in_use(new.user_id, new.business_name) then
+            raise exception 'Another verified business already uses this name.';
+        end if;
+        -- The certificate alone must prove the name and the owner; otherwise a second document has to.
+        if new.extra_path is null
+            and (new.member_role <> 'Owner' or public.name_key(new.business_name) <> public.name_key(new.registered_name)) then
+            raise exception 'Add a supporting document that connects you to this business name.';
+        end if;
+        new.status := 'pending';
+        new.review_note := '';
+        new.reviewed_at := null;
+        new.submitted_at := now();
+    elsif tg_op = 'UPDATE' and new.status is distinct from old.status then
+        new.reviewed_at := case when new.status = 'pending' then null else now() end;
+    end if;
+    return new;
+end;
+$$;
+
+drop trigger if exists prepare_business_verification_before_write on public.business_verifications;
+create trigger prepare_business_verification_before_write
+before insert or update on public.business_verifications
+for each row execute function public.prepare_business_verification();
+
+-- While a business name is approved it is the display name, whatever the member saves in Settings.
+-- Their own name is kept aside and comes back when the business name ends.
+create or replace function public.apply_business_name()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+    if new.business_name is not null then
+        if old.business_name is null or new.display_name is distinct from old.display_name then
+            update public.business_verifications
+            set personal_name = case when old.business_name is null then old.display_name else new.display_name end
+            where user_id = new.id;
+        end if;
+        new.display_name := new.business_name;
+    elsif old.business_name is not null then
+        new.display_name := coalesce(
+            (select nullif(personal_name, '') from public.business_verifications where user_id = new.id), new.display_name);
+    elsif new.display_name is distinct from old.display_name and public.business_name_in_use(new.id, new.display_name) then
+        raise exception 'This name belongs to a verified business on RentHub.';
+    end if;
+    return new;
+end;
+$$;
+
+revoke all on function public.apply_business_name() from public, anon, authenticated;
+
+drop trigger if exists apply_business_name_before_update on public.profiles;
+create trigger apply_business_name_before_update
+before update of display_name, business_name on public.profiles
+for each row execute function public.apply_business_name();
+
+alter table public.business_verifications enable row level security;
+
+drop policy if exists "Members can view their own business verification" on public.business_verifications;
+create policy "Members can view their own business verification"
+on public.business_verifications for select to authenticated
+using (user_id = (select auth.uid()) or (select public.is_admin()));
+
+drop policy if exists "Members can submit their own business verification" on public.business_verifications;
+create policy "Members can submit their own business verification"
+on public.business_verifications for insert to authenticated
+with check (user_id = (select auth.uid()));
+
+drop policy if exists "Members can update their own business verification" on public.business_verifications;
+create policy "Members can update their own business verification"
+on public.business_verifications for update to authenticated
+using (user_id = (select auth.uid()))
+with check (user_id = (select auth.uid()));
+
+revoke all on public.business_verifications from anon, authenticated;
+grant select on public.business_verifications to authenticated;
+grant insert (user_id, business_name, registered_name, document_type, registration_number, member_role, proof_path, extra_path)
+    on public.business_verifications to authenticated;
+grant update (user_id, business_name, registered_name, document_type, registration_number, member_role, proof_path, extra_path)
+    on public.business_verifications to authenticated;
+
+-- An admin approves, declines, or takes back a business name. p_submitted_at is the version the admin
+-- looked at: if the member changed it since, it has to be looked at again.
+create or replace function public.review_business_verification(p_user_id uuid, p_status text, p_note text, p_submitted_at timestamptz)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+    business public.business_verifications%rowtype;
+begin
+    if not public.is_admin() then
+        raise exception 'Only RentHub admins can review business names.';
+    end if;
+    if p_status not in ('verified', 'rejected') then
+        raise exception 'Choose approve or reject.';
+    end if;
+    select * into business from public.business_verifications where user_id = p_user_id for update;
+    if not found then
+        raise exception 'That submission no longer exists.';
+    end if;
+    if business.submitted_at is distinct from p_submitted_at then
+        raise exception 'The member changed this submission. Check the new version first.';
+    end if;
+    if p_status = 'verified' then
+        if not exists (select 1 from public.identity_verifications where user_id = p_user_id and status = 'verified') then
+            raise exception 'Approve this member''s ID first.';
+        end if;
+        if public.business_name_in_use(p_user_id, business.business_name) then
+            raise exception 'Another verified business already uses this name.';
+        end if;
+    end if;
+    update public.business_verifications
+    set status = p_status,
+        review_note = left(coalesce(btrim(p_note), ''), 500)
+    where user_id = p_user_id;
+    update public.profiles
+    set business_name = case when p_status = 'verified' then business.business_name end
+    where id = p_user_id;
+end;
+$$;
+
+revoke all on function public.review_business_verification(uuid, text, text, timestamptz) from public, anon;
+grant execute on function public.review_business_verification(uuid, text, text, timestamptz) to authenticated;
+
+-- The member withdraws the request or goes back to their own name.
+create or replace function public.remove_my_business_name()
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+    update public.profiles set business_name = null where id = (select auth.uid()) and business_name is not null;
+    delete from public.business_verifications where user_id = (select auth.uid());
+end;
+$$;
+
+revoke all on function public.remove_my_business_name() from public, anon;
+grant execute on function public.remove_my_business_name() to authenticated;
+
 -- Public profile: only what any visitor may see. Legal details stay private; a verified
 -- member's city and province are shown so renters know roughly where they are.
-create or replace function public.get_public_profile(p_user_id uuid)
+-- Dropped first: its columns changed, which "create or replace" does not allow.
+drop function if exists public.get_public_profile(uuid);
+create function public.get_public_profile(p_user_id uuid)
 returns table (
     id uuid,
     display_name text,
     member_since timestamptz,
     verified boolean,
     city text,
-    province text
+    province text,
+    business boolean
 )
 language sql
 stable
@@ -1762,7 +1994,8 @@ as $$
         p.created_at,
         coalesce(iv.status = 'verified', false),
         case when iv.status = 'verified' then iv.city end,
-        case when iv.status = 'verified' then iv.province end
+        case when iv.status = 'verified' then iv.province end,
+        p.business_name is not null
     from public.profiles p
     left join public.identity_verifications iv on iv.user_id = p.id
     where p.id = p_user_id;
@@ -2478,6 +2711,34 @@ create trigger notify_identity_review_after_update
 after update of status on public.identity_verifications
 for each row execute function public.notify_identity_review();
 
+-- Business name approved, declined or taken back by an admin.
+create or replace function public.notify_business_review()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+    if new.status is not distinct from old.status or new.status = 'pending' then
+        return new;
+    end if;
+    perform public.add_notification(new.user_id, null, 'business_' || new.status,
+        case when new.status = 'verified' then 'Your business name is approved'
+            when old.status = 'verified' then 'Your business name was removed'
+            else 'Business name declined' end,
+        case when new.status = 'verified'
+            then format('Other members now see "%s" instead of your name.', new.business_name)
+            else coalesce(nullif(new.review_note, ''), 'Your documents did not prove this business name.') || ' You can submit it again from your profile.' end,
+        '/profile');
+    return new;
+end;
+$$;
+
+drop trigger if exists notify_business_review_after_update on public.business_verifications;
+create trigger notify_business_review_after_update
+after update of status on public.business_verifications
+for each row execute function public.notify_business_review();
+
 -- ---------------------------------------------------------------- Admin functions (admin.html uses these)
 
 create or replace function public.require_admin()
@@ -2529,7 +2790,8 @@ returns table (
     listing_count bigint,
     open_report_count bigint,
     is_admin boolean,
-    admin_role text
+    admin_role text,
+    personal_name text -- the person behind a business name
 )
 language plpgsql
 stable
@@ -2559,11 +2821,13 @@ begin
         (select count(*) from public.listings l where l.owner_id = u.id),
         (select count(*) from public.reports r where r.reported_user_id = u.id and r.status = 'open'),
         exists (select 1 from public.app_admins a where a.user_id = u.id),
-        coalesce((select a.role from public.app_admins a where a.user_id = u.id), '')
+        coalesce((select a.role from public.app_admins a where a.user_id = u.id), ''),
+        case when p.business_name is not null then coalesce(bv.personal_name, '') else '' end
     from auth.users u
     left join public.profiles p on p.id = u.id
     left join public.account_details ad on ad.user_id = u.id
     left join public.identity_verifications iv on iv.user_id = u.id
+    left join public.business_verifications bv on bv.user_id = u.id
     left join public.account_moderation m on m.user_id = u.id
     order by u.created_at desc;
 end;
@@ -2857,7 +3121,7 @@ begin
     if not exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
         return;
     end if;
-    foreach realtime_table in array array['notifications', 'reports', 'identity_verifications', 'profiles', 'account_moderation'] loop
+    foreach realtime_table in array array['notifications', 'reports', 'identity_verifications', 'business_verifications', 'profiles', 'account_moderation'] loop
         if not exists (
             select 1 from pg_publication_tables
             where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = realtime_table
@@ -3102,6 +3366,33 @@ drop trigger if exists alert_admins_identity on public.identity_verifications;
 create trigger alert_admins_identity
 after insert or update on public.identity_verifications
 for each row execute function public.alert_admins_identity();
+
+-- A business name submitted, or submitted again.
+create or replace function public.alert_admins_business()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+    member text;
+begin
+    if new.status <> 'pending' or (tg_op = 'UPDATE' and new.submitted_at is not distinct from old.submitted_at) then
+        return new;
+    end if;
+    select display_name into member from public.profiles where id = new.user_id;
+    perform public.notify_admins(new.user_id, 'admin_business', 'New business name to review',
+        format('%s wants to be shown as "%s" (%s). Check the documents in the admin dashboard.',
+            coalesce(member, 'A member'), new.business_name, new.document_type),
+        '/admin/businesses');
+    return new;
+end;
+$$;
+
+drop trigger if exists alert_admins_business on public.business_verifications;
+create trigger alert_admins_business
+after insert or update on public.business_verifications
+for each row execute function public.alert_admins_business();
 
 -- A listing or a member reported.
 create or replace function public.alert_admins_report()

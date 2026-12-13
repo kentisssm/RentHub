@@ -669,12 +669,12 @@
                     .from('profiles')
                     .update({ display_name: displayName })
                     .eq('id', options.user.id)
-                    .select('id')
+                    .select('id, display_name') // an approved business name stays the display name
                     .maybeSingle();
                 if (error) throw new Error(`Your details were saved, but your display name could not be updated: ${error.message}`);
                 if (!data) throw new Error('Your details were saved, but your display name was not updated. Refresh the page and try again.');
-                options.displayName = displayName;
-                options.onNameSaved?.(displayName);
+                options.displayName = data.display_name;
+                options.onNameSaved?.(data.display_name);
             }
             setBusy(button, false, 'Saving...', 'Save changes');
             finishEdit(key, `Your ${labels[key]} was saved.`);

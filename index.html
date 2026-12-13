@@ -1530,7 +1530,7 @@
             window.rentHubAvatars.loadVerified(window.rentHubSupabase, [userId]).then(() => {
                 const badge = document.getElementById('profile-menu-verified');
                 const verified = currentUser?.id === userId && window.rentHubAvatars.isVerified(userId);
-                badge.innerHTML = verified ? window.rentHubAvatars.verifiedBadge('h-4 w-4') : '';
+                badge.innerHTML = verified ? window.rentHubAvatars.verifiedBadge('h-4 w-4', window.rentHubAvatars.isBusiness(userId)) : '';
                 badge.classList.toggle('hidden', !verified);
             });
             window.rentHubAvatars.loadProfilePhotos(window.rentHubSupabase, [userId]).then(() => {
@@ -1706,6 +1706,7 @@
                     const verified = window.rentHubAvatars.isVerified(item.ownerId);
                     if (item.verified !== verified) verifiedChanged = true;
                     item.verified = verified;
+                    item.business = window.rentHubAvatars.isBusiness(item.ownerId);
                 });
                 if (photosFound || verifiedChanged) renderCatalog();
             });
@@ -2624,7 +2625,7 @@
                                     ${item.ownerId && !item.isSample
                                         ? `<a href="/profile?user=${encodeURIComponent(item.ownerId)}" title="View ${escapeHTML(item.owner)}'s profile" class="min-w-0 truncate font-semibold text-slate-700 hover:text-brand-700 hover:underline">${escapeHTML(item.owner)}</a>`
                                         : `<span class="min-w-0 truncate font-semibold text-slate-700">${escapeHTML(item.owner)}</span>`}
-                                    ${item.verified && !item.isSample ? window.rentHubAvatars.verifiedBadge('h-4 w-4') : ''}
+                                    ${item.verified && !item.isSample ? window.rentHubAvatars.verifiedBadge('h-4 w-4', item.business) : ''}
                                 </div>
                             </div>
                         </div>
@@ -4231,7 +4232,7 @@
                         <div class="min-w-0 flex-1">
                             <p class="text-xs text-slate-500">${isOwnListing ? 'Your listing' : 'Listed by'}</p>
                             <p class="flex items-center gap-1.5 truncate text-sm font-bold text-slate-900">${escapeHTML(item.owner)}
-                                ${item.verified && !item.isSample ? `${window.rentHubAvatars.verifiedBadge('h-5 w-5')}<span class="text-xs font-semibold text-brand-700">Verified</span>` : ''}
+                                ${item.verified && !item.isSample ? `${window.rentHubAvatars.verifiedBadge('h-5 w-5', item.business)}<span class="text-xs font-semibold ${item.business ? 'text-amber-700' : 'text-brand-700'}">${item.business ? 'Verified business' : 'Verified'}</span>` : ''}
                             </p>
                         </div>
                         ${item.ownerId && !item.isSample ? `<a href="/profile?user=${encodeURIComponent(item.ownerId)}" class="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 px-3 text-xs font-bold text-slate-700 hover:border-brand-200 hover:bg-brand-50 hover:text-brand-700">View profile<i data-lucide="chevron-right" class="h-3.5 w-3.5"></i></a>` : ''}

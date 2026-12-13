@@ -44,6 +44,13 @@ in `renthub-rental.js` decide what the booking form asks and shows. The renter's
 Properties can't be picked up or delivered: "Property Rentals & Spaces" listings have a check-in method (`CHECK_INS`) instead of a
 handover option, always a quantity of 1 and no delivery fee. `listings_rental_terms_check` enforces this.
 
+## Business names
+
+A member with an approved ID can ask to be shown under a business or brand name (My Profile > Business name, `renthub-business.js`).
+They send a registration document, plus a supporting document when the brand differs from the registered name or they are a representative.
+Admins review it in the dashboard under **Businesses**. Approval sets `profiles.business_name`, which becomes the `display_name`
+everywhere; the member's own name is kept in `business_verifications.personal_name` and returns when the approval ends.
+
 ## Continue with Google
 
 1. In Google Cloud Console (APIs & Services > Credentials), create an OAuth client ID of type "Web application".
