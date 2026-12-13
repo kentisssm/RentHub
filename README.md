@@ -32,7 +32,9 @@
 
 1. In Google Cloud Console (APIs & Services > Credentials), create an OAuth client ID of type "Web application".
    Add the redirect URI shown in Supabase > Authentication > Providers > Google
-   (`https://ajoskyugppxtacubuvri.supabase.co/auth/v1/callback`).
+   (`https://ajoskyugppxtacubuvri.supabase.co/auth/v1/callback`) and `https://renthubph.web.app/login`.
+   The live site uses the second one, so Google's page names the site instead of the Supabase address;
+   localhost and previews use the first. If the client ID changes, also change `GOOGLE_CLIENT_ID` in `login.html`.
 2. In Supabase > Authentication > Providers > Google, turn it on and paste the client ID and client secret.
 3. In Supabase > Authentication > URL Configuration, make sure `https://renthubph.web.app/**` is in the Redirect URLs.
 

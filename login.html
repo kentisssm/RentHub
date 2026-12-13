@@ -568,6 +568,64 @@
         // "Continue with Google": Google confirms the email address, then sends the member back here
         // signed in. New members get a RentHub account with their Google name; members who already signed up
         // with the same email are linked to it. Set up in Supabase > Authentication > Providers > Google.
+        // On the live site the member goes straight to Google and back to /login, so Google's page names
+        // renthubph.web.app (or "RentHub PH" once Google has verified the branding) instead of the Supabase address.
+        // This needs https://renthubph.web.app/login under "Authorised redirect URIs" of the Google client.
+        // Other addresses (localhost, previews) go through Supabase as before.
+        const GOOGLE_CLIENT_ID = '177136849360-mqn68dp2ct0998ci9qi8v074lhcr2kdn.apps.googleusercontent.com'; // public
+        const GOOGLE_DIRECT_ORIGIN = 'https://renthubph.web.app';
+        const GOOGLE_REQUEST_KEY = 'renthub-google-request';
+
+        async function openGoogleDirectly(next) {
+            const random = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, '0')).join('');
+            const request = { state: random(), nonce: random(), next: next || '' };
+            // Google gets the hashed nonce; Supabase gets the original and checks that they match.
+            const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(request.nonce));
+            const hashedNonce = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+            sessionStorage.setItem(GOOGLE_REQUEST_KEY, JSON.stringify(request));
+            window.location.assign(`https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({
+                client_id: GOOGLE_CLIENT_ID,
+                redirect_uri: `${GOOGLE_DIRECT_ORIGIN}/login`,
+                response_type: 'id_token',
+                scope: 'openid email profile',
+                state: request.state,
+                nonce: hashedNonce,
+                prompt: 'select_account'
+            })}`);
+        }
+
+        // Back from Google: check that this browser asked for it, then sign in to RentHub.
+        // Returns true when the page should stop here (an error is showing).
+        async function handleGoogleReturn() {
+            const hash = new URLSearchParams(window.location.hash.slice(1));
+            let request = null;
+            try {
+                request = JSON.parse(sessionStorage.getItem(GOOGLE_REQUEST_KEY));
+                sessionStorage.removeItem(GOOGLE_REQUEST_KEY);
+            } catch {
+                // Storage blocked: treated as a request we don't know.
+            }
+            const token = hash.get('id_token');
+            const next = request?.next ? `?next=${encodeURIComponent(request.next)}` : '';
+            if (!token) {
+                // Cancelled on Google's page: keep where the member was going.
+                if (hash.get('error') && next) history.replaceState(null, '', `/login${next}${window.location.hash}`);
+                return false;
+            }
+            history.replaceState(null, '', `/login${next}`); // take the token out of the address
+            setAccountMode('sign-in');
+            if (!request || request.state !== hash.get('state')) {
+                showStatus('That Google sign-in expired. Please try again.', false);
+                return true;
+            }
+            const { error } = await supabaseClient.auth.signInWithIdToken({ provider: 'google', token, nonce: request.nonce });
+            if (!error) return false;
+            showStatus(/banned/i.test(error.message)
+                ? 'This account was banned from RentHub. Contact RentHub support if you think this is a mistake.'
+                : `Google sign-in did not work: ${error.message}`, false);
+            return true;
+        }
+
         const googleButton = document.getElementById('google-sign-in');
         googleButton.addEventListener('click', async () => {
             googleButton.disabled = true;
@@ -589,6 +647,14 @@
                 // Could not check: try anyway.
             }
             const next = new URLSearchParams(window.location.search).get('next');
+            if (window.location.origin === GOOGLE_DIRECT_ORIGIN) {
+                try {
+                    await openGoogleDirectly(next);
+                    return;
+                } catch {
+                    // Browser storage blocked: go through Supabase instead.
+                }
+            }
             const { error } = await supabaseClient.auth.signInWithOAuth({
                 provider: 'google',
                 options: {
@@ -622,6 +688,7 @@
 
         async function redirectIfSignedIn() {
             try {
+                if (await handleGoogleReturn()) return;
                 if (handleGoogleError()) return;
                 // Signed out by a ban (supabase-client.js sends the member here).
                 if (new URLSearchParams(window.location.search).has('banned')) {
