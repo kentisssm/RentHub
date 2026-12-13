@@ -1189,7 +1189,7 @@ alter table public.app_admins enable row level security;
 revoke all on public.app_admins from public, anon, authenticated;
 
 -- Two levels. The super admin (one account, set in the SQL Editor; see README.md) can make members
--- co-admins and take it back. Co-admins can do everything else in the dashboard.
+-- admins and take it back. Admins (stored as 'co_admin') can do everything else in the dashboard.
 alter table public.app_admins add column if not exists role text not null default 'co_admin';
 alter table public.app_admins add column if not exists added_by uuid references auth.users (id) on delete set null;
 alter table public.app_admins drop constraint if exists app_admins_role_check;
@@ -2419,7 +2419,7 @@ set search_path = ''
 as $$
 begin
     if not public.is_super_admin() or not public.two_step_satisfied() then
-        raise exception 'Only the super admin can add or remove co-admins.';
+        raise exception 'Only the super admin can add or remove admins.';
     end if;
     if p_on is null then
         raise exception 'Choose add or remove.';
@@ -2432,19 +2432,19 @@ begin
     end if;
     if p_on then
         if exists (select 1 from public.account_moderation where user_id = p_user_id and (locked or banned)) then
-            raise exception 'Unlock or unban this account before making it a co-admin.';
+            raise exception 'Unlock or unban this account before making it an admin.';
         end if;
         insert into public.app_admins (user_id, role, added_by)
         values (p_user_id, 'co_admin', (select auth.uid()))
         on conflict (user_id) do nothing;
         if found then
-            perform public.add_notification(p_user_id, null, 'co_admin_on', 'You are now a RentHub co-admin',
+            perform public.add_notification(p_user_id, null, 'co_admin_on', 'You are now a RentHub admin',
                 'You can review listings, IDs and reports, and manage accounts.', '/admin');
         end if;
     else
         delete from public.app_admins where user_id = p_user_id and role = 'co_admin';
         if found then
-            perform public.add_notification(p_user_id, null, 'co_admin_off', 'Your co-admin access was removed',
+            perform public.add_notification(p_user_id, null, 'co_admin_off', 'Your admin access was removed',
                 'You can still use RentHub as a member.', '/home');
         end if;
     end if;
