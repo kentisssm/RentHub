@@ -28,6 +28,17 @@
    - Optional secret `SITE_URL` (default `https://renthubph.web.app`) for the link in the emails.
    - Members can turn these emails, and the notification bell, off in Settings > Notifications.
 
+## Listings: categories, rates and specifications
+
+`renthub-rental.js` holds the 12 rental categories, the rate units (hour, day, week, month) and the fields of the
+"Category Specifications" section. Both listing forms, the listing details and the admin review use it. The answers are saved
+as one JSON object in `listings.specifications`. To add a field, add it to `SPECIFICATIONS` there; a new category also goes in
+`listings_category_check` in `supabase-schema.sql`.
+
+A booking is charged by rate unit (a started hour, week or 30-day month counts as a whole one), plus the service fee, the deposit
+and the delivery fee when the renter chooses delivery. `price_booking` in `supabase-schema.sql` has the final say on the total.
+Each request takes one unit of the listing's quantity.
+
 ## Continue with Google
 
 1. In Google Cloud Console (APIs & Services > Credentials), create an OAuth client ID of type "Web application".

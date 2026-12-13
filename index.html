@@ -20,6 +20,7 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase-client.js"></script>
     <script src="renthub-photos.js"></script>
+    <script src="renthub-rental.js"></script>
     <script src="renthub-avatars.js"></script>
     <script src="renthub-panels.js"></script>
     <script src="renthub-dialog.js"></script>
@@ -819,7 +820,7 @@
                         </div>
                         <div>
                             <h3 class="font-bold text-white text-sm">Side-by-Side Price Comparison</h3>
-                            <p class="text-xs text-slate-300 mt-0.5 leading-relaxed">Select up to 3 listings to compare daily rates, security deposits, and specs at a glance.</p>
+                            <p class="text-xs text-slate-300 mt-0.5 leading-relaxed">Select up to 3 listings to compare rental rates, security deposits, and specs at a glance.</p>
                         </div>
                     </div>
                     <div class="p-4 rounded-2xl bg-white/10 border border-white/10 backdrop-blur-md flex items-start gap-3.5 sm:col-span-2 lg:col-span-1">
@@ -914,16 +915,18 @@
                 <div>
                     <h4 class="text-xs font-bold uppercase tracking-wider text-slate-900 mb-3">Platform Categories</h4>
                     <ul class="space-y-2 text-sm text-slate-500">
-                        <li><button onclick="selectCategory('Real Estate & Spaces')" class="hover:text-brand-600">Real Estate &amp; Spaces</button></li>
-                        <li><button onclick="selectCategory('Vehicles & Mobility')" class="hover:text-brand-600">Vehicles &amp; Mobility</button></li>
-                        <li><button onclick="selectCategory('Electronics & Tech')" class="hover:text-brand-600">Electronics &amp; Tech</button></li>
-                        <li><button onclick="selectCategory('Tools & Heavy Equipment')" class="hover:text-brand-600">Tools &amp; Heavy Equipment</button></li>
-                        <li><button onclick="selectCategory('Event & Party Supplies')" class="hover:text-brand-600">Event &amp; Party Supplies</button></li>
-                        <li><button onclick="selectCategory('Apparel & Accessories')" class="hover:text-brand-600">Apparel &amp; Accessories</button></li>
-                        <li><button onclick="selectCategory('Outdoor & Recreation')" class="hover:text-brand-600">Outdoor &amp; Recreation</button></li>
-                        <li><button onclick="selectCategory('Home & Appliances')" class="hover:text-brand-600">Home &amp; Appliances</button></li>
-                        <li><button onclick="selectCategory('Musical Instruments & Studio Gear')" class="hover:text-brand-600">Musical Instruments &amp; Studio Gear</button></li>
-                        <li><button onclick="selectCategory('Medical & Mobility Aids')" class="hover:text-brand-600">Medical &amp; Mobility Aids</button></li>
+                        <li><button onclick="selectCategory('Property Rentals & Spaces')" class="text-left hover:text-brand-600">Property Rentals &amp; Spaces</button></li>
+                        <li><button onclick="selectCategory('Vehicles & Mobility')" class="text-left hover:text-brand-600">Vehicles &amp; Mobility</button></li>
+                        <li><button onclick="selectCategory('Event & Party Supplies')" class="text-left hover:text-brand-600">Event &amp; Party Supplies</button></li>
+                        <li><button onclick="selectCategory('Electronics, Cameras & AV')" class="text-left hover:text-brand-600">Electronics, Cameras &amp; AV</button></li>
+                        <li><button onclick="selectCategory('Tools & Home Improvement')" class="text-left hover:text-brand-600">Tools &amp; Home Improvement</button></li>
+                        <li><button onclick="selectCategory('Home Goods & Appliances')" class="text-left hover:text-brand-600">Home Goods &amp; Appliances</button></li>
+                        <li><button onclick="selectCategory('Outdoor & Sporting Goods')" class="text-left hover:text-brand-600">Outdoor &amp; Sporting Goods</button></li>
+                        <li><button onclick="selectCategory('Apparel & Costumes')" class="text-left hover:text-brand-600">Apparel &amp; Costumes</button></li>
+                        <li><button onclick="selectCategory('Musical Instruments & Studio Gear')" class="text-left hover:text-brand-600">Musical Instruments &amp; Studio Gear</button></li>
+                        <li><button onclick="selectCategory('Family & Baby Gear')" class="text-left hover:text-brand-600">Family &amp; Baby Gear</button></li>
+                        <li><button onclick="selectCategory('Office & Commercial Equipment')" class="text-left hover:text-brand-600">Office &amp; Commercial Equipment</button></li>
+                        <li><button onclick="selectCategory('Medical & Mobility Aids')" class="text-left hover:text-brand-600">Medical &amp; Mobility Aids</button></li>
                     </ul>
                 </div>
                 <div>
@@ -955,7 +958,7 @@
                     </div>
                     <div>
                         <h3 class="text-lg font-bold text-slate-900">Compare Rental Listings</h3>
-                        <p class="text-xs text-slate-500">Side-by-side comparison of daily rates, owner trust, and specifications</p>
+                        <p class="text-xs text-slate-500">Side-by-side comparison of rental rates, owner trust, and specifications</p>
                     </div>
                 </div>
                 <button onclick="closeModal('compare-modal')" class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition-colors">
@@ -1009,14 +1012,14 @@
                             <label for="booking-start-date" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Pick-up Date &amp; Time</label>
                             <div class="grid grid-cols-1 gap-2 min-[360px]:grid-cols-[minmax(0,1fr)_8.5rem]">
                                 <input type="date" id="booking-start-date" required onchange="recalculateBookingCost()" class="w-full min-w-0 px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 outline-none">
-                                <input type="time" id="booking-start-time" required aria-label="Pick-up time" class="w-full min-w-0 px-2.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 outline-none">
+                                <input type="time" id="booking-start-time" required onchange="recalculateBookingCost()" aria-label="Pick-up time" class="w-full min-w-0 px-2.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 outline-none">
                             </div>
                         </div>
                         <div>
                             <label for="booking-end-date" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Return Date &amp; Time</label>
                             <div class="grid grid-cols-1 gap-2 min-[360px]:grid-cols-[minmax(0,1fr)_8.5rem]">
                                 <input type="date" id="booking-end-date" required onchange="recalculateBookingCost()" class="w-full min-w-0 px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 outline-none">
-                                <input type="time" id="booking-end-time" required aria-label="Return time" class="w-full min-w-0 px-2.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 outline-none">
+                                <input type="time" id="booking-end-time" required onchange="recalculateBookingCost()" aria-label="Return time" class="w-full min-w-0 px-2.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 outline-none">
                             </div>
                         </div>
                     </div>
@@ -1027,23 +1030,28 @@
                             <input type="text" id="booking-renter-name" readonly required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-sm text-slate-600">
                         </div>
                         <div>
-                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Handover Method</label>
-                            <select id="booking-handover" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-500 outline-none bg-white">
-                                <option value="Meetup / Pickup">Meetup / Pickup</option>
-                                <option value="Courier Delivery">Courier Delivery</option>
+                            <label for="booking-handover" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Handover Method</label>
+                            <select id="booking-handover" required onchange="recalculateBookingCost()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-500 outline-none bg-white">
+                                <!-- Filled with what the owner offers -->
                             </select>
                         </div>
                     </div>
 
+                    <p id="booking-duration-note" class="hidden text-xs text-slate-500"></p>
+
                     <!-- Automatic Cost Breakdown Box -->
                     <div class="p-4 rounded-2xl bg-brand-50/70 border border-brand-200 space-y-2 text-sm">
                         <div class="flex justify-between text-slate-600">
-                            <span id="cost-rate-label">Daily Rate &times; 1 day</span>
+                            <span id="cost-rate-label">Rental rate</span>
                             <span class="font-semibold text-slate-900" id="cost-subtotal">₱0</span>
                         </div>
                         <div class="flex justify-between text-slate-600">
                             <span id="cost-service-fee-label">Platform Service & Protection Fee (5%)</span>
                             <span class="font-semibold text-slate-900" id="cost-service-fee">₱0</span>
+                        </div>
+                        <div id="cost-delivery-row" class="hidden justify-between text-slate-600">
+                            <span>Delivery Fee</span>
+                            <span class="font-semibold text-slate-900" id="cost-delivery">₱0</span>
                         </div>
                         <div class="flex justify-between text-slate-600">
                             <span>Refundable Security Deposit</span>
@@ -1121,25 +1129,21 @@
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Category *</label>
-                        <select id="new-item-category" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-500 outline-none bg-white">
-                            <option value="Real Estate & Spaces">Real Estate &amp; Spaces</option>
-                            <option value="Vehicles & Mobility">Vehicles &amp; Mobility</option>
-                            <option value="Electronics & Tech">Electronics &amp; Tech</option>
-                            <option value="Tools & Heavy Equipment">Tools &amp; Heavy Equipment</option>
-                            <option value="Event & Party Supplies">Event &amp; Party Supplies</option>
-                            <option value="Apparel & Accessories">Apparel &amp; Accessories</option>
-                            <option value="Outdoor & Recreation">Outdoor &amp; Recreation</option>
-                            <option value="Home & Appliances">Home &amp; Appliances</option>
-                            <option value="Musical Instruments & Studio Gear">Musical Instruments &amp; Studio Gear</option>
-                            <option value="Medical & Mobility Aids">Medical &amp; Mobility Aids</option>
+                        <label for="new-item-category" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Category *</label>
+                        <select id="new-item-category" required class="min-h-11 w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-500 outline-none bg-white">
+                            <!-- Filled by renthub-rental.js -->
                         </select>
                     </div>
                     <div>
-                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Daily Rental Price (PHP ₱) *</label>
-                        <input type="number" id="new-item-price" required min="1" step="any" placeholder="e.g., 850" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-500 outline-none">
+                        <label for="new-item-price" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Rental Rate (PHP ₱) *</label>
+                        <div class="grid grid-cols-[minmax(0,1fr)_8rem] gap-2">
+                            <input type="number" id="new-item-price" required min="1" step="any" placeholder="e.g., 850" class="min-h-11 w-full min-w-0 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-500 outline-none">
+                            <select id="new-item-rate-unit" aria-label="Rate Unit" required class="min-h-11 w-full min-w-0 px-2.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-500 outline-none bg-white"></select>
+                        </div>
                     </div>
                 </div>
+
+                <div data-rental="terms"></div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
@@ -1148,29 +1152,34 @@
                         <p class="mt-1 text-xs text-slate-500">Percent of the rental subtotal added to each request.</p>
                     </div>
                     <div>
-                        <label for="new-item-deposit" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Refundable Security Deposit (PHP ₱) *</label>
+                        <label for="new-item-deposit" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Security Deposit (PHP ₱) *</label>
                         <input type="number" id="new-item-deposit" required min="0" step="0.01" placeholder="e.g., 1700" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-500 outline-none">
                         <p class="mt-1 text-xs text-slate-500">Returned to the renter when the item comes back.</p>
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Pickup Location *</label>
-                        <input type="text" id="new-item-location" required maxlength="160" placeholder="e.g., Quezon City, Metro Manila" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-500 outline-none">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Availability Status *</label>
-                        <select id="new-item-availability" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-500 outline-none bg-white">
-                            <option value="Available">Available Now</option>
-                            <option value="Booked">Currently Booked (Pre-book)</option>
-                        </select>
-                    </div>
+                <div>
+                    <label for="new-item-location" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Pickup Location *</label>
+                    <input type="text" id="new-item-location" required maxlength="160" placeholder="e.g., Quezon City, Metro Manila" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-500 outline-none">
                 </div>
+
+                <div data-rental="handover"></div>
+
+                <div data-rental="requirements"></div>
+
+                <div>
+                    <label for="new-item-availability" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Availability Status *</label>
+                    <select id="new-item-availability" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-500 outline-none bg-white">
+                        <option value="Available">Available Now</option>
+                        <option value="Booked">Currently Booked (Pre-book)</option>
+                    </select>
+                </div>
+
+                <div data-rental="specifications"></div>
 
                 <div>
                     <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Description & Included Accessories *</label>
-                    <textarea id="new-item-desc" rows="3" required maxlength="2000" placeholder="Describe condition, specifications, and included accessories..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-500 outline-none"></textarea>
+                    <textarea id="new-item-desc" rows="3" required maxlength="2000" placeholder="Describe condition, specifications, and included accessories..." class="w-full bg-white px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-500 outline-none"></textarea>
                 </div>
 
                 <div>
@@ -1178,6 +1187,8 @@
                     <div id="new-item-photos"></div>
                     <p id="new-item-photos-error" class="mt-2 hidden text-sm font-medium text-rose-700" role="alert"></p>
                 </div>
+
+                <p id="new-listing-status" class="hidden rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900" role="alert"></p>
 
                 <div class="pt-2 flex items-center justify-end gap-3 border-t border-slate-100">
                     <button type="button" onclick="closeModal('list-item-modal')" class="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 text-sm font-semibold bg-slate-50 hover:bg-slate-100">
@@ -1313,16 +1324,7 @@
 
         const CATEGORIES = [
             { name: 'All', icon: 'layout-grid' },
-            { name: 'Real Estate & Spaces', icon: 'building-2' },
-            { name: 'Vehicles & Mobility', icon: 'car-front' },
-            { name: 'Electronics & Tech', icon: 'laptop' },
-            { name: 'Tools & Heavy Equipment', icon: 'hard-hat' },
-            { name: 'Event & Party Supplies', icon: 'party-popper' },
-            { name: 'Apparel & Accessories', icon: 'shirt' },
-            { name: 'Outdoor & Recreation', icon: 'tent-tree' },
-            { name: 'Home & Appliances', icon: 'house' },
-            { name: 'Musical Instruments & Studio Gear', icon: 'music-2' },
-            { name: 'Medical & Mobility Aids', icon: 'heart-pulse' }
+            ...window.rentHubRental.CATEGORIES
         ];
 
         // Listings come only from Supabase (loadSharedListings).
@@ -1341,6 +1343,21 @@
         // Prices are stored in pesos; the header toggle shows them in pesos or US dollars.
         function formatPrice(amountPHP) {
             return window.rentHubCurrency.format(amountPHP);
+        }
+
+        // "/day", "/hour"... after a price.
+        function rateSuffix(item) {
+            return `/${window.rentHubRental.unitOf(item.rental.rateUnit).one}`;
+        }
+
+        // Price for a full day, to sort and compare listings with different rate units.
+        function pricePerDay(item) {
+            return item.pricePHP * window.rentHubRental.unitOf(item.rental.rateUnit).perDay;
+        }
+
+        function keySpecs(item) {
+            const entries = window.rentHubRental.specificationEntries(item.category, item.rental.specifications, formatPrice);
+            return entries.length ? entries.map(entry => `${entry.label}: ${entry.value}`).join(' · ') : item.specs;
         }
 
         function escapeHTML(value) {
@@ -1543,13 +1560,17 @@
         }
 
         async function loadSharedListings() {
-            let listingColumns = 'id, owner_id, name, category, price_php, deposit_php, service_fee_pct, available, location, specs, description, image_url, image_urls, approval_status, owner:profiles!listings_owner_id_fkey(display_name)';
+            let listingColumns = 'id, owner_id, name, category, price_php, deposit_php, service_fee_pct, available, location, specs, description, image_url, image_urls, approval_status, ' + window.rentHubRental.COLUMNS + ', owner:profiles!listings_owner_id_fkey(display_name)';
             const selectListings = columns => window.rentHubSupabase
                 .from('listings')
                 .select(columns)
                 .order('created_at', { ascending: false });
             let { data, error } = await selectListings(listingColumns);
-            // Columns added by newer schema versions: fall back without them (5% fee, single cover photo, no approval).
+            // Columns added by newer schema versions: fall back without them (per-day price, 5% fee, single cover photo, no approval).
+            if (window.rentHubRental.isMissingColumns(error)) {
+                listingColumns = window.rentHubRental.withoutColumns(listingColumns);
+                ({ data, error } = await selectListings(listingColumns));
+            }
             for (const optional of ['approval_status', 'service_fee_pct', 'image_urls']) {
                 if (error && new RegExp(optional).test(error.message)) {
                     listingColumns = listingColumns.replace(`, ${optional}`, '');
@@ -1595,8 +1616,9 @@
                 backendListingId: listing.id,
                 ownerId: listing.owner_id,
                 name: listing.name,
-                category: listing.category,
+                category: window.rentHubRental.categoryName(listing.category),
                 pricePHP: Number(listing.price_php),
+                rental: window.rentHubRental.fromListing(listing), // rate unit, quantity, limits, handover, specifications
                 depositPHP: Number(listing.deposit_php),
                 serviceFeePct: listing.service_fee_pct == null ? 5 : Number(listing.service_fee_pct),
                 owner: listing.owner?.display_name || 'RentHub member',
@@ -2120,9 +2142,9 @@
 
         function getCategoryFallbackImage(category) {
             const map = {
-                'Electronics & Tech': 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=800&q=80',
-                'Tools & Heavy Equipment': 'https://images.unsplash.com/photo-1504148455328-c376907d081c?auto=format&fit=crop&w=800&q=80',
-                'Home & Appliances': 'https://images.unsplash.com/photo-1558317374-067fb5f30001?auto=format&fit=crop&w=800&q=80',
+                'Electronics, Cameras & AV': 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=800&q=80',
+                'Tools & Home Improvement': 'https://images.unsplash.com/photo-1504148455328-c376907d081c?auto=format&fit=crop&w=800&q=80',
+                'Home Goods & Appliances': 'https://images.unsplash.com/photo-1558317374-067fb5f30001?auto=format&fit=crop&w=800&q=80',
                 'Event & Party Supplies': 'https://images.unsplash.com/photo-1545454675-3531b543be5d?auto=format&fit=crop&w=800&q=80'
             };
             return map[category] || 'https://placehold.co/800x600/e2e8f0/475569?text=Rental+Equipment';
@@ -2291,7 +2313,7 @@
                             </div>
                             <div class="min-w-0 flex-1 p-3">
                                 <h3 class="line-clamp-2 text-sm font-bold leading-snug text-slate-900">${escapeHTML(item.name)}</h3>
-                                <p class="mt-1 text-xs text-slate-500">${formatPrice(item.pricePHP)} / day · ${available ? 'Available' : escapeHTML(unavailableLabel(item))}</p>
+                                <p class="mt-1 text-xs text-slate-500">${formatPrice(item.pricePHP)} ${rateSuffix(item)} · ${available ? 'Available' : escapeHTML(unavailableLabel(item))}</p>
                                 <div class="mt-2 grid grid-cols-2 gap-2">
                                     <button type="button" onclick="closeCartDrawer(); openBookingModal('${escapeHTML(item.id)}')" ${available ? '' : 'disabled'} class="min-h-9 w-full rounded-lg border border-brand-600 bg-brand-600 px-3 text-xs font-bold text-white hover:bg-brand-700 disabled:border-slate-200 disabled:bg-slate-200 disabled:text-slate-500">Rent</button>
                                     <button type="button" onclick="toggleCartItem('${escapeHTML(item.backendListingId)}')" class="min-h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-800">Remove</button>
@@ -2437,9 +2459,9 @@
 
             // Sort items
             if (sortBy === 'price-asc') {
-                filtered.sort((a, b) => a.pricePHP - b.pricePHP);
+                filtered.sort((a, b) => pricePerDay(a) - pricePerDay(b));
             } else if (sortBy === 'price-desc') {
-                filtered.sort((a, b) => b.pricePHP - a.pricePHP);
+                filtered.sort((a, b) => pricePerDay(b) - pricePerDay(a));
             } else if (sortBy === 'rating') {
                 filtered.sort((a, b) => b.rating - a.rating);
             }
@@ -2553,7 +2575,7 @@
                         <div class="mx-4 mb-4 space-y-3 border-t border-slate-200 pt-3">
                             <div class="flex items-end justify-between gap-2">
                                 <div class="leading-none">
-                                    <span class="text-xl font-extrabold tracking-tight text-slate-900">${formatPrice(item.pricePHP)}</span><span class="ml-0.5 text-xs font-medium text-slate-500">/day</span>
+                                    <span class="text-xl font-extrabold tracking-tight text-slate-900">${formatPrice(item.pricePHP)}</span><span class="ml-0.5 text-xs font-medium text-slate-500">${rateSuffix(item)}</span>
                                 </div>
                                 <span class="inline-flex shrink-0 items-center gap-1 rounded-md bg-slate-100 px-1.5 py-1 text-[11px] font-semibold text-slate-600" title="Refundable security deposit">
                                     <i data-lucide="shield-check" class="h-3.5 w-3.5 text-slate-500"></i>
@@ -2689,7 +2711,7 @@
                 `;
             } else {
                 const items = compareIds.map(id => rentalItems.find(i => i.id === id)).filter(Boolean);
-                const lowestPrice = Math.min(...items.map(i => i.pricePHP));
+                const lowestPrice = Math.min(...items.map(pricePerDay)); // same footing for hourly, weekly... rates
 
                 body.innerHTML = `
                     <div class="hidden lg:block">
@@ -2714,14 +2736,14 @@
                             </thead>
                             <tbody class="text-sm">
                                 <tr>
-                                    <td class="p-3 border border-slate-200 font-semibold text-slate-700 bg-slate-50/50">Daily Rental Rate</td>
+                                    <td class="p-3 border border-slate-200 font-semibold text-slate-700 bg-slate-50/50">Rental Rate</td>
                                     ${items.map(item => `
                                         <td class="p-3 border border-slate-200">
-                                            <span class="text-lg font-extrabold ${item.pricePHP === lowestPrice ? 'text-emerald-600' : 'text-slate-900'}">
+                                            <span class="text-lg font-extrabold ${pricePerDay(item) === lowestPrice ? 'text-emerald-600' : 'text-slate-900'}">
                                                 ${formatPrice(item.pricePHP)}
                                             </span>
-                                            <span class="text-xs text-slate-400">/day</span>
-                                            ${item.pricePHP === lowestPrice && items.length > 1 ? '<span class="ml-1.5 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold">Best Value</span>' : ''}
+                                            <span class="text-xs text-slate-400">${rateSuffix(item)}</span>
+                                            ${pricePerDay(item) === lowestPrice && items.length > 1 ? '<span class="ml-1.5 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold">Best Value</span>' : ''}
                                         </td>
                                     `).join('')}
                                 </tr>
@@ -2761,7 +2783,7 @@
                                 </tr>
                                 <tr>
                                     <td class="p-3 border border-slate-200 font-semibold text-slate-700 bg-slate-50/50">Key Specs</td>
-                                    ${items.map(item => `<td class="p-3 border border-slate-200 text-xs text-slate-600 leading-relaxed">${escapeHTML(item.specs)}</td>`).join('')}
+                                    ${items.map(item => `<td class="p-3 border border-slate-200 text-xs text-slate-600 leading-relaxed">${escapeHTML(keySpecs(item))}</td>`).join('')}
                                 </tr>
                                 <tr>
                                     <td class="p-3 border border-slate-200 font-semibold text-slate-700 bg-slate-50/50">Action</td>
@@ -2793,11 +2815,11 @@
                                     </div>
                                     <dl class="space-y-3 text-sm">
                                         <div>
-                                            <dt class="text-xs font-semibold text-slate-500">Daily Rental Rate</dt>
+                                            <dt class="text-xs font-semibold text-slate-500">Rental Rate</dt>
                                             <dd class="mt-0.5">
-                                                <span class="text-lg font-extrabold ${item.pricePHP === lowestPrice ? 'text-emerald-600' : 'text-slate-900'}">${formatPrice(item.pricePHP)}</span>
-                                                <span class="text-xs text-slate-400">/day</span>
-                                                ${item.pricePHP === lowestPrice && items.length > 1 ? '<span class="ml-1.5 inline-block rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">Best Value</span>' : ''}
+                                                <span class="text-lg font-extrabold ${pricePerDay(item) === lowestPrice ? 'text-emerald-600' : 'text-slate-900'}">${formatPrice(item.pricePHP)}</span>
+                                                <span class="text-xs text-slate-400">${rateSuffix(item)}</span>
+                                                ${pricePerDay(item) === lowestPrice && items.length > 1 ? '<span class="ml-1.5 inline-block rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">Best Value</span>' : ''}
                                             </dd>
                                         </div>
                                         <div>
@@ -2829,7 +2851,7 @@
                                         </div>
                                         <div>
                                             <dt class="text-xs font-semibold text-slate-500">Key Specs</dt>
-                                            <dd class="mt-0.5 break-words text-xs leading-relaxed text-slate-600">${escapeHTML(item.specs)}</dd>
+                                            <dd class="mt-0.5 break-words text-xs leading-relaxed text-slate-600">${escapeHTML(keySpecs(item))}</dd>
                                         </div>
                                     </dl>
                                     <button type="button" onclick="closeModal('compare-modal'); openBookingModal('${escapeHTML(item.id)}');" ${item.backendListingId && listingAvailableNow(item) && item.ownerId !== currentUser?.id ? '' : 'disabled'} class="min-h-11 w-full rounded-xl bg-brand-600 px-3 py-2 text-xs font-bold text-white transition-colors hover:bg-brand-700 disabled:bg-slate-200 disabled:text-slate-500">
@@ -2883,21 +2905,39 @@
                 </div>
             `;
 
-            // Default dates: start today, return in 3 days. Today is the earliest allowed start.
-            const today = new Date();
-            const returnDay = new Date();
-            returnDay.setDate(returnDay.getDate() + 3);
-
+            // Earliest pick-up is today, at 9:00 AM or the next full hour. The default length fits the owner's limits.
+            const now = new Date();
+            const today = toDateInputValue(now);
+            const startHour = Math.max(9, Math.min(now.getHours() + 1, 23));
+            const { rateUnit, minDuration, maxDuration } = item.rental;
+            const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), startHour);
+            const end = new Date(start);
+            if (rateUnit === 'hour') {
+                end.setHours(end.getHours() + minDuration);
+            } else {
+                const units = rateUnit === 'day' ? Math.min(Math.max(3, minDuration), maxDuration || Infinity) : minDuration;
+                end.setDate(end.getDate() + units * { day: 1, week: 7, month: 30 }[rateUnit]);
+                end.setHours(17);
+            }
+            const timeValue = date => `${String(date.getHours()).padStart(2, '0')}:00`;
             const startInput = document.getElementById('booking-start-date');
             const endInput = document.getElementById('booking-end-date');
-            startInput.min = toDateInputValue(today);
-            startInput.value = toDateInputValue(today);
-            endInput.min = toDateInputValue(today);
-            endInput.value = toDateInputValue(returnDay);
-            // Default times: pick up at 9:00 AM (or the next full hour if that has passed today), return at 5:00 PM.
-            const nextHour = Math.min(today.getHours() + 1, 23);
-            document.getElementById('booking-start-time').value = `${String(Math.max(9, nextHour)).padStart(2, '0')}:00`;
-            document.getElementById('booking-end-time').value = '17:00';
+            startInput.min = today;
+            startInput.value = today;
+            endInput.min = today;
+            endInput.value = toDateInputValue(end);
+            document.getElementById('booking-start-time').value = timeValue(start);
+            document.getElementById('booking-end-time').value = timeValue(end);
+
+            document.getElementById('booking-handover').innerHTML = window.rentHubRental.bookingHandovers(item.rental)
+                .map(option => `<option value="${escapeHTML(option)}">${escapeHTML(option)}</option>`).join('');
+            const notes = [];
+            if (minDuration > 1 || maxDuration) notes.push(`Rental length: ${window.rentHubRental.termEntries(item.rental).find(entry => entry.label === 'Rental Duration').value}.`);
+            if (rateUnit !== 'day') notes.push(`Priced per ${rateUnit}: part of ${rateUnit === 'hour' ? 'an hour' : `a ${rateUnit}`} counts as a full ${rateUnit}${rateUnit === 'month' ? ' (30 days)' : ''}.`);
+            if (item.rental.requirements.length) notes.push(`The owner asks for: ${item.rental.requirements.join(', ')}.`);
+            const note = document.getElementById('booking-duration-note');
+            note.textContent = notes.join(' ');
+            note.classList.toggle('hidden', !notes.length);
 
             // Populate reviews
             const reviewsList = document.getElementById('booking-reviews-list');
@@ -2987,29 +3027,30 @@
                 }
             }
 
-            let days = 1;
-            if (startVal && endVal) {
-                const start = new Date(`${startVal}T00:00:00Z`);
-                const end = new Date(`${endVal}T00:00:00Z`);
-                const diffTime = end - start;
-                const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-                days = diffDays > 0 ? diffDays : 1;
-            }
+            const { rateUnit } = item.rental;
+            const units = startVal && endVal
+                ? window.rentHubRental.billedUnits(rateUnit, startVal, document.getElementById('booking-start-time').value, endVal, document.getElementById('booking-end-time').value)
+                : 1;
 
-            const subtotalPHP = item.pricePHP * days;
+            const subtotalPHP = item.pricePHP * units;
             const feePct = Number.isFinite(item.serviceFeePct) ? item.serviceFeePct : 5;
             const serviceFeePHP = subtotalPHP * feePct / 100;
             const depositPHP = item.depositPHP;
-            const totalPHP = subtotalPHP + serviceFeePHP + depositPHP;
+            const deliveryFeePHP = window.rentHubRental.deliveryFeeFor(item.rental, document.getElementById('booking-handover').value);
+            const totalPHP = subtotalPHP + serviceFeePHP + deliveryFeePHP + depositPHP;
 
-            document.getElementById('cost-rate-label').textContent = `${formatPrice(item.pricePHP)}/day × ${days} ${days === 1 ? 'day' : 'days'}`;
+            document.getElementById('cost-rate-label').textContent = `${formatPrice(item.pricePHP)}${rateSuffix(item)} × ${window.rentHubRental.countUnits(units, rateUnit)}`;
+            const deliveryRow = document.getElementById('cost-delivery-row');
+            deliveryRow.classList.toggle('hidden', !deliveryFeePHP);
+            deliveryRow.classList.toggle('flex', Boolean(deliveryFeePHP));
+            document.getElementById('cost-delivery').textContent = formatPrice(deliveryFeePHP);
             document.getElementById('cost-subtotal').textContent = formatPrice(subtotalPHP);
             document.getElementById('cost-service-fee-label').textContent = `Platform Service & Protection Fee (${formatPercent(feePct)})`;
             document.getElementById('cost-service-fee').textContent = formatPrice(serviceFeePHP);
             document.getElementById('cost-deposit').textContent = formatPrice(depositPHP);
             document.getElementById('cost-total').textContent = formatPrice(totalPHP);
 
-            return { days, totalPHP };
+            return { units, totalPHP };
         }
 
         function formatPercent(value) {
@@ -3054,9 +3095,15 @@
                 return;
             }
             const handover = document.getElementById('booking-handover').value;
-            recalculateBookingCost();
+            const { units } = recalculateBookingCost();
             const submitButton = document.getElementById('confirm-booking-btn');
             const statusMessage = document.getElementById('booking-request-status');
+            const durationProblem = window.rentHubRental.durationProblem(item.rental, units);
+            if (durationProblem) {
+                statusMessage.textContent = durationProblem;
+                statusMessage.className = 'rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900';
+                return;
+            }
             submitButton.disabled = true;
             submitButton.querySelector('span').textContent = 'Sending request…';
 
@@ -3746,12 +3793,27 @@
             lucide.createIcons({ root: modal });
         }
 
+        // Problems are shown inside the form: the page banner is behind the pop-up.
+        function showNewListingStatus(message) {
+            const box = document.getElementById('new-listing-status');
+            box.textContent = message;
+            box.classList.toggle('hidden', !message);
+            if (message) box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+        const newListingFields = new window.rentHubRental.RentalFields(document.getElementById('list-item-form'), {
+            prefix: 'new-item',
+            category: document.getElementById('new-item-category'),
+            rateUnit: document.getElementById('new-item-rate-unit'),
+            deposit: document.getElementById('new-item-deposit')
+        });
+
         async function handleNewListing(event) {
             event.preventDefault();
+            showNewListingStatus('');
             if (!requireSignIn('publish a listing')) return;
 
             if (!currentProfile) {
-                showAppStatus('Your account profile is not ready. Please refresh the page and try again.', 'error');
+                showNewListingStatus('Your account profile is not ready. Please refresh the page and try again.');
                 return;
             }
 
@@ -3766,15 +3828,22 @@
             const submitButton = document.getElementById('new-listing-submit');
 
             if (!Number.isFinite(pricePHP) || pricePHP < 1) {
-                showAppStatus('Enter a valid daily price of at least PHP 1.', 'error');
+                showNewListingStatus('Enter a valid rental rate of at least PHP 1.');
                 return;
             }
             if (!Number.isFinite(serviceFeePct) || serviceFeePct < 0 || serviceFeePct > 100) {
-                showAppStatus('Enter a service & protection fee from 0% to 100%.', 'error');
+                showNewListingStatus('Enter a service & protection fee from 0% to 100%.');
                 return;
             }
             if (!Number.isFinite(depositPHP) || depositPHP < 0) {
-                showAppStatus('Enter a security deposit of PHP 0 or more.', 'error');
+                showNewListingStatus('Enter a security deposit of PHP 0 or more.');
+                return;
+            }
+            let rentalValues;
+            try {
+                rentalValues = newListingFields.values();
+            } catch (error) {
+                showNewListingStatus(error.message);
                 return;
             }
             if (newListingPhotos.count < 1) {
@@ -3798,6 +3867,7 @@
                         price_php: pricePHP,
                         deposit_php: Math.round(depositPHP * 100) / 100,
                         service_fee_pct: Math.round(serviceFeePct * 100) / 100,
+                        ...rentalValues, // rate unit, quantity, limits, handover, requirements, specifications (JSON)
                         available,
                         location,
                         specs: description.slice(0, 160),
@@ -3811,6 +3881,7 @@
 
                 closeModal('list-item-modal');
                 document.getElementById('list-item-form').reset();
+                newListingFields.reset();
                 newListingPhotos.reset();
                 selectedCategory = 'All';
                 renderCategoryPills();
@@ -3818,12 +3889,12 @@
                 showAppStatus('Your listing was sent for review. It appears in the marketplace once a RentHub admin approves it. You can follow it in My Listings.', 'success');
                 document.getElementById('catalog-section').scrollIntoView({ behavior: 'smooth' });
             } catch (error) {
-                let message = error.message;
+                let message = window.rentHubRental.explainError(error.message);
                 if (/image_urls/.test(message)) message += ' Run the latest supabase-schema.sql in Supabase to turn on multiple photos.';
                 if (/service_fee_pct/.test(message)) message += ' Run the latest supabase-schema.sql in Supabase to turn on custom service fees.';
                 const cleanupError = await window.rentHubPhotos.removeListingPhotos(window.rentHubSupabase, uploadedPaths);
                 if (cleanupError) message += ` The uploaded photos could not be removed: ${cleanupError}`;
-                showAppStatus(`Unable to publish your listing: ${message}`, 'error');
+                showNewListingStatus(`Unable to publish your listing: ${message}`);
             } finally {
                 submitButton.disabled = false;
             }
@@ -3907,6 +3978,21 @@
             gallery.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
         }
 
+        function detailFactsHTML(title, entries) {
+            if (!entries.length) return '';
+            return `
+                <section>
+                    <h3 class="text-sm font-bold uppercase tracking-wider text-slate-900">${title}</h3>
+                    <dl class="mt-2 grid grid-cols-1 gap-x-4 gap-y-3 rounded-2xl border border-slate-200 p-4 sm:grid-cols-2">
+                        ${entries.map(entry => `
+                            <div class="min-w-0">
+                                <dt class="text-xs font-semibold text-slate-500">${escapeHTML(entry.label)}</dt>
+                                <dd class="mt-0.5 break-words text-sm font-semibold text-slate-800">${escapeHTML(entry.value)}</dd>
+                            </div>`).join('')}
+                    </dl>
+                </section>`;
+        }
+
         function renderListingDetail() {
             const item = listingDetailItem();
             if (!item) return;
@@ -3950,8 +4036,8 @@
 
                     <div class="grid grid-cols-2 gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4">
                         <div>
-                            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Daily rate</p>
-                            <p class="mt-1 text-2xl font-extrabold tracking-tight text-slate-900">${formatPrice(item.pricePHP)}<span class="text-sm font-medium text-slate-500">/day</span></p>
+                            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Rental rate</p>
+                            <p class="mt-1 text-2xl font-extrabold tracking-tight text-slate-900">${formatPrice(item.pricePHP)}<span class="text-sm font-medium text-slate-500">${rateSuffix(item)}</span></p>
                         </div>
                         <div>
                             <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Security deposit</p>
@@ -3974,6 +4060,9 @@
                         <h3 class="text-sm font-bold uppercase tracking-wider text-slate-900">About this item</h3>
                         <p class="mt-2 whitespace-pre-line break-words text-sm leading-relaxed text-slate-600">${escapeHTML(item.description || 'No description yet.')}</p>
                     </section>
+
+                    ${detailFactsHTML('Specifications', window.rentHubRental.specificationEntries(item.category, item.rental.specifications, formatPrice))}
+                    ${detailFactsHTML('Rental terms', window.rentHubRental.termEntries(item.rental, formatPrice))}
 
                     ${reviews.length ? `
                         <section>

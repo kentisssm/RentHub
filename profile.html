@@ -15,6 +15,7 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase-client.js"></script>
     <script src="renthub-photos.js"></script>
+    <script src="renthub-rental.js"></script>
     <script src="renthub-avatars.js"></script>
     <script src="renthub-panels.js"></script>
     <script src="renthub-dialog.js"></script>
@@ -565,49 +566,47 @@
                 </div>
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
-                        <label for="edit-listing-category" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700">Category</label>
-                        <select id="edit-listing-category" required class="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-brand-500 focus:outline-none">
-                            <option value="Real Estate & Spaces">Real Estate &amp; Spaces</option>
-                            <option value="Vehicles & Mobility">Vehicles &amp; Mobility</option>
-                            <option value="Electronics & Tech">Electronics &amp; Tech</option>
-                            <option value="Tools & Heavy Equipment">Tools &amp; Heavy Equipment</option>
-                            <option value="Event & Party Supplies">Event &amp; Party Supplies</option>
-                            <option value="Apparel & Accessories">Apparel &amp; Accessories</option>
-                            <option value="Outdoor & Recreation">Outdoor &amp; Recreation</option>
-                            <option value="Home & Appliances">Home &amp; Appliances</option>
-                            <option value="Musical Instruments & Studio Gear">Musical Instruments &amp; Studio Gear</option>
-                            <option value="Medical & Mobility Aids">Medical &amp; Mobility Aids</option>
+                        <label for="edit-listing-category" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700">Category *</label>
+                        <select id="edit-listing-category" required class="min-h-11 w-full min-w-0 rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-brand-500 focus:outline-none bg-white">
+                            <!-- Filled by renthub-rental.js -->
                         </select>
                     </div>
                     <div>
-                        <label for="edit-listing-availability" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700">Availability</label>
-                        <select id="edit-listing-availability" class="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-brand-500 focus:outline-none">
-                            <option value="true">Available</option>
-                            <option value="false">Unavailable</option>
-                        </select>
+                        <label for="edit-listing-price" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700">Rental Rate (PHP ₱) *</label>
+                        <div class="grid grid-cols-[minmax(0,1fr)_8rem] gap-2">
+                            <input id="edit-listing-price" type="number" required min="1" step="any" placeholder="e.g., 850" class="min-h-11 w-full min-w-0 rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-brand-500 focus:outline-none">
+                            <select id="edit-listing-rate-unit" aria-label="Rate Unit" required class="min-h-11 w-full min-w-0 rounded-xl border border-slate-300 px-2.5 py-2.5 text-sm focus:border-brand-500 focus:outline-none bg-white"></select>
+                        </div>
                     </div>
                 </div>
-                <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div data-rental="terms"></div>
+                <div class="grid grid-cols-1 items-end gap-4 sm:grid-cols-2">
                     <div>
-                        <label for="edit-listing-price" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700">Daily price (PHP)</label>
-                        <input id="edit-listing-price" type="number" required min="1" step="any" class="min-h-11 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-brand-500 focus:outline-none">
+                        <label for="edit-listing-fee" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700">Service &amp; protection fee (%)</label>
+                        <input id="edit-listing-fee" type="number" required min="0" max="100" step="0.01" value="5" placeholder="e.g., 5" class="min-h-11 w-full min-w-0 rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-brand-500 focus:outline-none">
                     </div>
                     <div>
                         <label for="edit-listing-deposit" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700">Security deposit (PHP)</label>
-                        <input id="edit-listing-deposit" type="number" required min="0" step="0.01" placeholder="e.g., 1700" class="min-h-11 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-brand-500 focus:outline-none">
-                    </div>
-                    <div>
-                        <label for="edit-listing-fee" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700">Service &amp; protection fee (%)</label>
-                        <input id="edit-listing-fee" type="number" required min="0" max="100" step="0.01" value="5" placeholder="e.g., 5" class="min-h-11 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-brand-500 focus:outline-none">
+                        <input id="edit-listing-deposit" type="number" required min="0" step="0.01" placeholder="e.g., 1700" class="min-h-11 w-full min-w-0 rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-brand-500 focus:outline-none">
                     </div>
                 </div>
                 <div>
                     <label for="edit-listing-location" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700">Pickup location</label>
-                    <input id="edit-listing-location" required maxlength="160" class="min-h-11 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-brand-500 focus:outline-none">
+                    <input id="edit-listing-location" required maxlength="160" class="min-h-11 w-full min-w-0 rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-brand-500 focus:outline-none">
                 </div>
+                <div data-rental="handover"></div>
+                <div data-rental="requirements"></div>
+                <div>
+                    <label for="edit-listing-availability" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700">Availability</label>
+                    <select id="edit-listing-availability" class="min-h-11 w-full min-w-0 rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-brand-500 focus:outline-none bg-white">
+                        <option value="true">Available</option>
+                        <option value="false">Unavailable</option>
+                    </select>
+                </div>
+                <div data-rental="specifications"></div>
                 <div>
                     <label for="edit-listing-description" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700">Description</label>
-                    <textarea id="edit-listing-description" required maxlength="2000" rows="4" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-brand-500 focus:outline-none"></textarea>
+                    <textarea id="edit-listing-description" required maxlength="2000" rows="4" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-brand-500 focus:outline-none"></textarea>
                 </div>
                 <div>
                     <p class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700">Photos <span class="normal-case tracking-normal font-semibold text-slate-500">(at least 1, up to 10)</span></p>
@@ -829,7 +828,7 @@
                             <i data-lucide="image" class="h-10 w-10"></i>
                         </div>
                         ${image}
-                        <span class="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-xs font-bold text-slate-700 shadow-sm">${escapeHTML(listing.category)}</span>
+                        <span class="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-xs font-bold text-slate-700 shadow-sm">${escapeHTML(window.rentHubRental.categoryName(listing.category))}</span>
                     </div>
                     <div class="flex flex-1 flex-col p-4">
                         <div class="flex items-start justify-between gap-3">
@@ -838,7 +837,7 @@
                         </div>
                         <p class="mb-4 mt-2 text-sm text-slate-600">${escapeHTML(listing.location)}</p>
                         <div class="mt-auto flex items-end justify-between gap-3 border-t border-slate-100 pt-3">
-                            <p class="font-extrabold text-slate-900">${formatPrice(listing.price_php)}<span class="ml-1 text-xs font-medium text-slate-500">/day</span></p>
+                            <p class="font-extrabold text-slate-900">${formatPrice(listing.price_php)}<span class="ml-1 text-xs font-medium text-slate-500">/${window.rentHubRental.unitOf(listing.rate_unit).one}</span></p>
                             <p class="text-right text-xs text-slate-500">Deposit ${formatPrice(listing.deposit_php)}</p>
                         </div>
                         <p class="mt-3 text-xs text-slate-400">${escapeHTML(formatDate(listing.created_at))}</p>
@@ -857,14 +856,18 @@
         }
 
         async function loadMyListings() {
-            let listingColumns = 'id, name, category, price_php, deposit_php, service_fee_pct, available, location, description, image_url, image_urls, created_at, approval_status, approval_note';
+            let listingColumns = 'id, name, category, price_php, deposit_php, service_fee_pct, available, location, description, image_url, image_urls, created_at, approval_status, approval_note, ' + window.rentHubRental.COLUMNS;
             const selectListings = columns => supabaseClient
                 .from('listings')
                 .select(columns)
                 .eq('owner_id', currentUserId)
                 .order('created_at', { ascending: false });
             let { data, error } = await selectListings(listingColumns);
-            // Columns added by newer schema versions: fall back without them (5% fee, single cover photo, no approval).
+            // Columns added by newer schema versions: fall back without them (per-day price, 5% fee, single cover photo, no approval).
+            if (window.rentHubRental.isMissingColumns(error)) {
+                listingColumns = window.rentHubRental.withoutColumns(listingColumns);
+                ({ data, error } = await selectListings(listingColumns));
+            }
             if (error && /approval_/.test(error.message)) {
                 listingColumns = listingColumns.replace(', approval_status, approval_note', '');
                 ({ data, error } = await selectListings(listingColumns));
@@ -894,7 +897,7 @@
             }
 
             document.getElementById('edit-listing-name').value = listingBeingEdited.name;
-            document.getElementById('edit-listing-category').value = listingBeingEdited.category;
+            editListingFields.load(listingBeingEdited);
             document.getElementById('edit-listing-availability').value = String(listingBeingEdited.available);
             document.getElementById('edit-listing-price').value = String(listingBeingEdited.price_php);
             document.getElementById('edit-listing-deposit').value = String(listingBeingEdited.deposit_php);
@@ -938,6 +941,7 @@
             }
             listingBeingEdited = null;
             document.getElementById('edit-listing-form').reset();
+            editListingFields.reset();
             document.getElementById('edit-listing-availability').value = 'true';
             editListingPhotos.reset();
             document.getElementById('edit-listing-status').classList.add('hidden');
@@ -955,6 +959,13 @@
             return text === '' ? NaN : Math.round(Number(text) * 100) / 100;
         }
 
+        const editListingFields = new window.rentHubRental.RentalFields(document.getElementById('edit-listing-form'), {
+            prefix: 'edit-listing',
+            category: document.getElementById('edit-listing-category'),
+            rateUnit: document.getElementById('edit-listing-rate-unit'),
+            deposit: document.getElementById('edit-listing-deposit')
+        });
+
         async function createListing() {
             const saveButton = document.getElementById('save-listing-button');
             const name = document.getElementById('edit-listing-name').value.trim();
@@ -969,11 +980,12 @@
             saveButton.textContent = 'Publishing…';
             try {
                 if (!name || !location || !description || !Number.isFinite(price) || price < 1 || !Number.isFinite(deposit) || deposit < 0) {
-                    throw new Error('Add a name, location, and description, plus a daily price of at least PHP 1 and a non-negative deposit.');
+                    throw new Error('Add a name, location, and description, plus a rental rate of at least PHP 1 and a non-negative deposit.');
                 }
                 if (!Number.isFinite(serviceFeePct) || serviceFeePct < 0 || serviceFeePct > 100) {
                     throw new Error('Enter a service & protection fee from 0% to 100%.');
                 }
+                const rentalValues = editListingFields.values();
                 if (editListingPhotos.count < 1) throw new Error('Add at least one photo of your item (up to 10).');
                 const uploaded = await editListingPhotos.upload(supabaseClient, currentUserId);
                 uploadedPaths = uploaded.uploadedPaths;
@@ -984,6 +996,7 @@
                     price_php: price,
                     deposit_php: deposit,
                     service_fee_pct: serviceFeePct,
+                    ...rentalValues, // rate unit, quantity, limits, handover, requirements, specifications (JSON)
                     available: document.getElementById('edit-listing-availability').value === 'true',
                     location,
                     specs: description.slice(0, 160),
@@ -995,7 +1008,7 @@
                 uploadedPaths = [];
                 window.rentHubNotifications?.sendEmails(); // emails the admins about the new review
             } catch (error) {
-                let message = error.message;
+                let message = window.rentHubRental.explainError(error.message);
                 if (/image_urls/.test(message)) message += ' Run the latest supabase-schema.sql in Supabase to turn on multiple photos.';
                 if (/service_fee_pct/.test(message)) message += ' Run the latest supabase-schema.sql in Supabase to turn on custom service fees.';
                 const cleanupError = await window.rentHubPhotos.removeListingPhotos(supabaseClient, uploadedPaths);
@@ -1051,11 +1064,12 @@
             let removedUrls = [];
             try {
                 if (!name || !location || !description || !Number.isFinite(price) || price < 1 || !Number.isFinite(deposit) || deposit < 0) {
-                    throw new Error('Add a name, location, and description, plus a daily price of at least PHP 1 and a non-negative deposit.');
+                    throw new Error('Add a name, location, and description, plus a rental rate of at least PHP 1 and a non-negative deposit.');
                 }
                 if (!Number.isFinite(serviceFeePct) || serviceFeePct < 0 || serviceFeePct > 100) {
                     throw new Error('Enter a service & protection fee from 0% to 100%.');
                 }
+                const rentalValues = editListingFields.values();
                 if (editListingPhotos.count < 1) throw new Error('Keep or add at least one photo (up to 10).');
 
                 const uploaded = await editListingPhotos.upload(supabaseClient, currentUserId);
@@ -1071,6 +1085,7 @@
                         price_php: price,
                         deposit_php: deposit,
                         service_fee_pct: serviceFeePct,
+                        ...rentalValues,
                         available: document.getElementById('edit-listing-availability').value === 'true',
                         location,
                         specs: description.slice(0, 160),
@@ -1087,7 +1102,7 @@
                 uploadedPaths = [];
                 window.rentHubNotifications?.sendEmails(); // a declined listing edited goes back to the admins
             } catch (error) {
-                let message = error.message;
+                let message = window.rentHubRental.explainError(error.message);
                 if (/image_urls/.test(message)) message += ' Run the latest supabase-schema.sql in Supabase to turn on multiple photos.';
                 if (/service_fee_pct/.test(message)) message += ' Run the latest supabase-schema.sql in Supabase to turn on custom service fees.';
                 const cleanupError = await window.rentHubPhotos.removeListingPhotos(supabaseClient, uploadedPaths);
@@ -1549,9 +1564,14 @@
             document.getElementById('public-facts').innerHTML = facts.join('');
             document.getElementById('public-listings-heading').textContent = `${name}'s listings`;
 
-            const listingColumns = 'id, name, category, price_php, deposit_php, available, location, description, image_url, image_urls, created_at';
+            let listingColumns = 'id, name, category, price_php, deposit_php, available, location, description, image_url, image_urls, created_at, ' + window.rentHubRental.COLUMNS;
             let { data: listings, error: listingsError } = await supabaseClient
                 .from('listings').select(listingColumns).eq('owner_id', memberId).order('created_at', { ascending: false });
+            if (window.rentHubRental.isMissingColumns(listingsError)) {
+                listingColumns = window.rentHubRental.withoutColumns(listingColumns);
+                ({ data: listings, error: listingsError } = await supabaseClient
+                    .from('listings').select(listingColumns).eq('owner_id', memberId).order('created_at', { ascending: false }));
+            }
             if (listingsError && /image_urls/.test(listingsError.message)) {
                 ({ data: listings, error: listingsError } = await supabaseClient
                     .from('listings').select(listingColumns.replace(', image_urls', '')).eq('owner_id', memberId).order('created_at', { ascending: false }));

@@ -15,6 +15,7 @@
     <script src="https://unpkg.com/lucide@latest"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="/supabase-client.js"></script>
+    <script src="/renthub-rental.js"></script>
     <script src="/renthub-dialog.js"></script>
     <script>
         tailwind.config = {
@@ -209,11 +210,15 @@
         // ------------------------------------------------------------------ Listings
 
         async function loadListings() {
-            const { data, error } = await client
+            const fetchListings = columns => client
                 .from('listings')
-                .select('id, owner_id, name, category, price_php, deposit_php, service_fee_pct, available, location, description, image_url, image_urls, created_at, approval_status, approval_note, approval_reviewed_at, owner:profiles!listings_owner_id_fkey(display_name)')
+                .select(columns)
                 .order('created_at', { ascending: false })
                 .limit(1000);
+            const columns = 'id, owner_id, name, category, price_php, deposit_php, service_fee_pct, available, location, description, image_url, image_urls, created_at, approval_status, approval_note, approval_reviewed_at, '
+                + window.rentHubRental.COLUMNS + ', owner:profiles!listings_owner_id_fkey(display_name)';
+            let { data, error } = await fetchListings(columns);
+            if (window.rentHubRental.isMissingColumns(error)) ({ data, error } = await fetchListings(window.rentHubRental.withoutColumns(columns)));
             if (error) throw error;
             state.listings = data || [];
         }
@@ -224,6 +229,17 @@
             return `
                 ${filterBar('listings', [['pending', 'Waiting for review', count('pending')], ['approved', 'Approved', count('approved')], ['rejected', 'Declined', count('rejected')], ['removed', 'Removed', count('removed')]])}
                 <div class="mt-5 space-y-5">${list.length ? list.map(listingCard).join('') : emptyState('No listings here.')}</div>`;
+        }
+
+        function specificationsHTML(item) {
+            const entries = window.rentHubRental.specificationEntries(item.category, item.specifications, peso);
+            return `
+                <div>
+                    <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Category specifications</p>
+                    ${entries.length
+                        ? `<dl class="mt-2 grid grid-cols-2 gap-3 rounded-xl border border-slate-200 p-3 sm:grid-cols-3">${entries.map(entry => field(escapeHTML(entry.label), entry.value)).join('')}</dl>`
+                        : '<p class="mt-1 text-sm text-slate-500">None given.</p>'}
+                </div>`;
         }
 
         function listingCard(item) {
@@ -256,13 +272,15 @@
                     <div class="grid grid-cols-1 gap-6 p-5 lg:grid-cols-2">
                         <div class="space-y-4">
                             <dl class="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                                ${field('Category', item.category)}
-                                ${field('Daily rate', peso(item.price_php))}
+                                ${field('Category', window.rentHubRental.categoryName(item.category))}
+                                ${field('Rental rate', `${peso(item.price_php)} per ${window.rentHubRental.unitOf(item.rate_unit).one}`)}
                                 ${field('Deposit', peso(item.deposit_php))}
                                 ${field('Service fee', `${Number(item.service_fee_pct ?? 5)}%`)}
                                 ${field('Availability', item.available ? 'Available' : 'Unavailable')}
                                 ${field('Location', item.location)}
+                                ${window.rentHubRental.termEntries(window.rentHubRental.fromListing(item), peso).map(entry => field(escapeHTML(entry.label), entry.value)).join('')}
                             </dl>
+                            ${specificationsHTML(item)}
                             <div>
                                 <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Description</p>
                                 <p class="mt-1 whitespace-pre-line break-words text-sm text-slate-700">${escapeHTML(item.description)}</p>

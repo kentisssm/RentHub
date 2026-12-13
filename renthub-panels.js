@@ -121,7 +121,8 @@
         container.innerHTML = '<p class="px-3 py-10 text-center text-sm text-slate-500">Loading your cart…</p>';
         try {
             const fetchListings = columns => client.from('listings').select(columns).in('id', ids);
-            let { data, error } = await fetchListings('id, name, category, price_php, available, owner_id, image_url, image_urls');
+            let { data, error } = await fetchListings('id, name, category, price_php, rate_unit, available, owner_id, image_url, image_urls');
+            if (error && error.code === '42703') ({ data, error } = await fetchListings('id, name, category, price_php, available, owner_id, image_url, image_urls'));
             if (error && error.code === '42703') ({ data, error } = await fetchListings('id, name, category, price_php, available, owner_id, image_url'));
             if (error) throw error;
             const { data: rented } = await client.rpc('get_currently_rented_listing_ids');
@@ -144,7 +145,7 @@
                             </div>
                             <div class="min-w-0 flex-1 p-3">
                                 <h3 class="line-clamp-2 text-sm font-bold leading-snug text-slate-900">${escapeHTML(item.name)}</h3>
-                                <p class="mt-1 text-xs text-slate-500">${window.rentHubCurrency ? window.rentHubCurrency.format(item.price_php) : `₱${Math.round(Number(item.price_php) || 0).toLocaleString('en-PH')}`} / day · ${escapeHTML(status)}</p>
+                                <p class="mt-1 text-xs text-slate-500">${window.rentHubCurrency ? window.rentHubCurrency.format(item.price_php) : `₱${Math.round(Number(item.price_php) || 0).toLocaleString('en-PH')}`} /${window.rentHubRental?.unitOf(item.rate_unit).one || 'day'} · ${escapeHTML(status)}</p>
                                 <div class="mt-2 grid grid-cols-2 gap-2">
                                     ${available
                                         ? `<a href="/home?rent=${encodeURIComponent(id)}" class="flex min-h-9 w-full items-center justify-center rounded-lg border border-brand-600 bg-brand-600 px-3 text-xs font-bold text-white hover:bg-brand-700">Rent</a>`

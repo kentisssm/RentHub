@@ -5,6 +5,7 @@
       "public": ".",
       "ignore": [
         "firebase.json",
+        "*.log",
         ".firebaserc",
         ".git",
         ".git/**",
