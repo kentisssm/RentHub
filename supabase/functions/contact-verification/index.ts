@@ -337,13 +337,13 @@ Deno.serve(async request => {
             if (error) throw error;
 
             const label = LABELS[target];
-            const request = operation === 'delete'
+            const summary = operation === 'delete'
                 ? `A request was made to delete the ${label} ${existing} from your RentHub account.`
                 : existing
                     ? `A request was made to change the ${label} on your RentHub account to ${value}.`
                     : `A request was made to link ${value} as the ${label} on your RentHub account.`;
             await sendMail(sendTo, 'Confirmation Email', [
-                `${request} If this wasn't you, please review your security settings right away.`
+                `${summary} If this wasn't you, please review your security settings right away.`
             ], code);
             return reply({ request_id: id, sent_to: sendTo });
         }
