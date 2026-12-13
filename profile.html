@@ -50,6 +50,22 @@
         .kyc-input { display: block; width: 100%; min-height: 2.75rem; border-radius: 0.75rem; border: 1px solid #cbd5e1; background: #ffffff; padding: 0.625rem 0.875rem; font-size: 0.875rem; color: #0f172a; }
         .kyc-input[readonly] { background: #f1f5f9; color: #475569; cursor: not-allowed; }
         html.dark .kyc-input[readonly] { background: #1e293b; color: #a3b1c6; }
+        /* Address dropdowns (province, city, barangay) */
+        .place-field { position: relative; }
+        .place-input { padding-right: 2.5rem; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important; background-repeat: no-repeat !important; background-position: right 0.875rem center !important; }
+        .place-panel { position: absolute; left: 0; right: 0; top: calc(100% + 0.375rem); z-index: 30; overflow: hidden; border: 1px solid #cbd5e1; border-radius: 0.75rem; background: #ffffff; box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18); scroll-margin: 5rem; }
+        .place-search { display: block; width: 100%; min-height: 2.75rem; border: 0; border-bottom: 1px solid #e2e8f0; background: transparent; padding: 0.5rem 0.875rem; color: #0f172a; outline: none; }
+        .place-options { max-height: 15rem; overflow-y: auto; overscroll-behavior: contain; padding: 0.25rem; }
+        .place-option { display: flex; align-items: center; min-height: 2.75rem; border-radius: 0.5rem; padding: 0.5rem 0.625rem; font-size: 0.875rem; color: #334155; cursor: pointer; overflow-wrap: anywhere; }
+        .place-option:hover, .place-option.is-active { background: #f1f5f9; }
+        .place-option[aria-selected="true"] { background: #eff6ff; color: #1d4ed8; font-weight: 700; }
+        .place-hint { padding: 0.625rem; font-size: 0.8125rem; color: #64748b; }
+        html.dark .place-panel { border-color: #3a4a61; background: #172033; }
+        html.dark .place-search { border-color: #334155; color: #f1f5f9; }
+        html.dark .place-option { color: #dbe4f0; }
+        html.dark .place-option:hover, html.dark .place-option.is-active { background: #26344b; }
+        html.dark .place-option[aria-selected="true"] { background: rgba(59, 130, 246, 0.2); color: #93c5fd; }
+        html.dark .place-hint { color: #a3b1c6; }
         .kyc-input:focus { outline: none; border-color: #3b82f6; box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.12); }
         :focus-visible { outline: 3px solid rgba(59, 130, 246, 0.45); outline-offset: 3px; }
         @media (max-width: 639px) {
@@ -442,14 +458,11 @@
                     <fieldset class="mt-6">
                         <legend class="text-sm font-bold uppercase tracking-wider text-slate-900">Address on your ID</legend>
                         <div class="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                            <div><label for="kyc-province" class="kyc-label">Province *</label><input id="kyc-province" required maxlength="80" autocomplete="off" list="kyc-province-options" placeholder="Choose or type your province" class="kyc-input"></div>
-                            <div><label for="kyc-city" class="kyc-label">City / Municipality *</label><input id="kyc-city" required maxlength="80" autocomplete="off" list="kyc-city-options" placeholder="Choose the province first" class="kyc-input"></div>
-                            <div class="sm:col-span-2"><label for="kyc-barangay" class="kyc-label">Barangay *</label><input id="kyc-barangay" required maxlength="80" autocomplete="off" list="kyc-barangay-options" placeholder="Choose the city or municipality first" class="kyc-input"></div>
+                            <div><label for="kyc-province" class="kyc-label">Province *</label><div class="place-field" data-place="province"><input id="kyc-province" required maxlength="80" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="kyc-province-options" placeholder="Choose or type your province" class="kyc-input place-input"></div></div>
+                            <div><label for="kyc-city" class="kyc-label">City / Municipality *</label><div class="place-field" data-place="city"><input id="kyc-city" required maxlength="80" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="kyc-city-options" placeholder="Choose the province first" class="kyc-input place-input"></div></div>
+                            <div class="sm:col-span-2"><label for="kyc-barangay" class="kyc-label">Barangay *</label><div class="place-field" data-place="barangay"><input id="kyc-barangay" required maxlength="80" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="kyc-barangay-options" placeholder="Choose the city or municipality first" class="kyc-input place-input"></div></div>
                             <div class="sm:col-span-2 xl:col-span-3"><label for="kyc-address-line" class="kyc-label">House no., street, subdivision *</label><input id="kyc-address-line" required maxlength="160" autocomplete="address-line1" class="kyc-input"></div>
                             <div><label for="kyc-postal-code" class="kyc-label">ZIP code *</label><input id="kyc-postal-code" required inputmode="numeric" maxlength="4" autocomplete="postal-code" placeholder="e.g., 3004" class="kyc-input"></div>
-                            <datalist id="kyc-province-options"></datalist>
-                            <datalist id="kyc-city-options"></datalist>
-                            <datalist id="kyc-barangay-options"></datalist>
                         </div>
                         <p id="kyc-places-note" class="mt-2 hidden text-xs text-slate-500">The list of places could not load. You can still type your address.</p>
                     </fieldset>
@@ -1951,6 +1964,7 @@
         const METRO_MANILA = { code: 'ncr', name: 'Metro Manila' };
         const placeRequests = new Map();
         const placeLists = { province: [], city: [], barangay: [] };
+        const placeDropdowns = {};
 
         function fetchPlaces(path) {
             if (!placeRequests.has(path)) {
@@ -1973,9 +1987,7 @@
 
         function fillPlaceOptions(kind, list) {
             placeLists[kind] = list;
-            document.getElementById(`kyc-${kind}-options`).innerHTML = list
-                .map(place => `<option value="${escapeHTML(toAddressCase(place.name))}"></option>`)
-                .join('');
+            placeDropdowns[kind]?.refresh();
         }
 
         function findPlace(kind) {
@@ -2055,6 +2067,137 @@
                 if (formatted !== input.value) input.value = formatted;
             });
         }
+
+        // The dropdown under each address field. (A browser <datalist> shows its list in the keyboard bar on phones.)
+        // On a computer, typing in the field filters the list. On a phone, tapping the field opens the list without
+        // the keyboard, and the list has its own search box. A place that is not in the list can still be typed.
+        function createPlaceDropdown(field) {
+            const kind = field.dataset.place;
+            const input = field.querySelector('input');
+            const touch = window.matchMedia('(pointer: coarse)').matches;
+            const panel = document.createElement('div');
+            panel.className = 'place-panel';
+            panel.hidden = true;
+            panel.innerHTML = `
+                <input type="text" class="place-search" placeholder="Type to search" aria-label="Type to search" maxlength="80" autocomplete="off" autocapitalize="characters" enterkeyhint="done" ${touch ? '' : 'hidden'}>
+                <div id="kyc-${kind}-options" class="place-options" role="listbox"></div>`;
+            field.appendChild(panel);
+            const search = panel.querySelector('.place-search');
+            const options = panel.querySelector('.place-options');
+            search.setAttribute('aria-controls', options.id);
+            options.setAttribute('aria-label', field.parentElement.querySelector('label').textContent.replace('*', '').trim());
+            if (touch) input.setAttribute('inputmode', 'none');
+            let query = '';
+            let active = -1;
+            let choosing = false;
+
+            function render() {
+                const current = placeKey(input.value);
+                const wanted = placeKey(query);
+                const matches = placeLists[kind]
+                    .filter(place => placeKey(place.name).includes(wanted))
+                    .sort((a, b) => Number(placeKey(b.name).startsWith(wanted)) - Number(placeKey(a.name).startsWith(wanted)));
+                let html = matches.map(place => {
+                    const name = escapeHTML(toAddressCase(place.name));
+                    return `<div class="place-option" role="option" data-value="${name}" aria-selected="${placeKey(place.name) === current}">${name}</div>`;
+                }).join('');
+                if (!placeLists[kind].length) html = `<p class="place-hint">${escapeHTML(input.placeholder)}</p>`;
+                else if (!matches.length) html = '<p class="place-hint">No place with that name.</p>';
+                // Typed in the phone search box but not in the list: let the member use it as it is.
+                if (touch && wanted && !matches.some(place => placeKey(place.name) === wanted)) {
+                    const typed = escapeHTML(formatAddress(query));
+                    html += `<div class="place-option" role="option" data-value="${typed}" aria-selected="false"><span>Use what I typed:</span>&nbsp;<strong>${typed}</strong></div>`;
+                }
+                options.innerHTML = html;
+                options.querySelectorAll('.place-option').forEach((option, index) => { option.id = `${options.id}-${index}`; });
+                setActive(-1);
+            }
+
+            function setActive(index) {
+                const items = options.querySelectorAll('.place-option');
+                items[active]?.classList.remove('is-active');
+                active = items.length ? Math.max(-1, Math.min(index, items.length - 1)) : -1;
+                const item = items[active];
+                for (const box of [input, search]) {
+                    if (item) box.setAttribute('aria-activedescendant', item.id);
+                    else box.removeAttribute('aria-activedescendant');
+                }
+                if (!item) return;
+                item.classList.add('is-active');
+                item.scrollIntoView({ block: 'nearest' });
+            }
+
+            function open() {
+                if (!panel.hidden || choosing || input.readOnly || input.disabled) return;
+                query = '';
+                search.value = '';
+                panel.hidden = false;
+                input.setAttribute('aria-expanded', 'true');
+                render();
+                const selected = options.querySelector('[aria-selected="true"]');
+                options.scrollTop = selected ? selected.offsetTop - options.offsetTop - 80 : 0;
+                panel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+            }
+
+            function close() {
+                panel.hidden = true;
+                input.setAttribute('aria-expanded', 'false');
+                setActive(-1);
+            }
+
+            function choose(value) {
+                choosing = true; // going back to the field must not open the list again
+                input.value = value;
+                close();
+                input.focus({ preventScroll: true });
+                choosing = false;
+                input.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+
+            input.addEventListener('focus', open);
+            input.addEventListener('click', open);
+            input.addEventListener('input', () => {
+                open();
+                query = input.value;
+                render();
+            });
+            search.addEventListener('input', () => {
+                query = search.value;
+                render();
+            });
+            field.addEventListener('keydown', event => {
+                if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                    event.preventDefault();
+                    if (panel.hidden) open();
+                    else setActive(event.key === 'ArrowDown' ? active + 1 : Math.max(0, active - 1));
+                } else if (event.key === 'Enter' && !panel.hidden) {
+                    event.preventDefault(); // choose, don't send the form
+                    const items = options.querySelectorAll('.place-option');
+                    const item = items[active] || (query ? items[0] : null);
+                    if (item) choose(item.dataset.value);
+                    else close();
+                } else if (event.key === 'Escape' && !panel.hidden) {
+                    event.stopPropagation();
+                    choosing = true;
+                    close();
+                    input.focus({ preventScroll: true });
+                    choosing = false;
+                }
+            });
+            // Pressing the list keeps the focus in the field, so the list stays open until a place is chosen.
+            panel.addEventListener('mousedown', event => {
+                if (event.target !== search) event.preventDefault();
+            });
+            options.addEventListener('click', event => {
+                const option = event.target.closest('.place-option');
+                if (option) choose(option.dataset.value);
+            });
+            field.addEventListener('focusout', event => {
+                if (!field.contains(event.relatedTarget)) close();
+            });
+            return { refresh: () => { if (!panel.hidden) render(); } };
+        }
+        for (const field of document.querySelectorAll('.place-field')) placeDropdowns[field.dataset.place] = createPlaceDropdown(field);
 
         // A new province or city clears the places below it that are not in the new list.
         document.getElementById('kyc-province').addEventListener('change', async () => {
