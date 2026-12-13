@@ -623,6 +623,12 @@
         async function redirectIfSignedIn() {
             try {
                 if (handleGoogleError()) return;
+                // Signed out by a ban (supabase-client.js sends the member here).
+                if (new URLSearchParams(window.location.search).has('banned')) {
+                    history.replaceState(null, '', '/login');
+                    showStatus('This account was banned from RentHub. Contact RentHub support if you think this is a mistake.', false);
+                    return;
+                }
                 if (await handleEmailConfirmation()) return;
                 const { data, error } = await supabaseClient.auth.getSession();
                 if (error) {

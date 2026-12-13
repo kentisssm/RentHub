@@ -23,17 +23,20 @@ window.rentHubTwoStepCheck = window.rentHubPage === 'login'
 // Locked accounts (/admin > Accounts > Lock): the member can sign in and look around, but every change
 // (posting, renting, messaging, verifying, settings, uploads) shows the "Your account is locked" pop-up.
 // The database refuses those changes too; this only stops them early and explains why.
+// Banned accounts (Accounts > Ban) lose all access: an open page covers itself, signs out and goes to the
+// sign-in page at once, and the database refuses the old session everywhere.
 //   window.rentHubLock.guard()     // true (and shows the pop-up) when the account is locked
 //   window.rentHubLock.isLocked()
 (function () {
     const client = window.rentHubSupabase;
     const MESSAGE = 'Your account is locked.';
-    const state = { locked: false };
+    const state = { locked: false, banned: false };
     const WRITES = ['insert', 'update', 'upsert', 'delete'];
     const EXEMPT_TABLES = new Set(['notifications', 'notification_preferences']); // reading and clearing the bell is fine
     const WRITE_FUNCTIONS = new Set(['respond_to_booking_change', 'owner_change_booking', 'request_rental_completion', 'confirm_rental_completion', 'delete_my_account']);
     const WRITE_EDGE_FUNCTIONS = new Set(['contact-verification', 'verify-identity']);
     const isLockError = error => Boolean(error) && (error.hint === 'account_locked' || /account is locked/i.test(error.message || ''));
+    const isBanError = error => Boolean(error) && (error.hint === 'account_banned' || /account (was|is) banned/i.test(error.message || ''));
     const lockedError = () => Object.assign(new Error(MESSAGE), { code: 'ACCOUNT_LOCKED', hint: 'account_locked', details: '' });
 
     let popup = null;
@@ -77,13 +80,47 @@ window.rentHubTwoStepCheck = window.rentHubPage === 'login'
         popup.querySelector('[data-locked-okay]').focus();
     }
 
+    // Banned: cover the page so nothing can be pressed, end the session in this browser, go to sign-in.
+    async function kickOut() {
+        if (state.banned) return;
+        state.banned = true;
+        const cover = document.createElement('div');
+        cover.setAttribute('role', 'alert');
+        cover.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:1rem;background:#0f172a;color:#fff;text-align:center;font:600 1.125rem/1.6 Inter,system-ui,sans-serif';
+        cover.textContent = 'Your account was banned. Signing you out…';
+        (document.body || document.documentElement).appendChild(cover);
+        for (const type of ['keydown', 'submit']) {
+            window.addEventListener(type, event => {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+            }, true);
+        }
+        document.activeElement?.blur?.();
+        try {
+            // Don't let a slow connection keep the member on the page.
+            await Promise.race([
+                client.auth.signOut({ scope: 'local' }),
+                new Promise(resolve => setTimeout(resolve, 3000))
+            ]);
+        } catch {
+            // The saved session is removed below either way.
+        }
+        try {
+            localStorage.removeItem(client.auth.storageKey);
+        } catch {
+            // Storage blocked: there is no saved session to remove.
+        }
+        window.location.replace('/login?banned=1');
+    }
+
     // A real query: the database has the final say. If it says the account is locked, show the pop-up;
     // if the change went through, the account is no longer locked (unlocked after the page last checked).
     function watch(query) {
         if (!query || typeof query.then !== 'function') return query;
         const then = query.then.bind(query);
         query.then = (resolve, reject) => then(result => {
-            if (isLockError(result?.error)) setLocked(true, true);
+            if (isBanError(result?.error)) kickOut();
+            else if (isLockError(result?.error)) setLocked(true, true);
             else if (!result?.error && state.locked) refresh();
             return result;
         }).then(resolve, reject);
@@ -117,7 +154,9 @@ window.rentHubTwoStepCheck = window.rentHubPage === 'login'
             showPopup();
             return { data: null, error: lockedError() };
         }
-        return original(...args);
+        const result = await original(...args);
+        if (result?.error) refresh(); // Refused: maybe the account was just locked or banned.
+        return result;
     };
 
     // storage and functions are created anew on each access: keep one of each so the checks stay in place.
@@ -148,6 +187,7 @@ window.rentHubTwoStepCheck = window.rentHubPage === 'login'
     let channel = null;
     let channelUser = null;
     async function refresh() {
+        if (state.banned) return true;
         try {
             const { data: { session } } = await client.auth.getSession();
             if (!session) {
@@ -156,8 +196,11 @@ window.rentHubTwoStepCheck = window.rentHubPage === 'login'
                 return false;
             }
             listen(session.user.id);
-            const { data, error } = await rpc('my_account_locked');
-            if (!error) setLocked(data === true);
+            const { data, error } = await from('account_moderation').select('locked, banned').eq('user_id', session.user.id).maybeSingle();
+            if (!error) {
+                if (data?.banned) kickOut();
+                else setLocked(data?.locked === true);
+            }
         } catch {
             // Can't tell: leave it to the database.
         }
@@ -173,7 +216,8 @@ window.rentHubTwoStepCheck = window.rentHubPage === 'login'
         if (!userId) return;
         channel = client.channel(`account-lock-${userId}`)
             .on('postgres_changes', { event: '*', schema: 'public', table: 'account_moderation', filter: `user_id=eq.${userId}` }, payload => {
-                if (payload.new && typeof payload.new.locked === 'boolean') setLocked(payload.new.locked);
+                if (payload.new?.banned === true) kickOut();
+                else if (payload.new && typeof payload.new.locked === 'boolean') setLocked(payload.new.locked);
                 else refresh();
             })
             .subscribe(status => {
@@ -204,6 +248,7 @@ window.rentHubTwoStepCheck = window.rentHubPage === 'login'
         isLocked: () => state.locked,
         show: showPopup,
         guard() {
+            if (state.banned) return true;
             if (!state.locked) return false;
             showPopup();
             // Double-check with the database: if the account was just unlocked, close the pop-up at once.

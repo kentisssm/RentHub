@@ -1741,7 +1741,8 @@ create index if not exists listings_approval_status_idx on public.listings (appr
 
 -- Locked and banned accounts. A locked member can still sign in and look around, but can't change
 -- anything (post, rent, message, verify, edit settings): see block_locked_account below. A banned member
--- can't sign in at all (Supabase Auth's ban), is signed out, and their listings are hidden.
+-- can't sign in at all (Supabase Auth's ban), is signed out of open pages at once, can't read or change
+-- anything with an old session ("Banned accounts have no access" below), and their listings are hidden.
 create table if not exists public.account_moderation (
     user_id uuid primary key references auth.users (id) on delete cascade,
     locked boolean not null default false,
@@ -2693,6 +2694,10 @@ begin
     if (select auth.uid()) is not null and public.is_account_locked((select auth.uid())) then
         raise exception 'Your account is locked.' using errcode = 'P0001', hint = 'account_locked';
     end if;
+    -- A banned member's old session can live for up to an hour after the ban: refuse it too.
+    if (select auth.uid()) is not null and public.is_account_banned((select auth.uid())) then
+        raise exception 'Your account was banned.' using errcode = 'P0001', hint = 'account_banned';
+    end if;
     return coalesce(new, old);
 end;
 $$;
@@ -2950,5 +2955,34 @@ create policy "Two-step login required"
 on storage.objects as restrictive for all to authenticated
 using ((select public.two_step_satisfied()))
 with check ((select public.two_step_satisfied()));
+
+-- Banned accounts: no access at all. A ban ends their sign-ins, but a page that is already open keeps a
+-- working access token for up to an hour, so the database refuses that token everywhere: they can't read or
+-- change any table, or view, upload or remove any file. The only thing left readable is their own row in
+-- account_moderation, which is how an open page learns about the ban right away and signs itself out.
+do $$
+declare
+    t record;
+begin
+    for t in select tablename from pg_tables where schemaname = 'public' and tablename <> 'account_moderation' loop
+        execute format('drop policy if exists "Banned accounts have no access" on public.%I', t.tablename);
+        execute format(
+            'create policy "Banned accounts have no access" on public.%I as restrictive for all to authenticated '
+            'using (not (select public.is_account_banned((select auth.uid())))) '
+            'with check (not (select public.is_account_banned((select auth.uid()))))',
+            t.tablename);
+    end loop;
+end;
+$$;
+
+drop policy if exists "Banned accounts have no access" on storage.objects;
+create policy "Banned accounts have no access"
+on storage.objects as restrictive for all to authenticated
+using (not (select public.is_account_banned((select auth.uid()))))
+with check (not (select public.is_account_banned((select auth.uid()))));
+
+-- End the sign-ins of every account that is already banned.
+delete from auth.sessions
+where user_id in (select user_id from public.account_moderation where banned);
 
 notify pgrst, 'reload schema';

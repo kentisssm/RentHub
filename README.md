@@ -68,7 +68,8 @@ The admin dashboard has four tabs:
 - **Accounts**: lock or unlock, ban or unban, turn a member's authenticator app off or back on, and
   delete accounts. A locked member can still sign in and look around, but anything they try to do
   (post, rent, message, verify, change settings) shows "Your account is locked". A banned member is
-  signed out, can't sign in, and their listings are hidden.
+  signed out right away (even on pages already open), can't sign in, loses all access to their account,
+  and their listings are hidden.
 - **Reports**: listing and member reports. Dismiss them, remove the listing, or ban the account.
   The reporter is notified of the outcome.
 
