@@ -152,6 +152,31 @@ alter table public.booking_requests
     add column if not exists pickup_time time,
     add column if not exists return_time time;
 
+-- What the renter chose in the booking form. selected_add_ons holds 'setup', 'operator' and 'cleaning';
+-- add_ons_php is their price when the request was sent. agreed_requirements is what the renter said yes to.
+alter table public.booking_requests
+    add column if not exists quantity integer not null default 1,
+    add column if not exists delivery_address text not null default '',
+    add column if not exists meetup_location text not null default '',
+    add column if not exists driver_preference text,
+    add column if not exists guests integer,
+    add column if not exists selected_add_ons text[] not null default '{}',
+    add column if not exists add_ons_php numeric(10, 2) not null default 0,
+    add column if not exists renter_note text not null default '',
+    add column if not exists agreed_requirements text[] not null default '{}';
+alter table public.booking_requests drop constraint if exists booking_requests_options_check;
+alter table public.booking_requests
+    add constraint booking_requests_options_check check (
+        quantity between 1 and 9999
+        and char_length(delivery_address) <= 300
+        and char_length(meetup_location) <= 300
+        and (driver_preference is null or driver_preference in ('Self-Drive', 'With Driver'))
+        and (guests is null or guests between 1 and 99999)
+        and selected_add_ons <@ array['setup', 'operator', 'cleaning']
+        and add_ons_php >= 0
+        and char_length(renter_note) <= 1000
+    );
+
 -- A renter asks the owner to cancel a booking or move it to new dates; the owner accepts or declines.
 create table if not exists public.booking_change_requests (
     id uuid primary key default gen_random_uuid(),
@@ -273,8 +298,31 @@ create index if not exists booking_requests_owner_status_idx on public.booking_r
 create index if not exists booking_requests_renter_created_idx on public.booking_requests (renter_id, created_at desc);
 create index if not exists messages_conversation_created_idx on public.messages (conversation_id, created_at);
 
--- Each request takes one unit. A listing is booked while all its units are requested (pending) or accepted,
--- until the return date that frees a unit again. Declined or cancelled requests free it again.
+-- Units of a listing nobody has requested (pending) or rented (accepted, not yet returned).
+create or replace function public.get_free_units(p_listing_id uuid)
+returns integer
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+    select greatest(0, listings.quantity - coalesce((
+        select sum(requests.quantity)
+        from public.booking_requests as requests
+        where requests.listing_id = listings.id
+            and requests.status in ('pending', 'accepted')
+            and requests.end_date >= current_date
+            and requests.completed_at is null
+    ), 0))::integer
+    from public.listings
+    where listings.id = p_listing_id;
+$$;
+
+revoke all on function public.get_free_units(uuid) from public;
+grant execute on function public.get_free_units(uuid) to anon, authenticated;
+
+-- A request takes as many units as its quantity. A listing is booked while all its units are requested (pending)
+-- or accepted, until the return date that frees a unit again. Declined or cancelled requests free them again.
 -- The return type changed (rented_until added), so the old version must be dropped first.
 drop function if exists public.get_currently_rented_listing_ids();
 create function public.get_currently_rented_listing_ids()
@@ -284,18 +332,19 @@ stable
 security definer
 set search_path = ''
 as $$
-    -- Latest return first: with N units, the Nth one is the first date with a free unit again.
+    -- Latest return first: the request that takes the last unit is the first one to free a unit again.
     select active.listing_id, active.end_date as rented_until
     from (
-        select requests.listing_id, requests.end_date,
-            row_number() over (partition by requests.listing_id order by requests.end_date desc, requests.id) as place
+        select requests.listing_id, requests.end_date, requests.quantity,
+            sum(requests.quantity) over (partition by requests.listing_id order by requests.end_date desc, requests.id) as taken
         from public.booking_requests as requests
         where requests.status in ('pending', 'accepted')
             and requests.end_date >= current_date
             and requests.completed_at is null
     ) as active
     join public.listings on listings.id = active.listing_id
-    where active.place = listings.quantity;
+    where active.taken >= listings.quantity
+        and active.taken - active.quantity < listings.quantity;
 $$;
 
 create or replace function public.is_listing_available_for_dates(
@@ -317,14 +366,7 @@ as $$
                 and available
         )
         -- While every unit is booked (pending or accepted, not yet returned) nobody else can book it.
-        and (
-            select count(*)
-            from public.booking_requests
-            where listing_id = p_listing_id
-                and status in ('pending', 'accepted')
-                and end_date >= current_date
-                and completed_at is null
-        ) < (select quantity from public.listings where id = p_listing_id);
+        and public.get_free_units(p_listing_id) > 0;
 $$;
 
 create or replace function public.enforce_booking_date_availability()
@@ -335,6 +377,7 @@ set search_path = ''
 as $$
 declare
     units integer;
+    free integer;
 begin
     -- Declining or cancelling must always be allowed, even when the dates overlap.
     if new.status not in ('pending', 'accepted') then
@@ -345,21 +388,20 @@ begin
 
     select coalesce((select quantity from public.listings where id = new.listing_id), 1) into units;
 
-    -- New requests: at least one unit must be free.
-    if tg_op = 'INSERT' and (
-        select count(*)
-        from public.booking_requests as existing
-        where existing.listing_id = new.listing_id
-            and existing.status in ('pending', 'accepted')
-            and existing.end_date >= current_date
-            and existing.completed_at is null
-    ) >= units then
-        raise exception 'This listing is already booked. It becomes available again after the current rental ends.';
+    -- New requests: enough units must be free.
+    if tg_op = 'INSERT' then
+        free := coalesce(public.get_free_units(new.listing_id), 0);
+        if free = 0 then
+            raise exception 'This listing is already booked. It becomes available again after the current rental ends.';
+        end if;
+        if new.quantity > free then
+            raise exception 'Only % of this item can be booked right now. Choose a smaller quantity.', free;
+        end if;
     end if;
 
-    -- Accepting: never more accepted rentals with overlapping dates than there are units.
-    if (
-        select count(*)
+    -- Accepting: never more accepted units with overlapping dates than the owner has.
+    if new.quantity + (
+        select coalesce(sum(existing.quantity), 0)
         from public.booking_requests as existing
         where existing.listing_id = new.listing_id
             and existing.status = 'accepted'
@@ -367,7 +409,7 @@ begin
             and existing.end_date >= new.start_date
             and existing.completed_at is null
             and existing.id <> new.id
-    ) >= units then
+    ) > units then
         raise exception 'This listing is unavailable for the selected dates.';
     end if;
 
@@ -406,15 +448,18 @@ create trigger set_conversation_last_message_after_insert
 after insert on public.messages
 for each row execute function public.set_conversation_last_message();
 
--- What a rental costs: price x rate units (a started hour, week or 30-day month counts as a whole one)
--- + service fee + deposit + delivery fee if the renter chose delivery. The booking form shows the same sum.
+-- What a rental costs: (price x rate units x quantity) + service fee + deposit x quantity + delivery fee if the
+-- renter chose delivery. A started hour, week or 30-day month counts as a whole one. Add-ons come on top
+-- (booking_requests.add_ons_php). The booking form (bookingPrice in renthub-rental.js) shows the same sum.
+drop function if exists public.price_booking(uuid, date, date, time, time, text);
 create or replace function public.price_booking(
     p_listing_id uuid,
     p_start_date date,
     p_end_date date,
     p_pickup_time time,
     p_return_time time,
-    p_handover text
+    p_handover text,
+    p_quantity integer
 )
 returns table (units integer, total numeric)
 language sql
@@ -422,8 +467,8 @@ stable
 set search_path = ''
 as $$
     select billed.units::integer,
-        round(listings.price_php * billed.units::integer * (1 + listings.service_fee_pct / 100)
-            + listings.deposit_php
+        round(listings.price_php * billed.units::integer * p_quantity * (1 + listings.service_fee_pct / 100)
+            + listings.deposit_php * p_quantity
             + case when listings.handover_option = 'delivery' and p_handover = 'Delivery' then listings.delivery_fee_php else 0 end, 2)
     from public.listings
     cross join lateral (
@@ -438,8 +483,18 @@ as $$
     where listings.id = p_listing_id;
 $$;
 
-revoke all on function public.price_booking(uuid, date, date, time, time, text) from public, anon;
-grant execute on function public.price_booking(uuid, date, date, time, time, text) to authenticated;
+revoke all on function public.price_booking(uuid, date, date, time, time, text, integer) from public, anon;
+grant execute on function public.price_booking(uuid, date, date, time, time, text, integer) to authenticated;
+
+-- A number from a listing's specifications; empty when it is missing or not a number.
+create or replace function public.specification_number(p_specifications jsonb, p_key text)
+returns numeric
+language sql
+immutable
+set search_path = ''
+as $$
+    select case when jsonb_typeof(p_specifications -> p_key) = 'number' then (p_specifications ->> p_key)::numeric end;
+$$;
 
 -- The owner accepts or declines a change request. Accepting cancels the booking or moves it to the
 -- new dates (recalculating days and total); the date-availability trigger still blocks overlaps.
@@ -491,9 +546,9 @@ begin
             raise exception 'The requested start date has already passed.';
         end if;
 
-        select price.total into new_total
+        select price.total + booking.add_ons_php into new_total
         from public.price_booking(booking.listing_id, change_request.new_start_date, change_request.new_end_date,
-            booking.pickup_time, booking.return_time, booking.handover) as price;
+            booking.pickup_time, booking.return_time, booking.handover, booking.quantity) as price;
 
         update public.booking_requests
         set start_date = change_request.new_start_date,
@@ -553,9 +608,9 @@ begin
             raise exception 'The new return date cannot be in the past.';
         end if;
 
-        select price.total into new_total
+        select price.total + booking.add_ons_php into new_total
         from public.price_booking(booking.listing_id, p_start_date, p_end_date,
-            booking.pickup_time, booking.return_time, booking.handover) as price;
+            booking.pickup_time, booking.return_time, booking.handover, booking.quantity) as price;
 
         update public.booking_requests
         set start_date = p_start_date,
@@ -674,17 +729,7 @@ set search_path = ''
 as $$
     insert into public.listing_availability (listing_id, booked_until, updated_at)
     select listings.id,
-        (
-            select requests.end_date
-            from public.booking_requests as requests
-            where requests.listing_id = listings.id
-                and requests.status in ('pending', 'accepted')
-                and requests.end_date >= current_date
-                and requests.completed_at is null
-            order by requests.end_date desc, requests.id
-            offset listings.quantity - 1
-            limit 1
-        ),
+        (select rented_until from public.get_currently_rented_listing_ids() as rented where rented.listing_id = listings.id),
         now()
     from public.listings
     where listings.id = p_listing_id
@@ -786,6 +831,8 @@ as $$
 declare
     listing public.listings%rowtype;
     price record;
+    capacity numeric;
+    shown_total numeric := new.total_php;
 begin
     select * into listing
     from public.listings
@@ -807,8 +854,42 @@ begin
         raise exception 'The owner does not offer that handover method. Refresh the page and choose again.';
     end if;
 
+    -- The address or place only goes with the handover method it belongs to.
+    new.delivery_address := case when new.handover in ('Delivery', 'Courier Delivery') then btrim(new.delivery_address) else '' end;
+    new.meetup_location := case when new.handover in ('Meet-up', 'Meetup / Pickup') then btrim(new.meetup_location) else '' end;
+    new.renter_note := btrim(new.renter_note);
+    if new.handover = 'Delivery' and new.delivery_address = '' then
+        raise exception 'Enter the delivery address.';
+    end if;
+
+    if not coalesce(new.agreed_requirements, '{}') @> listing.renter_requirements then
+        raise exception 'Agree to the owner''s requirements first. If you do not see them, refresh the page.';
+    end if;
+    new.agreed_requirements := listing.renter_requirements;
+
+    if listing.specifications ->> 'driver_option' is distinct from 'Both' then
+        new.driver_preference := null;
+    elsif new.driver_preference is null then
+        raise exception 'Choose self-drive or with driver. If you do not see the choice, refresh the page.';
+    end if;
+
+    capacity := public.specification_number(listing.specifications, 'max_capacity_pax') * new.quantity;
+    if new.guests > capacity then
+        raise exception 'This space fits up to % guests.', capacity;
+    end if;
+
+    -- Optional add-ons count only if the owner offers them; a separate cleaning fee is always included.
+    new.selected_add_ons := array_remove(array[
+        case when 'setup' = any (new.selected_add_ons) and listing.specifications ->> 'setup_teardown_service' = 'Extra Fee' then 'setup' end,
+        case when 'operator' = any (new.selected_add_ons) and listing.specifications -> 'sound_operator_available' = 'true'::jsonb then 'operator' end,
+        case when listing.specifications ->> 'cleaning_option' = 'Separate Fee' then 'cleaning' end
+    ], null);
+    select coalesce(sum(greatest(0, public.specification_number(listing.specifications, add_on || '_fee_php'))), 0)
+    into new.add_ons_php
+    from unnest(new.selected_add_ons) as add_on;
+
     select * into price from public.price_booking(new.listing_id, new.start_date, new.end_date,
-        new.pickup_time, new.return_time, new.handover);
+        new.pickup_time, new.return_time, new.handover, new.quantity);
     if price.units < listing.min_duration then
         raise exception 'This listing must be rented for at least % %.', listing.min_duration,
             listing.rate_unit || case when listing.min_duration = 1 then '' else 's' end;
@@ -817,7 +898,11 @@ begin
         raise exception 'This listing can be rented for up to % %.', listing.max_duration,
             listing.rate_unit || case when listing.max_duration = 1 then '' else 's' end;
     end if;
-    new.total_php := price.total;
+    new.total_php := price.total + new.add_ons_php;
+    -- The owner may have changed the price while the form was open: never charge more or less than the renter saw.
+    if abs(shown_total - new.total_php) > 0.02 then
+        raise exception 'The price of this listing has changed. Refresh the page to see the new total.';
+    end if;
     return new;
 end;
 $$;
@@ -2174,7 +2259,7 @@ begin
     select name into item from public.listings where id = new.listing_id;
     select display_name into renter from public.profiles where id = new.renter_id;
     select display_name into owner from public.profiles where id = new.owner_id;
-    item := coalesce(item, 'your item');
+    item := case when new.quantity > 1 then new.quantity || ' × ' else '' end || coalesce(item, 'your item');
     dates := public.short_date(new.start_date) || ' to ' || public.short_date(new.end_date);
 
     if tg_op = 'INSERT' then

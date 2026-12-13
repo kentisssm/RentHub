@@ -47,7 +47,7 @@
     const text = (key, label, example) => ({ key, label, type: 'text', example });
     const number = (key, label, options = {}) => ({ key, label, type: 'number', ...options });
     const choice = (key, label, options) => ({ key, label, type: 'select', options });
-    const fee = (key, label, showWhen) => ({ key, label, type: 'money', showWhen });
+    const fee = (key, label, showWhen, hint) => ({ key, label, type: 'money', showWhen, hint });
 
     const SPECIFICATIONS = {
         'Property Rentals & Spaces': [
@@ -69,7 +69,7 @@
         'Event & Party Supplies': [
             text('dimensions', 'Dimensions / Size', '10x10 ft tent, 6-ft table'),
             choice('setup_teardown_service', 'Setup & Teardown Service', ['Not Included', 'Included in Price', 'Extra Fee']),
-            fee('setup_fee_php', 'Setup Fee', { key: 'setup_teardown_service', is: 'Extra Fee' })
+            fee('setup_fee_php', 'Setup Fee', { key: 'setup_teardown_service', is: 'Extra Fee' }, 'Added once per booking when the renter asks for it.')
         ],
         'Electronics, Cameras & AV': [
             text('brand_model', 'Brand & Exact Model', 'Canon EOS R50'),
@@ -95,13 +95,13 @@
             text('exact_measurements', 'Exact Measurements', 'Bust, Waist, Length'),
             choice('gender_fit', 'Gender / Fit', ['Women', 'Men', 'Unisex', 'Kids']),
             choice('cleaning_option', 'Cleaning / Dry-Clean Fee', ['Included', 'Separate Fee']),
-            fee('cleaning_fee_php', 'Cleaning Fee', { key: 'cleaning_option', is: 'Separate Fee' })
+            fee('cleaning_fee_php', 'Cleaning Fee', { key: 'cleaning_option', is: 'Separate Fee' }, 'Added once to every booking.')
         ],
         'Musical Instruments & Studio Gear': [
             text('brand_model', 'Brand & Model', 'Yamaha F310'),
             text('included_cables_stands', 'Included Cables / Stands', 'XLR cables, mic stand, power supply'),
             { key: 'sound_operator_available', label: 'Sound Operator Option', type: 'check', checkLabel: 'Sound engineer/operator available for extra fee' },
-            fee('operator_fee_php', 'Operator Fee', { key: 'sound_operator_available', is: true })
+            fee('operator_fee_php', 'Operator Fee', { key: 'sound_operator_available', is: true }, 'Added once per booking when the renter asks for it.')
         ],
         'Family & Baby Gear': [
             text('recommended_age_weight', 'Recommended Age / Weight Range', '0–3 yrs, up to 15 kg'),
@@ -149,17 +149,17 @@
     }
 
     // ---------------------------------------------------------------- Showing a listing
-    // [{ label, value }] for the filled-in specifications. Values are plain text: escape them before use in HTML.
+    // [{ key, label, value }] for the filled-in specifications. Values are plain text: escape them before use in HTML.
     function specificationEntries(category, specifications, formatMoney = pesos) {
         const answers = specifications || {};
         return (SPECIFICATIONS[categoryName(category)] || []).flatMap(field => {
             const answer = answers[field.key];
             if (answer === undefined || answer === null || answer === '' || answer === false) return [];
             if (field.showWhen && answers[field.showWhen.key] !== field.showWhen.is) return [];
-            if (field.type === 'checks') return Array.isArray(answer) && answer.length ? [{ label: field.label, value: answer.map(String).join(', ') }] : [];
-            if (field.type === 'check') return [{ label: field.label, value: field.checkLabel }];
-            if (field.type === 'money') return [{ label: field.label, value: `${formatMoney(Number(answer) || 0)} (not in the booking total)` }];
-            return [{ label: field.label, value: String(answer) }];
+            if (field.type === 'checks') return Array.isArray(answer) && answer.length ? [{ key: field.key, label: field.label, value: answer.map(String).join(', ') }] : [];
+            if (field.type === 'check') return [{ key: field.key, label: field.label, value: field.checkLabel }];
+            if (field.type === 'money') return [{ key: field.key, label: field.label, value: formatMoney(Number(answer) || 0) }];
+            return [{ key: field.key, label: field.label, value: String(answer) }];
         });
     }
 
@@ -211,6 +211,64 @@
         return ['Meetup / Pickup', 'Courier Delivery'];
     }
     const deliveryFeeFor = (rental, handover) => (rental.handoverOption === 'delivery' && handover === 'Delivery' ? rental.deliveryFeePHP : 0);
+    const needsDeliveryAddress = handover => ['Delivery', 'Courier Delivery'].includes(handover);
+    const needsMeetupLocation = handover => ['Meet-up', 'Meetup / Pickup'].includes(handover);
+
+    // The extras a renter can add, by the key saved in booking_requests.selected_add_ons.
+    const ADD_ONS = {
+        setup: { label: 'Setup & Teardown Service', question: 'Include Setup & Teardown Service' },
+        operator: { label: 'Sound Engineer / Operator', question: 'Request Sound Engineer / Operator' },
+        cleaning: { label: 'Cleaning Fee' }
+    };
+
+    // What the booking form asks for this listing, from the owner's specifications.
+    function bookingOptions(rental) {
+        const answers = rental.specifications;
+        const addOn = (key, included) => ({ key, ...ADD_ONS[key], feePHP: Math.max(0, Number(answers[`${key}_fee_php`]) || 0), included });
+        const addOns = [];
+        if (answers.setup_teardown_service === 'Extra Fee') addOns.push(addOn('setup', false));
+        if (answers.sound_operator_available === true) addOns.push(addOn('operator', false));
+        if (answers.cleaning_option === 'Separate Fee') addOns.push(addOn('cleaning', true)); // the renter cannot leave it out
+        return {
+            addOns,
+            choosesDriver: answers.driver_option === 'Both',
+            codingDay: answers.number_coding_day && answers.number_coding_day !== 'None' ? answers.number_coding_day : null,
+            mileageLimitKm: Number(answers.daily_mileage_limit_km) || null,
+            maxCapacityPax: Number(answers.max_capacity_pax) || null
+        };
+    }
+
+    // The price breakdown. addOnKeys are the optional extras the renter ticked. The deposit is per item.
+    function bookingPrice({ pricePHP, depositPHP, serviceFeePct, rental }, { units, quantity, handover, addOnKeys }) {
+        const addOns = bookingOptions(rental).addOns.filter(({ key, included }) => included || addOnKeys.includes(key));
+        const subtotal = pricePHP * units * quantity;
+        const serviceFee = subtotal * serviceFeePct / 100;
+        const deposit = depositPHP * quantity;
+        const deliveryFee = deliveryFeeFor(rental, handover);
+        const total = toMoney(subtotal + serviceFee + deposit + deliveryFee + addOns.reduce((sum, { feePHP }) => sum + feePHP, 0));
+        return { addOns, subtotal, serviceFee, deposit, deliveryFee, total };
+    }
+
+    // The renter's choices saved with a booking (supabase-schema.sql).
+    const BOOKING_COLUMNS = 'quantity, delivery_address, meetup_location, driver_preference, guests, selected_add_ons, add_ons_php, renter_note, agreed_requirements';
+    const BOOKING_COLUMN_PATTERN = new RegExp(BOOKING_COLUMNS.split(', ').join('|'));
+    const isMissingBookingColumns = error => Boolean(error) && ['42703', 'PGRST204'].includes(error.code) && BOOKING_COLUMN_PATTERN.test(error.message || '');
+
+    // [{ label, value }] of those choices, for the owner's and the renter's booking cards.
+    function bookingEntries(booking, formatMoney = pesos) {
+        const addOns = (booking.selected_add_ons || []).map(key => ADD_ONS[key]?.label || key);
+        return [
+            { label: 'Quantity', value: booking.quantity > 1 ? String(booking.quantity) : '' },
+            { label: 'Handover', value: booking.handover },
+            { label: 'Delivery Address', value: booking.delivery_address },
+            { label: 'Preferred Meet-up Location', value: booking.meetup_location },
+            { label: 'Driver Preference', value: booking.driver_preference },
+            { label: 'Number of Guests / Pax', value: booking.guests ? String(booking.guests) : '' },
+            { label: 'Add-ons', value: addOns.length ? `${addOns.join(', ')} (${formatMoney(Number(booking.add_ons_php) || 0)})` : '' },
+            { label: 'Agreed to provide', value: (booking.agreed_requirements || []).join(', ') },
+            { label: 'Message / Purpose of Rental', value: booking.renter_note }
+        ].filter(({ value }) => value);
+    }
 
     // ---------------------------------------------------------------- The form fields
     const INPUT = 'min-h-11 w-full min-w-0 px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:border-brand-500 outline-none';
@@ -256,7 +314,8 @@
                         <label for="${id('max-duration')}" class="${LABEL}"><span>Maximum Duration</span> <span data-rental-unit></span></label>
                         <input type="number" id="${id('max-duration')}" min="1" max="9999" step="1" inputmode="numeric" placeholder="No limit" class="${INPUT}">
                     </div>
-                </div>`;
+                </div>
+                <p class="${HINT}">The rental rate and the security deposit are for one item. Renters can book several.</p>`;
             this.slot('handover').innerHTML = `
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
@@ -341,7 +400,7 @@
             const money = field.type === 'money';
             return `<div ${field.showWhen ? `data-rental-conditional="${field.key}" class="hidden"` : ''}>
                 <label for="${id}" class="${LABEL}">${label}${money ? ' (PHP ₱) *' : ''}</label>${input}
-                ${money ? `<p class="${HINT}">Shown to renters, but not added to the booking total. Settle it with the renter.</p>` : ''}
+                ${money ? `<p class="${HINT}">${field.hint}</p>` : ''}
             </div>`;
         }
 
@@ -451,6 +510,7 @@
 
     window.rentHubRental = {
         CATEGORIES, COLUMNS, SPECIFICATIONS, RentalFields, categoryName, unitOf, countUnits, fromListing, specificationEntries, termEntries,
-        billedUnits, durationProblem, bookingHandovers, deliveryFeeFor, isMissingColumns, withoutColumns, explainError
+        billedUnits, durationProblem, bookingHandovers, needsDeliveryAddress, needsMeetupLocation, bookingOptions, bookingPrice,
+        BOOKING_COLUMNS, isMissingBookingColumns, bookingEntries, isMissingColumns, withoutColumns, explainError
     };
 })();

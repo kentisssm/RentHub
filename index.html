@@ -1026,8 +1026,23 @@
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
-                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Requesting as</label>
+                            <label for="booking-renter-name" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Requesting as</label>
                             <input type="text" id="booking-renter-name" readonly required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-sm text-slate-600">
+                        </div>
+                        <div data-booking-field="quantity" class="hidden">
+                            <label for="booking-quantity" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Quantity</label>
+                            <input type="number" id="booking-quantity" required min="1" step="1" value="1" inputmode="numeric" oninput="recalculateBookingCost()" class="w-full min-w-0 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-500 outline-none bg-white">
+                        </div>
+                        <div data-booking-field="guests" class="hidden">
+                            <label for="booking-guests" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Number of Guests / Pax</label>
+                            <input type="number" id="booking-guests" required min="1" step="1" inputmode="numeric" oninput="recalculateBookingCost()" class="w-full min-w-0 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-500 outline-none bg-white">
+                        </div>
+                        <div data-booking-field="driver" class="hidden">
+                            <label for="booking-driver" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Driver Preference</label>
+                            <select id="booking-driver" required class="w-full min-w-0 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-500 outline-none bg-white">
+                                <option value="Self-Drive">Self-Drive</option>
+                                <option value="With Driver">With Driver</option>
+                            </select>
                         </div>
                         <div>
                             <label for="booking-handover" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Handover Method</label>
@@ -1035,9 +1050,29 @@
                                 <!-- Filled with what the owner offers -->
                             </select>
                         </div>
+                        <div data-booking-field="delivery-address" class="hidden sm:col-span-2">
+                            <label for="booking-delivery-address" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Delivery Address</label>
+                            <input type="text" id="booking-delivery-address" required maxlength="300" autocomplete="street-address" placeholder="House no., street, barangay, city" class="w-full min-w-0 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-500 outline-none bg-white">
+                        </div>
+                        <div data-booking-field="meetup-location" class="hidden sm:col-span-2">
+                            <label for="booking-meetup-location" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Preferred Meet-up Location</label>
+                            <input type="text" id="booking-meetup-location" maxlength="300" placeholder="e.g., mall entrance or landmark" class="w-full min-w-0 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-500 outline-none bg-white">
+                        </div>
                     </div>
 
+                    <p id="booking-vehicle-notice" class="hidden rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900"></p>
                     <p id="booking-duration-note" class="hidden text-xs text-slate-500"></p>
+                    <p id="booking-problem" class="hidden rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900" role="alert"></p>
+
+                    <fieldset id="booking-add-ons" class="hidden">
+                        <legend class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Add-ons</legend>
+                        <div id="booking-add-ons-list" class="space-y-2"></div>
+                    </fieldset>
+
+                    <div>
+                        <label for="booking-note" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Message / Purpose of Rental (optional)</label>
+                        <textarea id="booking-note" rows="2" maxlength="1000" placeholder="e.g., Using for a weekend wedding shoot in Bulacan" class="w-full min-w-0 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-500 outline-none bg-white resize-y"></textarea>
+                    </div>
 
                     <!-- Automatic Cost Breakdown Box -->
                     <div class="p-4 rounded-2xl bg-brand-50/70 border border-brand-200 space-y-2 text-sm">
@@ -1045,13 +1080,14 @@
                             <span id="cost-rate-label">Rental rate</span>
                             <span class="font-semibold text-slate-900" id="cost-subtotal">₱0</span>
                         </div>
-                        <div class="flex justify-between text-slate-600">
-                            <span id="cost-service-fee-label">Platform Service & Protection Fee (5%)</span>
-                            <span class="font-semibold text-slate-900" id="cost-service-fee">₱0</span>
-                        </div>
+                        <div id="cost-add-ons" class="hidden space-y-2"></div>
                         <div id="cost-delivery-row" class="hidden justify-between text-slate-600">
                             <span>Delivery Fee</span>
                             <span class="font-semibold text-slate-900" id="cost-delivery">₱0</span>
+                        </div>
+                        <div class="flex justify-between text-slate-600">
+                            <span id="cost-service-fee-label">Platform Service & Protection Fee (5%)</span>
+                            <span class="font-semibold text-slate-900" id="cost-service-fee">₱0</span>
                         </div>
                         <div class="flex justify-between text-slate-600">
                             <span>Refundable Security Deposit</span>
@@ -1074,13 +1110,18 @@
                         </div>
                     </div>
 
+                    <label id="booking-agreement" for="booking-agree" class="hidden cursor-pointer items-start gap-3 rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm text-slate-700">
+                        <input type="checkbox" id="booking-agree" onchange="recalculateBookingCost()" class="mt-0.5 h-4 w-4 shrink-0 accent-brand-600">
+                        <span><span>I agree to provide the owner's required documents</span> (<span id="booking-agreement-list"></span>) <span>upon handover.</span></span>
+                    </label>
+
                     <p id="booking-request-status" class="hidden rounded-xl border px-4 py-3 text-sm" role="status" aria-live="polite"></p>
 
                     <div class="pt-2 flex items-center justify-end gap-3">
                         <button type="button" onclick="closeModal('booking-modal')" class="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 text-sm font-semibold bg-slate-50 hover:bg-slate-100">
                             Cancel
                         </button>
-                        <button type="submit" id="confirm-booking-btn" class="px-6 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold shadow-md shadow-brand-600/20 flex items-center gap-2 transition-all">
+                        <button type="submit" id="confirm-booking-btn" class="px-6 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold shadow-md shadow-brand-600/20 flex items-center gap-2 transition-all disabled:cursor-not-allowed disabled:opacity-50">
                             <i data-lucide="check-circle-2" class="w-4 h-4"></i>
                             <span>Send rental request</span>
                         </button>
@@ -1767,11 +1808,7 @@
                 return;
             }
 
-            const { data, error } = await window.rentHubSupabase
-                .from('booking_requests')
-                .select('id, listing_id, owner_id, start_date, end_date, pickup_time, return_time, days, total_php, handover, status, completion_requested_at, completed_at, listing:listings!booking_requests_listing_id_fkey(name), owner:profiles!booking_requests_owner_id_fkey(display_name)')
-                .eq('renter_id', currentUser.id)
-                .order('created_at', { ascending: false });
+            const { data, error } = await loadBookingRows('renter_id', 'id, listing_id, owner_id, start_date, end_date, pickup_time, return_time, days, total_php, handover, status, completion_requested_at, completed_at, listing:listings!booking_requests_listing_id_fkey(name), owner:profiles!booking_requests_owner_id_fkey(display_name)');
             if (error) throw error;
 
             const { data: reviews, error: reviewsError } = await window.rentHubSupabase
@@ -1795,7 +1832,7 @@
                 returnTime: request.return_time,
                 days: request.days,
                 totalPHP: Number(request.total_php),
-                handover: request.handover,
+                choices: request,
                 status: request.status,
                 completionRequestedAt: request.completion_requested_at || null,
                 completedAt: request.completed_at || null,
@@ -1812,6 +1849,23 @@
                 // Skip the redraw while the renter is writing a review; the next refresh picks it up.
                 if (!typing && !ratingChosen) renderBookingsDrawer();
             }
+        }
+
+        // Bookings where the member is the renter or the owner, newest first, with the renter's choices
+        // (left out while the database does not have those columns yet).
+        async function loadBookingRows(roleColumn, columns) {
+            const load = list => window.rentHubSupabase
+                .from('booking_requests')
+                .select(list)
+                .eq(roleColumn, currentUser.id)
+                .order('created_at', { ascending: false });
+            const result = await load(`${columns}, ${window.rentHubRental.BOOKING_COLUMNS}`);
+            return window.rentHubRental.isMissingBookingColumns(result.error) ? load(columns) : result;
+        }
+
+        function bookingChoicesHTML(request) {
+            return `<dl class="space-y-1 text-xs text-slate-600">${window.rentHubRental.bookingEntries(request, formatPrice).map(({ label, value }) => `
+                <div class="break-words"><dt class="inline">${escapeHTML(label)}</dt>: <dd class="inline whitespace-pre-wrap font-semibold text-slate-800">${escapeHTML(value)}</dd></div>`).join('')}</dl>`;
         }
 
         // Latest cancel/change request per booking, for the renter or owner side.
@@ -2884,18 +2938,23 @@
                 return;
             }
             activeBookingItemId = itemId;
+            document.getElementById('booking-form').reset();
             document.getElementById('booking-renter-name').value = currentProfile?.display_name || currentUser.email || '';
             document.getElementById('booking-request-status').classList.add('hidden');
 
             // Populate summary
             document.getElementById('booking-item-summary').innerHTML = `
                 <img src="${escapeHTML(safeImageUrl(item.image, item.category))}" alt="${escapeHTML(item.name)}" class="w-full sm:w-28 h-28 object-cover rounded-xl border border-slate-200 shrink-0">
-                <div class="space-y-1 flex-1">
-                    <div class="flex items-center justify-between gap-2">
+                <div class="min-w-0 space-y-1 flex-1">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
                         <span class="text-xs font-bold text-brand-600 uppercase">${escapeHTML(item.category)}</span>
-                        <span class="text-xs font-bold text-amber-600">${item.rating.toFixed(1)} ★ (${item.reviewCount})</span>
+                        <span class="flex items-center gap-2">
+                            ${item.rental.quantity > 1 ? `<span class="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-700"><span id="booking-units-free">${item.rental.quantity}</span> <span>units available</span></span>` : ''}
+                            <span class="text-xs font-bold text-amber-600">${item.rating.toFixed(1)} ★ (${item.reviewCount})</span>
+                        </span>
                     </div>
                     <h4 class="font-bold text-slate-900 text-base leading-snug">${escapeHTML(item.name)}</h4>
+                    ${bookingSpecificationsHTML(item)}
                     <p class="text-xs text-slate-500">${escapeHTML(item.description)}</p>
                     <div class="pt-1 flex flex-wrap items-center gap-3 text-xs text-slate-600">
                         <span class="font-semibold flex items-center gap-1"><i data-lucide="user-round" class="w-3.5 h-3.5 text-sky-600"></i> ${escapeHTML(item.owner)}</span>
@@ -2908,9 +2967,10 @@
             // Earliest pick-up is today, at 9:00 AM or the next full hour. The default length fits the owner's limits.
             const now = new Date();
             const today = toDateInputValue(now);
-            const startHour = Math.max(9, Math.min(now.getHours() + 1, 23));
             const { rateUnit, minDuration, maxDuration } = item.rental;
-            const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), startHour);
+            const start = now.getHours() >= 23 // too late today: tomorrow at 9:00 AM
+                ? new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 9)
+                : new Date(now.getFullYear(), now.getMonth(), now.getDate(), Math.max(9, now.getHours() + 1));
             const end = new Date(start);
             if (rateUnit === 'hour') {
                 end.setHours(end.getHours() + minDuration);
@@ -2923,8 +2983,8 @@
             const startInput = document.getElementById('booking-start-date');
             const endInput = document.getElementById('booking-end-date');
             startInput.min = today;
-            startInput.value = today;
-            endInput.min = today;
+            startInput.value = toDateInputValue(start);
+            endInput.min = startInput.value;
             endInput.value = toDateInputValue(end);
             document.getElementById('booking-start-time').value = timeValue(start);
             document.getElementById('booking-end-time').value = timeValue(end);
@@ -2934,10 +2994,10 @@
             const notes = [];
             if (minDuration > 1 || maxDuration) notes.push(`Rental length: ${window.rentHubRental.termEntries(item.rental).find(entry => entry.label === 'Rental Duration').value}.`);
             if (rateUnit !== 'day') notes.push(`Priced per ${rateUnit}: part of ${rateUnit === 'hour' ? 'an hour' : `a ${rateUnit}`} counts as a full ${rateUnit}${rateUnit === 'month' ? ' (30 days)' : ''}.`);
-            if (item.rental.requirements.length) notes.push(`The owner asks for: ${item.rental.requirements.join(', ')}.`);
             const note = document.getElementById('booking-duration-note');
             note.textContent = notes.join(' ');
             note.classList.toggle('hidden', !notes.length);
+            prepareBookingOptions(item);
 
             // Populate reviews
             const reviewsList = document.getElementById('booking-reviews-list');
@@ -2961,6 +3021,99 @@
             modal.classList.remove('hidden');
             modal.classList.add('flex');
             lucide.createIcons({ root: modal });
+        }
+
+        const bookingOptionsOf = item => window.rentHubRental.bookingOptions(item.rental);
+
+        // The owner's specifications as badges. Fees and driving limits have their own place in the form.
+        function bookingSpecificationsHTML(item) {
+            const shownElsewhere = ['setup_fee_php', 'operator_fee_php', 'cleaning_fee_php', 'number_coding_day', 'daily_mileage_limit_km'];
+            const entries = window.rentHubRental.specificationEntries(item.category, item.rental.specifications, formatPrice)
+                .filter(entry => !shownElsewhere.includes(entry.key));
+            if (!entries.length) return '';
+            return `<ul class="flex flex-wrap gap-1.5 py-1" aria-label="Specifications">${entries.map(({ label, value }) => `
+                <li class="max-w-full break-words rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-600"><span>${escapeHTML(label)}</span>: <span class="font-semibold text-slate-900">${escapeHTML(value)}</span></li>`).join('')}</ul>`;
+        }
+
+        // Shows or hides one booking field. A hidden field is disabled, so it is never required.
+        function showBookingField(name, shown) {
+            const field = document.querySelector(`[data-booking-field="${name}"]`);
+            field.classList.toggle('hidden', !shown);
+            field.querySelector('input, select').disabled = !shown;
+        }
+
+        // Parking has no guests; every other space asks how many people are coming.
+        const asksForGuests = item => item.category === 'Property Rentals & Spaces' && item.rental.specifications.space_type !== 'Parking Space';
+
+        // Fields that depend on this listing: quantity, guests, driver, add-ons, driving limits and the owner's requirements.
+        function prepareBookingOptions(item) {
+            const options = bookingOptionsOf(item);
+            const { rental } = item;
+            showBookingField('quantity', rental.quantity > 1);
+            document.getElementById('booking-quantity').max = rental.quantity;
+            if (rental.quantity > 1) loadFreeUnits(item);
+            showBookingField('guests', asksForGuests(item));
+            showBookingField('driver', options.choosesDriver);
+
+            const limits = [];
+            if (options.codingDay) limits.push(`<span>Number Coding Day</span>: <span class="font-semibold">${escapeHTML(options.codingDay)}</span>`);
+            if (options.mileageLimitKm) limits.push(`<span>Daily Mileage Limit (km)</span>: <span class="font-semibold">${escapeHTML(options.mileageLimitKm)}</span>`);
+            const notice = document.getElementById('booking-vehicle-notice');
+            notice.innerHTML = limits.join(' &bull; ');
+            notice.classList.toggle('hidden', !limits.length);
+
+            const optional = options.addOns.filter(addOn => !addOn.included);
+            document.getElementById('booking-add-ons').classList.toggle('hidden', !optional.length);
+            document.getElementById('booking-add-ons-list').innerHTML = optional.map(({ key, question, feePHP }) => `
+                <label class="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-700">
+                    <input type="checkbox" name="booking-add-on" value="${key}" onchange="recalculateBookingCost()" class="h-4 w-4 shrink-0 accent-brand-600">
+                    <span><span>${escapeHTML(question)}</span> <span class="font-semibold">(+${formatPrice(feePHP)})</span></span>
+                </label>`).join('');
+
+            const agreement = document.getElementById('booking-agreement');
+            agreement.classList.toggle('hidden', !rental.requirements.length);
+            agreement.classList.toggle('flex', Boolean(rental.requirements.length));
+            document.getElementById('booking-agreement-list').innerHTML = rental.requirements.map(requirement => `<span>${escapeHTML(requirement)}</span>`).join(', ');
+        }
+
+        // Other renters may already have some of the units.
+        async function loadFreeUnits(item) {
+            const { data, error } = await window.rentHubSupabase.rpc('get_free_units', { p_listing_id: item.backendListingId });
+            if (error) return console.warn('Free units unavailable:', error.message);
+            const badge = document.getElementById('booking-units-free');
+            if (activeBookingItemId !== item.id || !badge || !Number.isInteger(data)) return;
+            badge.textContent = data;
+            document.getElementById('booking-quantity').max = Math.max(1, data);
+            recalculateBookingCost();
+        }
+
+        // What is wrong with the dates, quantity or guests; '' when they are fine.
+        function bookingProblem(item, units) {
+            const value = id => document.getElementById(id).value;
+            const [startDate, pickupTime, endDate, returnTime] = ['booking-start-date', 'booking-start-time', 'booking-end-date', 'booking-end-time'].map(value);
+            if (!startDate || !endDate) return 'Choose a pick-up date and a return date.';
+            if (endDate < startDate) return 'The return date cannot be before the pick-up date.';
+            if (!pickupTime || !returnTime) return 'Choose a pick-up time and a return time.';
+            if (startDate === endDate && returnTime <= pickupTime) return 'For a same-day rental, the return time must be after the pick-up time.';
+            const now = new Date();
+            const today = toDateInputValue(now);
+            const nowTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+            if (startDate < today) return 'The pick-up date has already passed. Choose a later date.';
+            if (startDate === today && pickupTime < nowTime) return 'That pick-up time has already passed today. Choose a later time.';
+            const durationProblem = window.rentHubRental.durationProblem(item.rental, units);
+            if (durationProblem) return durationProblem;
+
+            const quantity = Number(value('booking-quantity'));
+            const free = Number(document.getElementById('booking-quantity').max);
+            if (item.rental.quantity > 1 && (!Number.isInteger(quantity) || quantity < 1 || quantity > free)) return `Choose a quantity from 1 to ${free}.`;
+            const guestsText = value('booking-guests');
+            if (asksForGuests(item) && guestsText) {
+                const guests = Number(guestsText);
+                if (!Number.isInteger(guests) || guests < 1) return 'Enter the number of guests as a whole number.';
+                const { maxCapacityPax } = bookingOptionsOf(item);
+                if (maxCapacityPax && guests > maxCapacityPax * quantity) return `This space fits up to ${maxCapacityPax * quantity} guests.`;
+            }
+            return '';
         }
 
         // "09:00:00" -> "9:00 AM"; empty for bookings made before times existed.
@@ -3010,6 +3163,8 @@
             return `${date.getFullYear()}-${month}-${day}`;
         }
 
+        let bookingIsSending = false;
+
         function recalculateBookingCost() {
             const item = rentalItems.find(i => i.id === activeBookingItemId);
             if (!item) return;
@@ -3032,25 +3187,39 @@
                 ? window.rentHubRental.billedUnits(rateUnit, startVal, document.getElementById('booking-start-time').value, endVal, document.getElementById('booking-end-time').value)
                 : 1;
 
-            const subtotalPHP = item.pricePHP * units;
+            const handover = document.getElementById('booking-handover').value;
+            showBookingField('delivery-address', window.rentHubRental.needsDeliveryAddress(handover));
+            showBookingField('meetup-location', window.rentHubRental.needsMeetupLocation(handover));
+
+            const quantity = Math.max(1, Math.floor(Number(document.getElementById('booking-quantity').value)) || 1);
             const feePct = Number.isFinite(item.serviceFeePct) ? item.serviceFeePct : 5;
-            const serviceFeePHP = subtotalPHP * feePct / 100;
-            const depositPHP = item.depositPHP;
-            const deliveryFeePHP = window.rentHubRental.deliveryFeeFor(item.rental, document.getElementById('booking-handover').value);
-            const totalPHP = subtotalPHP + serviceFeePHP + deliveryFeePHP + depositPHP;
+            const addOnKeys = [...document.querySelectorAll('input[name="booking-add-on"]:checked')].map(box => box.value);
+            const price = window.rentHubRental.bookingPrice({ ...item, serviceFeePct: feePct }, { units, quantity, handover, addOnKeys });
 
-            document.getElementById('cost-rate-label').textContent = `${formatPrice(item.pricePHP)}${rateSuffix(item)} × ${window.rentHubRental.countUnits(units, rateUnit)}`;
+            document.getElementById('cost-rate-label').textContent = `${formatPrice(item.pricePHP)}${rateSuffix(item)} × ${window.rentHubRental.countUnits(units, rateUnit)}${item.rental.quantity > 1 ? ` × ${quantity} qty` : ''}`;
+            const addOnRows = document.getElementById('cost-add-ons');
+            addOnRows.classList.toggle('hidden', !price.addOns.length);
+            addOnRows.innerHTML = price.addOns.map(({ label, feePHP }) => `
+                <div class="flex justify-between text-slate-600"><span>${escapeHTML(label)}</span><span class="font-semibold text-slate-900">${formatPrice(feePHP)}</span></div>`).join('');
             const deliveryRow = document.getElementById('cost-delivery-row');
-            deliveryRow.classList.toggle('hidden', !deliveryFeePHP);
-            deliveryRow.classList.toggle('flex', Boolean(deliveryFeePHP));
-            document.getElementById('cost-delivery').textContent = formatPrice(deliveryFeePHP);
-            document.getElementById('cost-subtotal').textContent = formatPrice(subtotalPHP);
+            deliveryRow.classList.toggle('hidden', handover !== 'Delivery');
+            deliveryRow.classList.toggle('flex', handover === 'Delivery');
+            document.getElementById('cost-delivery').textContent = formatPrice(price.deliveryFee);
+            document.getElementById('cost-subtotal').textContent = formatPrice(price.subtotal);
             document.getElementById('cost-service-fee-label').textContent = `Platform Service & Protection Fee (${formatPercent(feePct)})`;
-            document.getElementById('cost-service-fee').textContent = formatPrice(serviceFeePHP);
-            document.getElementById('cost-deposit').textContent = formatPrice(depositPHP);
-            document.getElementById('cost-total').textContent = formatPrice(totalPHP);
+            document.getElementById('cost-service-fee').textContent = formatPrice(price.serviceFee);
+            document.getElementById('cost-deposit').textContent = formatPrice(price.deposit);
+            document.getElementById('cost-total').textContent = formatPrice(price.total);
 
-            return { units, totalPHP };
+            // The request can be sent once nothing is wrong and the owner's requirements are agreed to.
+            const problem = bookingProblem(item, units);
+            const problemBox = document.getElementById('booking-problem');
+            if (problemBox.textContent !== problem) problemBox.textContent = problem;
+            problemBox.classList.toggle('hidden', !problem);
+            const agreed = !item.rental.requirements.length || document.getElementById('booking-agree').checked;
+            document.getElementById('confirm-booking-btn').disabled = bookingIsSending || Boolean(problem) || !agreed;
+
+            return { problem, agreed, quantity, handover, addOnKeys: price.addOns.map(({ key }) => key), totalPHP: price.total };
         }
 
         function formatPercent(value) {
@@ -3064,46 +3233,25 @@
             const item = rentalItems.find(i => i.id === activeBookingItemId);
             if (!item || !item.backendListingId) return;
 
-            const startDate = document.getElementById('booking-start-date').value;
-            const endDate = document.getElementById('booking-end-date').value;
-            if (!startDate || !endDate || endDate < startDate) {
-                const statusMessage = document.getElementById('booking-request-status');
-                statusMessage.textContent = 'The return date cannot be before the pick-up date.';
-                statusMessage.className = 'rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900';
-                return;
-            }
-            const pickupTime = document.getElementById('booking-start-time').value;
-            const returnTime = document.getElementById('booking-end-time').value;
-            if (!pickupTime || !returnTime) {
-                const statusMessage = document.getElementById('booking-request-status');
-                statusMessage.textContent = 'Choose a pick-up time and a return time.';
-                statusMessage.className = 'rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900';
-                return;
-            }
-            if (startDate === endDate && returnTime <= pickupTime) {
-                const statusMessage = document.getElementById('booking-request-status');
-                statusMessage.textContent = 'For a same-day rental, the return time must be after the pick-up time.';
-                statusMessage.className = 'rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900';
-                return;
-            }
-            const now = new Date();
-            const nowTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-            if (startDate === toDateInputValue(now) && pickupTime < nowTime) {
-                const statusMessage = document.getElementById('booking-request-status');
-                statusMessage.textContent = 'That pick-up time has already passed today. Choose a later time.';
-                statusMessage.className = 'rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900';
-                return;
-            }
-            const handover = document.getElementById('booking-handover').value;
-            const { units } = recalculateBookingCost();
             const submitButton = document.getElementById('confirm-booking-btn');
             const statusMessage = document.getElementById('booking-request-status');
-            const durationProblem = window.rentHubRental.durationProblem(item.rental, units);
-            if (durationProblem) {
-                statusMessage.textContent = durationProblem;
+            const { problem, agreed, quantity, handover, addOnKeys, totalPHP } = recalculateBookingCost();
+            if (bookingIsSending || problem || !agreed) return; // the form shows what is missing
+            // Fields that do not apply to this listing are disabled, and are sent empty.
+            const answer = id => {
+                const field = document.getElementById(id);
+                return field.disabled ? '' : field.value.trim();
+            };
+            const startDate = answer('booking-start-date');
+            const endDate = answer('booking-end-date');
+            if (window.rentHubRental.needsDeliveryAddress(handover) && !answer('booking-delivery-address')) {
+                statusMessage.textContent = 'Enter the delivery address.';
                 statusMessage.className = 'rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900';
+                document.getElementById('booking-delivery-address').focus();
                 return;
             }
+            statusMessage.classList.add('hidden');
+            bookingIsSending = true;
             submitButton.disabled = true;
             submitButton.querySelector('span').textContent = 'Sending request…';
 
@@ -3128,11 +3276,23 @@
                         owner_id: item.ownerId,
                         start_date: startDate,
                         end_date: endDate,
-                        pickup_time: pickupTime,
-                        return_time: returnTime,
+                        pickup_time: answer('booking-start-time'),
+                        return_time: answer('booking-end-time'),
                         handover,
+                        quantity,
+                        delivery_address: answer('booking-delivery-address'),
+                        meetup_location: answer('booking-meetup-location'),
+                        driver_preference: answer('booking-driver') || null,
+                        guests: Number(answer('booking-guests')) || null,
+                        selected_add_ons: addOnKeys,
+                        renter_note: answer('booking-note'),
+                        agreed_requirements: item.rental.requirements,
+                        total_php: totalPHP, // the database works out the total itself and refuses a different one
                         status: 'pending'
                     });
+                if (window.rentHubRental.isMissingBookingColumns(error)) {
+                    throw new Error('Run the latest supabase-schema.sql in Supabase to turn on the new booking options.');
+                }
                 if (error) throw error;
                 window.rentHubNotifications.sendEmails();
 
@@ -3150,9 +3310,11 @@
             } catch (error) {
                 statusMessage.textContent = `Unable to send the rental request: ${error.message}`;
                 statusMessage.className = 'rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900';
+                if (item.rental.quantity > 1) loadFreeUnits(item);
             } finally {
-                submitButton.disabled = false;
+                bookingIsSending = false;
                 submitButton.querySelector('span').textContent = 'Send rental request';
+                recalculateBookingCost();
             }
         }
 
@@ -3200,11 +3362,7 @@
         }
 
         async function loadOwnerRequests() {
-            const { data, error } = await window.rentHubSupabase
-                .from('booking_requests')
-                .select('id, listing_id, renter_id, start_date, end_date, pickup_time, return_time, days, total_php, handover, status, completion_requested_at, completed_at, created_at, listing:listings!booking_requests_listing_id_fkey(name), renter:profiles!booking_requests_renter_id_fkey(display_name)')
-                .eq('owner_id', currentUser.id)
-                .order('created_at', { ascending: false });
+            const { data, error } = await loadBookingRows('owner_id', 'id, listing_id, renter_id, start_date, end_date, pickup_time, return_time, days, total_php, handover, status, completion_requested_at, completed_at, created_at, listing:listings!booking_requests_listing_id_fkey(name), renter:profiles!booking_requests_renter_id_fkey(display_name)');
             if (error) throw error;
 
             const changesByBooking = await loadLatestChangeRequests('owner_id');
@@ -3270,7 +3428,7 @@
                             <span class="rounded-full px-3 py-1 text-xs font-bold ${awaitingReturn ? 'text-brand-700 bg-brand-100' : statusClass}">${statusText}</span>
                         </div>
                         <div class="mt-3">${bookingScheduleHTML(request.start_date, request.pickup_time, request.end_date, request.return_time, request.days, request.total_php)}</div>
-                        <p class="mt-3 text-xs text-slate-600">Handover: ${escapeHTML(request.handover)}</p>
+                        <div class="mt-3">${bookingChoicesHTML(request)}</div>
                         ${change?.status === 'pending' ? `
                             <div class="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm">
                                 <p class="font-bold text-amber-900">${change.kind === 'cancel' ? 'The renter asks to cancel this rental' : 'The renter asks to change the dates'}</p>
@@ -3633,8 +3791,8 @@
                     <h4 class="font-bold text-slate-900 text-sm leading-snug">${escapeHTML(b.itemName)}</h4>
                     <p class="text-xs text-slate-500">Provider: <span class="font-semibold text-slate-700">${escapeHTML(b.owner)}</span></p>
                     ${bookingScheduleHTML(b.startDate, b.pickupTime, b.endDate, b.returnTime, b.days, b.totalPHP)}
-                    <div class="flex items-center justify-between pt-1">
-                        <span class="text-[11px] text-slate-500">${escapeHTML(b.handover)}</span>
+                    ${bookingChoicesHTML(b.choices)}
+                    <div class="flex items-center justify-end">
                         ${b.status === 'pending' ? `
                             <button onclick="cancelBooking('${escapeHTML(b.bookingId)}')" class="min-h-11 rounded-lg border border-rose-200 bg-rose-50 px-3 text-xs font-semibold text-rose-600 hover:bg-rose-100 hover:text-rose-700">
                                 Cancel request

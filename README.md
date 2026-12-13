@@ -37,7 +37,9 @@ as one JSON object in `listings.specifications`. To add a field, add it to `SPEC
 
 A booking is charged by rate unit (a started hour, week or 30-day month counts as a whole one), plus the service fee, the deposit
 and the delivery fee when the renter chooses delivery. `price_booking` in `supabase-schema.sql` has the final say on the total.
-Each request takes one unit of the listing's quantity.
+The rate and the deposit are multiplied by the quantity the renter books; setup, operator and cleaning fees are added once.
+Each request takes that many units of the listing until it is declined, cancelled or returned. `bookingOptions` and `bookingPrice`
+in `renthub-rental.js` decide what the booking form asks and shows. The renter's choices are saved in `booking_requests`.
 
 ## Continue with Google
 
