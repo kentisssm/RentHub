@@ -1044,7 +1044,11 @@
                                 <option value="With Driver">With Driver</option>
                             </select>
                         </div>
-                        <div>
+                        <div data-booking-field="check-in" class="hidden">
+                            <label for="booking-check-in" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Check-in Method</label>
+                            <input type="text" id="booking-check-in" readonly class="w-full min-w-0 px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-sm text-slate-600">
+                        </div>
+                        <div data-booking-field="handover">
                             <label for="booking-handover" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Handover Method</label>
                             <select id="booking-handover" required onchange="recalculateBookingCost()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-500 outline-none bg-white">
                                 <!-- Filled with what the owner offers -->
@@ -1164,7 +1168,7 @@
 
             <form id="list-item-form" onsubmit="handleNewListing(event)" class="p-6 overflow-y-auto space-y-4">
                 <div>
-                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Item or Equipment Name *</label>
+                    <label for="new-item-name" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Item or Equipment Name *</label>
                     <input type="text" id="new-item-name" required maxlength="120" placeholder="e.g., Canon EOS R50 Mirrorless Kit or Bosch Impact Drill" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-500 outline-none">
                 </div>
 
@@ -3043,7 +3047,7 @@
         }
 
         // Parking has no guests; every other space asks how many people are coming.
-        const asksForGuests = item => item.category === 'Property Rentals & Spaces' && item.rental.specifications.space_type !== 'Parking Space';
+        const asksForGuests = item => window.rentHubRental.isProperty(item.category) && item.rental.specifications.space_type !== 'Parking Space';
 
         // Fields that depend on this listing: quantity, guests, driver, add-ons, driving limits and the owner's requirements.
         function prepareBookingOptions(item) {
@@ -3054,6 +3058,17 @@
             if (rental.quantity > 1) loadFreeUnits(item);
             showBookingField('guests', asksForGuests(item));
             showBookingField('driver', options.choosesDriver);
+
+            // Properties have a check-in and a check-out, and only the owner's access method.
+            const property = window.rentHubRental.isProperty(item.category);
+            const [start, end] = property ? ['Check-in', 'Check-out'] : ['Pick-up', 'Return'];
+            for (const [side, word] of [['start', start], ['end', end]]) {
+                document.querySelector(`label[for="booking-${side}-date"]`).textContent = `${word} Date & Time`;
+                document.getElementById(`booking-${side}-time`).setAttribute('aria-label', `${word} time`);
+            }
+            showBookingField('handover', !property);
+            showBookingField('check-in', property);
+            document.getElementById('booking-check-in').value = property ? document.getElementById('booking-handover').value : '';
 
             const limits = [];
             if (options.codingDay) limits.push(`<span>Number Coding Day</span>: <span class="font-semibold">${escapeHTML(options.codingDay)}</span>`);
@@ -3089,6 +3104,13 @@
 
         // What is wrong with the dates, quantity or guests; '' when they are fine.
         function bookingProblem(item, units) {
+            const problem = findBookingProblem(item, units);
+            return window.rentHubRental.isProperty(item.category)
+                ? problem.replace(/pick-up/g, 'check-in').replace(/return/g, 'check-out')
+                : problem;
+        }
+
+        function findBookingProblem(item, units) {
             const value = id => document.getElementById(id).value;
             const [startDate, pickupTime, endDate, returnTime] = ['booking-start-date', 'booking-start-time', 'booking-end-date', 'booking-end-time'].map(value);
             if (!startDate || !endDate) return 'Choose a pick-up date and a return date.';
@@ -3131,16 +3153,17 @@
             return timeText ? `${dateText} · ${timeText}` : dateText;
         }
 
-        function bookingScheduleHTML(startDate, pickupTime, endDate, returnTime, days, total) {
+        function bookingScheduleHTML(startDate, pickupTime, endDate, returnTime, days, total, handover) {
+            const property = window.rentHubRental.isCheckIn(handover);
             return `
                 <div class="flex items-start justify-between gap-3 rounded-xl border border-slate-200/80 bg-white p-3 text-xs">
                     <dl class="min-w-0 space-y-1.5">
                         <div>
-                            <dt class="text-slate-400">Pick-up</dt>
+                            <dt class="text-slate-400">${property ? 'Check-in' : 'Pick-up'}</dt>
                             <dd class="font-semibold text-slate-800">${escapeHTML(formatBookingMoment(startDate, pickupTime))}</dd>
                         </div>
                         <div>
-                            <dt class="text-slate-400">Return</dt>
+                            <dt class="text-slate-400">${property ? 'Check-out' : 'Return'}</dt>
                             <dd class="font-semibold text-slate-800">${escapeHTML(formatBookingMoment(endDate, returnTime))}</dd>
                         </div>
                     </dl>
@@ -3427,7 +3450,7 @@
                             </div>
                             <span class="rounded-full px-3 py-1 text-xs font-bold ${awaitingReturn ? 'text-brand-700 bg-brand-100' : statusClass}">${statusText}</span>
                         </div>
-                        <div class="mt-3">${bookingScheduleHTML(request.start_date, request.pickup_time, request.end_date, request.return_time, request.days, request.total_php)}</div>
+                        <div class="mt-3">${bookingScheduleHTML(request.start_date, request.pickup_time, request.end_date, request.return_time, request.days, request.total_php, request.handover)}</div>
                         <div class="mt-3">${bookingChoicesHTML(request)}</div>
                         ${change?.status === 'pending' ? `
                             <div class="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm">
@@ -3790,7 +3813,7 @@
                     </div>
                     <h4 class="font-bold text-slate-900 text-sm leading-snug">${escapeHTML(b.itemName)}</h4>
                     <p class="text-xs text-slate-500">Provider: <span class="font-semibold text-slate-700">${escapeHTML(b.owner)}</span></p>
-                    ${bookingScheduleHTML(b.startDate, b.pickupTime, b.endDate, b.returnTime, b.days, b.totalPHP)}
+                    ${bookingScheduleHTML(b.startDate, b.pickupTime, b.endDate, b.returnTime, b.days, b.totalPHP, b.choices.handover)}
                     ${bookingChoicesHTML(b.choices)}
                     <div class="flex items-center justify-end">
                         ${b.status === 'pending' ? `

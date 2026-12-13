@@ -42,6 +42,15 @@
     const countUnits = (count, key) => `${count} ${count === 1 ? unitOf(key).one : unitOf(key).many}`;
 
     const HANDOVERS = { pickup: 'Pickup Only', delivery: 'Delivery Available', meetup: 'Meet-up' };
+    // Properties can't be picked up or delivered. They have a check-in method, and one listing is one property.
+    const PROPERTY = 'Property Rentals & Spaces';
+    const CHECK_INS = {
+        in_person: 'In-Person Key Handover',
+        self_checkin: 'Self Check-in (Lockbox / Smart Lock)',
+        caretaker: 'Caretaker / Receptionist Check-in'
+    };
+    const isProperty = category => categoryName(category) === PROPERTY;
+    const isCheckIn = handover => Object.values(CHECK_INS).includes(handover); // a booking's handover
     const REQUIREMENTS = ['2 Valid IDs Required', 'Signed Rental Agreement', 'Proof of Billing', 'Security Deposit Required'];
 
     const text = (key, label, example) => ({ key, label, type: 'text', example });
@@ -129,20 +138,22 @@
     const isMissingColumns = error => Boolean(error) && ['42703', 'PGRST204'].includes(error.code) && COLUMN_PATTERN.test(error.message || '');
     const withoutColumns = columns => columns.replace(`, ${COLUMNS}`, '');
     function explainError(message) {
-        const outdated = (COLUMN_PATTERN.test(message) && /column|schema cache/i.test(message)) || /listings_category_check/.test(message);
+        const outdated = (COLUMN_PATTERN.test(message) && /column|schema cache/i.test(message)) || /listings_(category|rental_terms)_check/.test(message);
         return outdated ? `${message} Run the latest supabase-schema.sql in Supabase to turn on the new categories and rental details.` : message;
     }
 
     // A listing row -> the same shape everywhere, with safe defaults for listings made before these fields.
     function fromListing(listing) {
         const specifications = listing.specifications;
+        const property = isProperty(listing.category);
+        const handovers = property ? CHECK_INS : HANDOVERS;
         return {
             rateUnit: UNITS[listing.rate_unit] ? listing.rate_unit : 'day',
-            quantity: Math.max(1, Number(listing.quantity) || 1),
+            quantity: property ? 1 : Math.max(1, Number(listing.quantity) || 1),
             minDuration: Math.max(1, Number(listing.min_duration) || 1),
             maxDuration: Number(listing.max_duration) || null,
-            handoverOption: HANDOVERS[listing.handover_option] ? listing.handover_option : null,
-            deliveryFeePHP: Number(listing.delivery_fee_php) || 0,
+            handoverOption: handovers[listing.handover_option] ? listing.handover_option : property ? 'in_person' : null,
+            deliveryFeePHP: property ? 0 : Number(listing.delivery_fee_php) || 0,
             requirements: (listing.renter_requirements || []).filter(item => REQUIREMENTS.includes(item)),
             specifications: specifications && typeof specifications === 'object' && !Array.isArray(specifications) ? specifications : {}
         };
@@ -170,11 +181,14 @@
 
     // [{ label, value }] for the rental terms every listing has.
     function termEntries(rental, formatMoney = pesos) {
-        const entries = [
-            { label: 'Quantity Available', value: String(rental.quantity) },
-            { label: 'Rental Duration', value: durationText(rental) }
-        ];
-        if (rental.handoverOption) {
+        const checkIn = CHECK_INS[rental.handoverOption];
+        const entries = [{ label: 'Rental Duration', value: durationText(rental) }];
+        if (checkIn) {
+            entries.push({ label: 'Check-in / Access Method', value: checkIn });
+        } else {
+            entries.unshift({ label: 'Quantity Available', value: String(rental.quantity) });
+        }
+        if (rental.handoverOption && !checkIn) {
             const deliveryFee = rental.handoverOption !== 'delivery' ? ''
                 : rental.deliveryFeePHP > 0 ? ` (${formatMoney(rental.deliveryFeePHP)} delivery fee)` : ' (free delivery)';
             entries.push({ label: 'Handover / Delivery', value: `${HANDOVERS[rental.handoverOption]}${deliveryFee}` });
@@ -205,6 +219,7 @@
 
     // What the renter can choose when booking. Listings made before handover options keep the two old choices.
     function bookingHandovers(rental) {
+        if (CHECK_INS[rental.handoverOption]) return [CHECK_INS[rental.handoverOption]];
         if (rental.handoverOption === 'pickup') return ['Pickup'];
         if (rental.handoverOption === 'meetup') return ['Meet-up'];
         if (rental.handoverOption === 'delivery') return ['Pickup', 'Delivery'];
@@ -259,7 +274,7 @@
         const addOns = (booking.selected_add_ons || []).map(key => ADD_ONS[key]?.label || key);
         return [
             { label: 'Quantity', value: booking.quantity > 1 ? String(booking.quantity) : '' },
-            { label: 'Handover', value: booking.handover },
+            { label: isCheckIn(booking.handover) ? 'Check-in Method' : 'Handover', value: booking.handover },
             { label: 'Delivery Address', value: booking.delivery_address },
             { label: 'Preferred Meet-up Location', value: booking.meetup_location },
             { label: 'Driver Preference', value: booking.driver_preference },
@@ -279,6 +294,11 @@
             <input type="checkbox" id="${id}" name="${name}" value="${escapeHTML(value)}" class="h-4 w-4 shrink-0 accent-brand-600"><span>${escapeHTML(label)}</span>
         </label>`;
 
+    const PROPERTY_WORDING = {
+        name: { label: 'Property or Space Title *', placeholder: 'e.g., 2-Bedroom Modern House in Bulacan' },
+        location: { label: 'Property / Venue Address *', placeholder: 'e.g., Poblacion, Pulilan, Bulacan' }
+    };
+
     class RentalFields {
         // form has empty elements marked data-rental="terms", "handover", "requirements" and "specifications".
         constructor(form, { prefix, category, rateUnit, deposit }) {
@@ -291,18 +311,49 @@
             category.innerHTML = CATEGORIES.map(({ name }) => `<option value="${escapeHTML(name)}">${escapeHTML(name)}</option>`).join('');
             rateUnit.innerHTML = Object.entries(UNITS).map(([key, unit]) => `<option value="${key}">${unit.label}</option>`).join('');
             this.renderUniversalFields();
+            // The wording for items; properties use PROPERTY_WORDING instead.
+            this.itemWording = Object.fromEntries(Object.keys(PROPERTY_WORDING).map(key => [key, {
+                label: this.label(key).textContent, placeholder: this.input(key).getAttribute('placeholder') || ''
+            }]));
             this.reset();
-            category.addEventListener('change', () => this.renderSpecifications()); // a new category starts empty
+            category.addEventListener('change', () => {
+                this.updateCategory();
+                this.renderSpecifications(); // a new category starts empty
+            });
             rateUnit.addEventListener('change', () => this.updateUnit());
             this.input('handover').addEventListener('change', () => this.updateDeliveryFee());
             this.slot('specifications').addEventListener('change', () => this.updateConditionalFields());
+        }
+
+        label(key) {
+            return document.querySelector(`label[for="${this.prefix}-${key}"]`);
+        }
+
+        // Properties and items ask for a different name, address and handover; properties have no quantity.
+        updateCategory() {
+            const property = isProperty(this.category.value);
+            for (const [key, wording] of Object.entries(property ? PROPERTY_WORDING : this.itemWording)) {
+                this.label(key).textContent = wording.label;
+                this.input(key).placeholder = wording.placeholder;
+            }
+            const handovers = property ? CHECK_INS : HANDOVERS;
+            const handover = this.input('handover');
+            if (!handovers[handover.value]) {
+                handover.innerHTML = Object.entries(handovers).map(([key, label]) => `<option value="${key}">${label}</option>`).join('');
+            }
+            this.label('handover').textContent = property ? 'Check-in / Access Method *' : 'Handover / Delivery Option *';
+            const terms = this.slot('terms');
+            if (property) this.input('quantity').value = 1;
+            for (const element of terms.querySelectorAll('[data-rental-items-only]')) element.classList.toggle('hidden', property);
+            terms.firstElementChild.classList.toggle('sm:grid-cols-3', !property);
+            this.updateDeliveryFee();
         }
 
         renderUniversalFields() {
             const id = key => `${this.prefix}-${key}`;
             this.slot('terms').innerHTML = `
                 <div class="grid grid-cols-2 items-end gap-4 sm:grid-cols-3">
-                    <div class="col-span-2 sm:col-span-1">
+                    <div data-rental-items-only class="col-span-2 sm:col-span-1">
                         <label for="${id('quantity')}" class="${LABEL}">Quantity Available *</label>
                         <input type="number" id="${id('quantity')}" required min="1" max="9999" step="1" value="1" inputmode="numeric" class="${INPUT}">
                     </div>
@@ -315,13 +366,13 @@
                         <input type="number" id="${id('max-duration')}" min="1" max="9999" step="1" inputmode="numeric" placeholder="No limit" class="${INPUT}">
                     </div>
                 </div>
-                <p class="${HINT}">The rental rate and the security deposit are for one item. Renters can book several.</p>`;
+                <p data-rental-items-only class="${HINT}">The rental rate and the security deposit are for one item. Renters can book several.</p>`;
             this.slot('handover').innerHTML = `
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
                         <label for="${id('handover')}" class="${LABEL}">Handover / Delivery Option *</label>
                         <select id="${id('handover')}" required class="${INPUT}">
-                            ${Object.entries(HANDOVERS).map(([key, label]) => `<option value="${key}">${label}</option>`).join('')}
+                            <!-- Filled by updateCategory -->
                         </select>
                     </div>
                     <div data-rental-delivery class="hidden">
@@ -419,17 +470,18 @@
         }
 
         reset() {
-            this.load({ category: CATEGORIES[0].name, handover_option: 'pickup' });
+            this.load({ category: CATEGORIES[0].name });
         }
 
         load(listing) {
             const rental = fromListing(listing);
             this.category.value = categoryName(listing.category);
+            this.updateCategory();
             this.rateUnit.value = rental.rateUnit;
             this.input('quantity').value = rental.quantity;
             this.input('min-duration').value = rental.minDuration > 1 ? rental.minDuration : '';
             this.input('max-duration').value = rental.maxDuration ?? '';
-            this.input('handover').value = rental.handoverOption || 'pickup';
+            this.input('handover').value = rental.handoverOption || 'pickup'; // older items have none
             this.updateDeliveryFee();
             if (rental.handoverOption === 'delivery') this.input('delivery-fee').value = rental.deliveryFeePHP;
             REQUIREMENTS.forEach((label, index) => { this.input(`requirement-${index}`).checked = rental.requirements.includes(label); });
@@ -509,6 +561,7 @@
     }
 
     window.rentHubRental = {
+        isProperty, isCheckIn,
         CATEGORIES, COLUMNS, SPECIFICATIONS, RentalFields, categoryName, unitOf, countUnits, fromListing, specificationEntries, termEntries,
         billedUnits, durationProblem, bookingHandovers, needsDeliveryAddress, needsMeetupLocation, bookingOptions, bookingPrice,
         BOOKING_COLUMNS, isMissingBookingColumns, bookingEntries, isMissingColumns, withoutColumns, explainError

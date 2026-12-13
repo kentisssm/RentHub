@@ -538,7 +538,27 @@
         'The pick-up date has already passed. Choose a later date.': 'Lumipas na ang petsa ng pickup. Pumili ng mas huling petsa.',
         'That pick-up time has already passed today. Choose a later time.': 'Lumipas na ang oras ng pickup ngayong araw. Pumili ng mas huling oras.',
         'Enter the number of guests as a whole number.': 'Ilagay ang bilang ng bisita bilang buong numero.',
-        'Enter the delivery address.': 'Ilagay ang address ng delivery.'
+        'Enter the delivery address.': 'Ilagay ang address ng delivery.',
+        'Property or Space Title *': 'Pangalan ng Ari-arian o Espasyo *',
+        'e.g., 2-Bedroom Modern House in Bulacan': 'hal., Modernong Bahay na may 2 Kuwarto sa Bulacan',
+        'Property / Venue Address *': 'Address ng Ari-arian / Venue *',
+        'e.g., Poblacion, Pulilan, Bulacan': 'hal., Poblacion, Pulilan, Bulacan',
+        'Check-in / Access Method *': 'Paraan ng Check-in / Pagpasok *',
+        'Check-in / Access Method': 'Paraan ng Check-in / Pagpasok',
+        'Check-in Method': 'Paraan ng Check-in',
+        'In-Person Key Handover': 'Personal na Pag-abot ng Susi',
+        'Self Check-in (Lockbox / Smart Lock)': 'Sariling Check-in (Lockbox / Smart Lock)',
+        'Caretaker / Receptionist Check-in': 'Check-in sa Caretaker / Receptionist',
+        'Check-in Date & Time': 'Petsa at Oras ng Check-in',
+        'Check-out Date & Time': 'Petsa at Oras ng Check-out',
+        'Check-in': 'Check-in',
+        'Check-out': 'Check-out',
+        'Choose a check-in date and a check-out date.': 'Pumili ng petsa ng check-in at check-out.',
+        'The check-out date cannot be before the check-in date.': 'Hindi puwedeng mas maaga ang petsa ng check-out kaysa sa check-in.',
+        'Choose a check-in time and a check-out time.': 'Pumili ng oras ng check-in at check-out.',
+        'For a same-day rental, the check-out time must be after the check-in time.': 'Sa rentang isang araw lang, dapat mas huli ang oras ng check-out kaysa sa check-in.',
+        'The check-in date has already passed. Choose a later date.': 'Lumipas na ang petsa ng check-in. Pumili ng mas huling petsa.',
+        'That check-in time has already passed today. Choose a later time.': 'Lumipas na ang oras ng check-in ngayong araw. Pumili ng mas huling oras.'
     });
 
     const prefixes = {
@@ -1105,7 +1125,27 @@
         'The pick-up date has already passed. Choose a later date.': 'วันรับผ่านไปแล้ว เลือกวันอื่น',
         'That pick-up time has already passed today. Choose a later time.': 'เวลารับของวันนี้ผ่านไปแล้ว เลือกเวลาที่ช้ากว่านี้',
         'Enter the number of guests as a whole number.': 'กรอกจำนวนผู้เข้าพักเป็นจำนวนเต็ม',
-        'Enter the delivery address.': 'กรอกที่อยู่จัดส่ง'
+        'Enter the delivery address.': 'กรอกที่อยู่จัดส่ง',
+        'Property or Space Title *': 'ชื่อที่พักหรือพื้นที่ *',
+        'e.g., 2-Bedroom Modern House in Bulacan': 'เช่น บ้านโมเดิร์น 2 ห้องนอนในบูลาคัน',
+        'Property / Venue Address *': 'ที่อยู่ของที่พัก / สถานที่ *',
+        'e.g., Poblacion, Pulilan, Bulacan': 'เช่น Poblacion, Pulilan, Bulacan',
+        'Check-in / Access Method *': 'วิธีเช็คอิน / เข้าพื้นที่ *',
+        'Check-in / Access Method': 'วิธีเช็คอิน / เข้าพื้นที่',
+        'Check-in Method': 'วิธีเช็คอิน',
+        'In-Person Key Handover': 'รับกุญแจด้วยตนเอง',
+        'Self Check-in (Lockbox / Smart Lock)': 'เช็คอินด้วยตนเอง (กล่องกุญแจ / สมาร์ทล็อก)',
+        'Caretaker / Receptionist Check-in': 'เช็คอินกับผู้ดูแล / พนักงานต้อนรับ',
+        'Check-in Date & Time': 'วันและเวลาเช็คอิน',
+        'Check-out Date & Time': 'วันและเวลาเช็คเอาต์',
+        'Check-in': 'เช็คอิน',
+        'Check-out': 'เช็คเอาต์',
+        'Choose a check-in date and a check-out date.': 'เลือกวันเช็คอินและวันเช็คเอาต์',
+        'The check-out date cannot be before the check-in date.': 'วันเช็คเอาต์ต้องไม่อยู่ก่อนวันเช็คอิน',
+        'Choose a check-in time and a check-out time.': 'เลือกเวลาเช็คอินและเวลาเช็คเอาต์',
+        'For a same-day rental, the check-out time must be after the check-in time.': 'หากเช่าในวันเดียวกัน เวลาเช็คเอาต์ต้องอยู่หลังเวลาเช็คอิน',
+        'The check-in date has already passed. Choose a later date.': 'วันเช็คอินผ่านไปแล้ว เลือกวันอื่น',
+        'That check-in time has already passed today. Choose a later time.': 'เวลาเช็คอินของวันนี้ผ่านไปแล้ว เลือกเวลาที่ช้ากว่านี้'
     });
 
     const thaiPrefixes = {

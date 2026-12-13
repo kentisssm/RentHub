@@ -41,6 +41,9 @@ The rate and the deposit are multiplied by the quantity the renter books; setup,
 Each request takes that many units of the listing until it is declined, cancelled or returned. `bookingOptions` and `bookingPrice`
 in `renthub-rental.js` decide what the booking form asks and shows. The renter's choices are saved in `booking_requests`.
 
+Properties can't be picked up or delivered: "Property Rentals & Spaces" listings have a check-in method (`CHECK_INS`) instead of a
+handover option, always a quantity of 1 and no delivery fee. `listings_rental_terms_check` enforces this.
+
 ## Continue with Google
 
 1. In Google Cloud Console (APIs & Services > Credentials), create an OAuth client ID of type "Web application".

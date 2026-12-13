@@ -116,13 +116,23 @@ alter table public.listings
     add column if not exists renter_requirements text[] not null default '{}',
     add column if not exists specifications jsonb not null default '{}'::jsonb;
 alter table public.listings drop constraint if exists listings_rental_terms_check;
+-- Properties can't be picked up or delivered: they have a check-in method instead, and one listing is one property.
+update public.listings
+set handover_option = case when handover_option in ('in_person', 'self_checkin', 'caretaker') then handover_option else 'in_person' end,
+    delivery_fee_php = 0,
+    quantity = 1
+where category = 'Property Rentals & Spaces'
+    and (handover_option is null or handover_option not in ('in_person', 'self_checkin', 'caretaker') or delivery_fee_php <> 0 or quantity <> 1);
 alter table public.listings
     add constraint listings_rental_terms_check check (
         rate_unit in ('hour', 'day', 'week', 'month')
         and quantity between 1 and 9999
         and min_duration between 1 and 9999
         and (max_duration is null or max_duration between min_duration and 9999)
-        and (handover_option is null or handover_option in ('pickup', 'delivery', 'meetup'))
+        and case when category = 'Property Rentals & Spaces'
+            then handover_option is not null and handover_option in ('in_person', 'self_checkin', 'caretaker') and quantity = 1 and delivery_fee_php = 0
+            else handover_option is null or handover_option in ('pickup', 'delivery', 'meetup')
+        end
         and delivery_fee_php >= 0
         and renter_requirements <@ array['2 Valid IDs Required', 'Signed Rental Agreement', 'Proof of Billing', 'Security Deposit Required']
     );
@@ -849,6 +859,9 @@ begin
     if listing.handover_option is not null and new.handover <> all (case listing.handover_option
         when 'pickup' then array['Pickup']
         when 'meetup' then array['Meet-up']
+        when 'in_person' then array['In-Person Key Handover']
+        when 'self_checkin' then array['Self Check-in (Lockbox / Smart Lock)']
+        when 'caretaker' then array['Caretaker / Receptionist Check-in']
         else array['Pickup', 'Delivery']
     end) then
         raise exception 'The owner does not offer that handover method. Refresh the page and choose again.';
