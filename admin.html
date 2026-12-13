@@ -53,6 +53,7 @@
         .adm-photo-grid { display: grid; gap: 0.5rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 6.5rem), 1fr)); }
         .adm-filters { scrollbar-width: none; }
         .adm-filters::-webkit-scrollbar { display: none; }
+        html.dark .adm-filters [aria-pressed="true"] { background: #2563eb; color: #fff; }
 
         /* Sections: a bar at the bottom on phones and tablets, a list on the left on computers. */
         .admin-tab { position: relative; display: flex; align-items: center; color: #475569; font-weight: 600; }
@@ -97,10 +98,13 @@
                     <i data-lucide="shield-check" class="h-4 w-4"></i>Admin
                 </span>
             </a>
-            <div id="admin-account" class="hidden items-center gap-2">
-                <span id="admin-email" class="hidden max-w-[16rem] truncate text-sm text-slate-500 md:inline"></span>
-                <a href="/home" class="hdr-btn h-10 min-h-10 gap-2 px-3 text-sm font-semibold" title="Marketplace"><i data-lucide="store" class="h-4 w-4"></i><span class="hidden sm:inline">Marketplace</span></a>
-                <button id="admin-sign-out" type="button" class="hdr-btn h-10 min-h-10 gap-2 px-3 text-sm font-semibold" title="Sign out"><i data-lucide="log-out" class="h-4 w-4"></i><span class="hidden sm:inline">Sign out</span></button>
+            <div class="flex shrink-0 items-center gap-2">
+                <button type="button" data-theme-toggle aria-label="Switch to dark mode" title="Switch to dark mode" class="hdr-btn h-10 w-10 min-h-10 min-w-10 shrink-0"><span class="theme-icon-light" aria-hidden="true"><i data-lucide="moon" class="h-4 w-4"></i></span><span class="theme-icon-dark" aria-hidden="true"><i data-lucide="sun" class="h-4 w-4"></i></span></button>
+                <div id="admin-account" class="hidden items-center gap-2">
+                    <span id="admin-email" class="hidden max-w-[16rem] truncate text-sm text-slate-500 md:inline"></span>
+                    <a href="/home" class="hdr-btn h-10 min-h-10 gap-2 px-3 text-sm font-semibold" title="Marketplace"><i data-lucide="store" class="h-4 w-4"></i><span class="hidden sm:inline">Marketplace</span></a>
+                    <button id="admin-sign-out" type="button" class="hdr-btn h-10 min-h-10 gap-2 px-3 text-sm font-semibold" title="Sign out"><i data-lucide="log-out" class="h-4 w-4"></i><span class="hidden sm:inline">Sign out</span></button>
+                </div>
             </div>
         </div>
     </header>
@@ -596,8 +600,8 @@
                         <label class="text-sm font-semibold text-slate-700" for="note-${escapeHTML(item.user_id)}">Note to the member <span class="font-normal text-slate-500">(optional)</span></label>
                         <textarea id="note-${escapeHTML(item.user_id)}" name="note" rows="2" maxlength="500" placeholder="e.g., The name on your ID does not match. Please upload a clearer photo." class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base outline-none sm:text-sm focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10"></textarea>
                         <div class="adm-actions">
-                            <button type="submit" value="rejected" class="min-h-11 rounded-xl border border-rose-300 bg-white px-4 text-sm font-bold text-rose-700 hover:bg-rose-50">Reject</button>
-                            <button type="submit" value="verified" class="min-h-11 rounded-xl bg-emerald-600 px-4 text-sm font-bold text-white hover:bg-emerald-700">Approve</button>
+                            ${item.status === 'rejected' ? '' : `<button type="submit" value="rejected" class="min-h-11 rounded-xl border border-rose-300 bg-white px-4 text-sm font-bold text-rose-700 hover:bg-rose-50">${item.status === 'verified' ? 'Take back approval' : 'Reject'}</button>`}
+                            ${item.status === 'verified' ? '' : '<button type="submit" value="verified" class="min-h-11 rounded-xl bg-emerald-600 px-4 text-sm font-bold text-white hover:bg-emerald-700">Approve</button>'}
                         </div>
                     </form>
                 </article>`;
@@ -606,6 +610,9 @@
         async function reviewId(form, status) {
             const note = form.elements.note.value.trim();
             const item = state.ids.find(entry => entry.user_id === form.dataset.user);
+            const takingBack = item?.status === 'verified' && status === 'rejected';
+            if (takingBack
+                && !(await showConfirmDialog({ title: 'Take back this ID approval?', message: 'The member will no longer be verified, and will see your note.', confirmText: 'Take back', tone: 'danger' }))) return;
             if (status === 'verified' && !item?.ai_check?.full_match
                 && !(await showConfirmDialog({ title: 'Not a 100% match', message: 'The automatic check did not find a full match (or could not run). Approve only if you checked the ID photos against the details yourself.', confirmText: 'Approve anyway' }))) return;
             setFormBusy(form, true);
@@ -614,7 +621,7 @@
                 setFormBusy(form, false);
                 return showMessage(`The review could not be saved: ${explain(error)}`, 'error');
             }
-            showMessage(status === 'verified' ? 'Approved. The member is now verified.' : 'Rejected. The member will see your note.', 'success');
+            showMessage(status === 'verified' ? 'Approved. The member is now verified.' : takingBack ? 'Approval taken back. The member will see your note.' : 'Rejected. The member will see your note.', 'success');
             await refresh(loadIds);
         }
 
