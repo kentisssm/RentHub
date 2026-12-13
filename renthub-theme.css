@@ -6,6 +6,10 @@ html.dark body.bg-slate-100, html.dark body.bg-slate-50 { background-color: #060
 
 /* Backgrounds */
 html.dark .bg-white { background-color: #0f172a; }
+@media (min-width: 1024px) {
+    html.dark .lg\:bg-white { background-color: #0f172a; }
+    html.dark .lg\:border-slate-200 { border-color: #2b384d; }
+}
 html.dark .bg-white\/90 { background-color: rgba(15, 23, 42, 0.9); }
 html.dark .bg-white\/95 { background-color: rgba(15, 23, 42, 0.95); }
 html.dark .bg-slate-50 { background-color: #162033; }

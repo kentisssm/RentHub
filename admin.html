@@ -30,7 +30,7 @@
 </head>
 <body class="min-h-screen bg-slate-50 font-sans text-slate-900 antialiased">
     <header class="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
-        <div class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+        <div class="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
             <a href="/home" class="flex min-w-0 items-center gap-2.5">
                 <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white"><i data-lucide="boxes" class="h-5 w-5"></i></span>
                 <span class="hidden whitespace-nowrap text-xl font-extrabold tracking-tight sm:inline">Rent<span class="text-brand-600">Hub</span> <span class="ph-wordmark">PH</span></span>
@@ -46,26 +46,31 @@
         </div>
     </header>
 
-    <main class="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+    <main class="mx-auto max-w-7xl px-4 py-8 sm:px-6">
         <h1 class="text-2xl font-extrabold tracking-tight">Admin dashboard</h1>
         <p class="mt-1 text-sm text-slate-500">Approve listings, verify members and businesses, manage accounts and handle reports.</p>
 
         <div id="admin-message" class="mt-6 hidden rounded-xl border px-4 py-3 text-sm" role="status" aria-live="polite"></div>
 
         <div id="admin-content" class="hidden">
-            <nav id="admin-tabs" class="mt-6 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap" aria-label="Admin sections">
-                <button type="button" data-tab="listings" class="admin-tab flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold"><i data-lucide="package" class="h-4 w-4"></i>Listings<span data-tab-count="listings"></span></button>
-                <button type="button" data-tab="ids" class="admin-tab flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold"><i data-lucide="id-card" class="h-4 w-4 shrink-0"></i><span class="sm:hidden">IDs</span><span class="hidden sm:inline">ID verification</span><span data-tab-count="ids"></span></button>
-                <button type="button" data-tab="businesses" class="admin-tab flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold"><i data-lucide="store" class="h-4 w-4 shrink-0"></i>Businesses<span data-tab-count="businesses"></span></button>
-                <button type="button" data-tab="accounts" class="admin-tab flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold"><i data-lucide="users" class="h-4 w-4"></i>Accounts</button>
-                <button type="button" data-tab="reports" class="admin-tab flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold"><i data-lucide="flag" class="h-4 w-4"></i>Reports<span data-tab-count="reports"></span></button>
-            </nav>
+            <!-- Sections: a list on the left on large screens, buttons above the content on small ones -->
+            <div class="mt-6 lg:flex lg:items-start lg:gap-6">
+                <nav id="admin-tabs" class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap lg:sticky lg:top-24 lg:w-60 lg:shrink-0 lg:flex-col lg:flex-nowrap lg:gap-1 lg:rounded-2xl lg:border lg:border-slate-200 lg:bg-white lg:p-2" aria-label="Admin sections">
+                    <button type="button" data-tab="listings" class="admin-tab flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold lg:w-full lg:justify-start lg:gap-3 lg:border-0 lg:px-3"><i data-lucide="package" class="h-4 w-4"></i>Listings<span data-tab-count="listings"></span></button>
+                    <button type="button" data-tab="ids" class="admin-tab flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold lg:w-full lg:justify-start lg:gap-3 lg:border-0 lg:px-3"><i data-lucide="id-card" class="h-4 w-4 shrink-0"></i><span class="sm:hidden">IDs</span><span class="hidden sm:inline">ID verification</span><span data-tab-count="ids"></span></button>
+                    <button type="button" data-tab="businesses" class="admin-tab flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold lg:w-full lg:justify-start lg:gap-3 lg:border-0 lg:px-3"><i data-lucide="store" class="h-4 w-4 shrink-0"></i>Businesses<span data-tab-count="businesses"></span></button>
+                    <button type="button" data-tab="accounts" class="admin-tab flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold lg:w-full lg:justify-start lg:gap-3 lg:border-0 lg:px-3"><i data-lucide="users" class="h-4 w-4"></i>Accounts</button>
+                    <button type="button" data-tab="reports" class="admin-tab flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold lg:w-full lg:justify-start lg:gap-3 lg:border-0 lg:px-3"><i data-lucide="flag" class="h-4 w-4"></i>Reports<span data-tab-count="reports"></span></button>
+                </nav>
 
-            <section id="panel-listings" data-panel="listings" class="mt-6 hidden"></section>
-            <section id="panel-ids" data-panel="ids" class="mt-6 hidden"></section>
-            <section id="panel-businesses" data-panel="businesses" class="mt-6 hidden"></section>
-            <section id="panel-accounts" data-panel="accounts" class="mt-6 hidden"></section>
-            <section id="panel-reports" data-panel="reports" class="mt-6 hidden"></section>
+                <div class="mt-6 min-w-0 flex-1 lg:mt-0">
+                    <section id="panel-listings" data-panel="listings" class="hidden"></section>
+                    <section id="panel-ids" data-panel="ids" class="hidden"></section>
+                    <section id="panel-businesses" data-panel="businesses" class="hidden"></section>
+                    <section id="panel-accounts" data-panel="accounts" class="hidden"></section>
+                    <section id="panel-reports" data-panel="reports" class="hidden"></section>
+                </div>
+            </div>
         </div>
     </main>
 
@@ -166,6 +171,7 @@
                 button.classList.toggle('border', !active);
                 button.classList.toggle('border-slate-200', !active);
                 button.classList.toggle('text-slate-700', !active);
+                button.classList.toggle('hover:bg-slate-100', !active);
             }
             for (const panel of document.querySelectorAll('[data-panel]')) panel.classList.toggle('hidden', panel.dataset.panel !== state.tab);
             render();
@@ -181,7 +187,7 @@
             for (const [tab, count] of Object.entries(counts)) {
                 const badge = document.querySelector(`[data-tab-count="${tab}"]`);
                 badge.textContent = count ? String(count) : '';
-                badge.className = count ? 'rounded-full bg-rose-600 px-2 py-0.5 text-xs font-bold text-white' : '';
+                badge.className = count ? 'rounded-full bg-rose-600 px-2 py-0.5 text-xs font-bold text-white lg:ml-auto' : '';
             }
         }
 
